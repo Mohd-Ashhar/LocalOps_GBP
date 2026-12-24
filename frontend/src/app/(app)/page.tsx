@@ -32,7 +32,7 @@ export default function TodayPage() {
       <p className="mt-2 max-w-prose text-quiet">
         {[
           sum("escalated") && `${sum("escalated")} escalated.`,
-          sum("with_problems") && `${sum("with_problems")} must be edited before anyone can approve them.`,
+          sum("with_problems") && `${sum("with_problems")} must be edited before approval.`,
           !client && data.approved && `${data.approved} approved and ready to publish.`,
         ]
           .filter(Boolean)

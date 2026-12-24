@@ -99,7 +99,7 @@ await press(link("Content"));
 await say("Four weeks of posts. Days without an offer stay empty.");
 await press(link("Operations"));
 await page.getByRole("region", { name: /^AI cost/ }).scrollIntoViewIfNeeded();
-await say("The estimated AI cost, by task, model, client and day.");
+await say("The estimated AI cost of every run so far, by task, model, client and day.");
 await pause(1);
 
 await context.close();
