@@ -121,6 +121,8 @@ def test_large_groups_are_split():
 
 
 def test_the_reason_tells_the_reader_what_to_do():
-    assert "HOLD" in reason_for_csv(analysis(Decision.ESCALATE_NOW), None)
-    assert "report it to Google" in reason_for_csv(analysis(Decision.FLAG_FAKE), None)
-    assert "No draft could be written" in reason_for_csv(analysis(), None)
+    assert "HOLD" in reason_for_csv(Decision.ESCALATE_NOW, "Injury.", "Draft", [])
+    assert "report it to Google" in reason_for_csv(Decision.FLAG_FAKE, "Advert.", "Draft", [])
+    assert "No draft could be written" in reason_for_csv(Decision.AUTO_APPROVE, "Praise.", "", [])
+    flagged = reason_for_csv(Decision.AUTO_APPROVE, "Praise.", "Draft", [{"code": "x", "message": "Too long"}])
+    assert "Too long" in flagged and "one-click" not in flagged

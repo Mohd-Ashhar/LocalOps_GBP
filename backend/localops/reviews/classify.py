@@ -49,6 +49,7 @@ class Analysis:
     model: str | None = None
     prompt_version: str | None = None
     reused: bool = False
+    failure: str | None = None  # why the model gave no answer, when it did not
 
 
 def analyse(
@@ -192,5 +193,6 @@ def _without_model(signals: list[Signal], failure: LlmFailure) -> Analysis:
         intents=intents,
         reason=f"Needs review: the AI could not read this review ({failure.kind.replace('_', ' ')})",
         decided_by="failure",
+        failure=failure.kind,
         signals=[{"intent": s.intent, "strength": s.strength, "matched": s.matched} for s in signals],
     )

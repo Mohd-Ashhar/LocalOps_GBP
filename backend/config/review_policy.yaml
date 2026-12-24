@@ -18,10 +18,3 @@ decisions:
   mild_complaint: auto_approve
   praise: auto_approve
   no_content: auto_approve
-
-# Lower number = handled first in the approval queue.
-priority:
-  escalate_now: 1
-  flag_fake: 2
-  needs_human: 2
-  auto_approve: 4

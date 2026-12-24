@@ -121,12 +121,24 @@ class WorkItemStatus(StrEnum):
     APPROVED = "APPROVED"
     REJECTED = "REJECTED"
     PUBLISHED_SIMULATED = "PUBLISHED_SIMULATED"
+    SUPERSEDED = "SUPERSEDED"  # a later run no longer proposes it, and nobody had acted on it
+
+
+OPEN_STATUSES = (WorkItemStatus.PENDING_REVIEW, WorkItemStatus.CLARIFICATION, WorkItemStatus.ESCALATED)
 
 
 class Role(StrEnum):
     ADMIN = "admin"
     CSM = "csm"
     VIEWER = "viewer"
+
+
+class Part(StrEnum):
+    """What a run can be asked to do. Only the listing audit works without AI."""
+
+    LISTINGS = "listings"
+    REVIEWS = "reviews"
+    CONTENT = "content"
 
 
 class RunStatus(StrEnum):

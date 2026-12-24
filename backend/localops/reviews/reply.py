@@ -154,17 +154,18 @@ def _check(
         draft.problems += meaning.get(draft.review_id, [])
 
 
-def reason_for_csv(analysis: Analysis, draft: Draft | None) -> str:
+def reason_for_csv(decision: Decision, reason: str, text: str, problems: list[dict[str, str]]) -> str:
     """The `reason` column: why this decision, and what the reader must do with the draft."""
     notes = {
-        Decision.ESCALATE_NOW: "HOLD: do not send this draft until the escalation owner clears it.",
-        Decision.FLAG_FAKE: "Looks fake or spam: report it to Google first. Use the draft only if it stays up.",
-        Decision.NEEDS_HUMAN: "A person should check this before replying.",
-        Decision.AUTO_APPROVE: "Safe for one-click approval.",
+        Decision.ESCALATE_NOW: "HOLD: do not send this draft until the escalation owner clears it",
+        Decision.FLAG_FAKE: "Looks fake or spam: report it to Google first. Use the draft only if it stays up",
+        Decision.NEEDS_HUMAN: "A person should check this before replying",
+        Decision.AUTO_APPROVE: "Safe for one-click approval",
     }
-    parts = [analysis.reason.rstrip("."), notes[analysis.decision].rstrip(".")]
-    if draft is None:
+    parts = [reason.rstrip("."), notes[decision]]
+    if not text:
         parts.append("No draft could be written, so a person needs to write the reply")
-    elif draft.problems:
-        parts.append("Draft needs editing: " + "; ".join(p.message for p in draft.problems))
+    elif problems:
+        parts[1] = notes[decision] if decision is not Decision.AUTO_APPROVE else "Standard reply"
+        parts.append("Draft needs editing: " + "; ".join(p["message"].rstrip(".") for p in problems))
     return ". ".join(parts) + "."

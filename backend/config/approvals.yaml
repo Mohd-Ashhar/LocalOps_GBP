@@ -1,0 +1,6 @@
+# Order of work in the approval queue. A lower number is handled first.
+priority:
+  review_reply: {escalate_now: 1, flag_fake: 2, needs_human: 2, auto_approve: 4}
+  listing_fix: {high: 2, medium: 3, low: 5}
+  post: {confirm: 3, ready: 4}
+  hours_post: {confirm: 3, ready: 3}
