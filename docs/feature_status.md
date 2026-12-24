@@ -59,7 +59,7 @@
 | What people did with the drafts | Tested |
 | Sign-in limits, sessions that can be ended, roles, client isolation | Tested |
 | History that the database refuses to change | Tested |
-| Checks on GitHub for every push | Written, but not run yet. They start with the first push of this branch |
+| Checks on GitHub for every push | Tested. Every step passed on the first push of this branch |
 | Backup and restore | Implemented, by hand |
 | Removing a client's data | Implemented, as [a script](data_retention.md#removing-a-client) |
 | Automatic deletion of old data, alerts, password reset by email | Not built |
