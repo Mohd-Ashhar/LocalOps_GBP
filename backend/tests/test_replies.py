@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from localops.domain.enums import Decision, Intent, Theme
+from localops.domain.enums import Decision, Intent, RiskLevel, Theme
 from localops.llm.gateway import CallContext, LlmFailure
 from localops.reviews.classify import Analysis
 from localops.reviews.reply import draft_replies, group_reviews, reason_for_csv
@@ -18,7 +18,7 @@ GOOD = [
 
 
 def analysis(decision=Decision.AUTO_APPROVE, theme=Theme.PRODUCT_QUALITY) -> Analysis:
-    return Analysis(decision, theme, [Intent.PRAISE], "Praise. Likes the bread", "first_reading")
+    return Analysis(decision, RiskLevel.LOW, theme, [Intent.PRAISE], "Praise. Likes the bread", "first_reading")
 
 
 def model(*drafts, meaning=None):

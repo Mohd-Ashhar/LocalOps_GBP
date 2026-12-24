@@ -50,6 +50,7 @@ from localops.domain.enums import (
     Decision,
     OfferKind,
     Part,
+    RiskLevel,
     StepStatus,
     Theme,
     WorkItemStatus,
@@ -204,6 +205,7 @@ def classify_step(ctx: RunContext, subject: dict[str, Any], last_try: bool) -> S
                     client_id=ctx.client.client_id,
                     location_id=ctx.location_of[review.listing_id],
                     decision=result.decision,
+                    risk_level=result.risk_level,
                     primary_theme=result.primary_theme,
                     intents=result.intents,
                     language=result.language,
@@ -214,7 +216,7 @@ def classify_step(ctx: RunContext, subject: dict[str, Any], last_try: bool) -> S
                     model=result.model,
                     prompt_version=result.prompt_version,
                     reused=result.reused or number > 0,
-                    trace={"failure": result.failure},
+                    trace=result.trace,
                 )
             )
         return {"reviews": len(reviews), "decision": result.decision, "failure": result.failure}
@@ -227,6 +229,7 @@ def load_analyses(session: Session, run_id: Any) -> dict[str, Analysis]:
     return {
         row.review_id: Analysis(
             decision=Decision(row.decision),
+            risk_level=RiskLevel(row.risk_level or RiskLevel.MEDIUM),
             primary_theme=Theme(row.primary_theme),
             intents=row.intents,
             reason=row.reason,
@@ -238,6 +241,7 @@ def load_analyses(session: Session, run_id: Any) -> dict[str, Analysis]:
             prompt_version=row.prompt_version,
             reused=row.reused,
             failure=row.trace.get("failure"),
+            trace=row.trace,
         )
         for row in rows
     }
@@ -332,6 +336,7 @@ def _reply_proposal(ctx: RunContext, analysis: Analysis, draft: Draft) -> Propos
             "author": review.author,
             "posted_at": review.posted_at.isoformat(),
             "decision": analysis.decision,
+            "risk_level": analysis.risk_level,
             "reason": analysis.reason,
             "theme": analysis.primary_theme,
             "intents": analysis.intents,
@@ -339,6 +344,8 @@ def _reply_proposal(ctx: RunContext, analysis: Analysis, draft: Draft) -> Propos
             "signals": analysis.signals,
             "decided_by": analysis.decided_by,
             "model": analysis.model,
+            "prompt_version": analysis.prompt_version,
+            "trace": analysis.trace,
         },
     )
 

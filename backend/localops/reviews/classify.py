@@ -9,7 +9,8 @@ from typing import Any, Literal
 
 from pydantic import BaseModel
 
-from localops.domain.enums import Decision, Intent, Theme
+from localops.domain.enums import Decision, Intent, RiskLevel, Theme
+from localops.domain.plain_text import clean
 from localops.llm.gateway import CallContext, Gateway, LlmFailure, explain
 from localops.llm.prompts import data_block, load_prompt
 from localops.reviews.signals import Signal, find_signals
@@ -38,7 +39,10 @@ class Reading(BaseModel):
 
 @dataclass
 class Analysis:
+    """Three separate answers: what to do (decision), what it is about (intents), and how serious it is (risk)."""
+
     decision: Decision
+    risk_level: RiskLevel
     primary_theme: Theme
     intents: list[Intent]
     reason: str
@@ -49,7 +53,8 @@ class Analysis:
     model: str | None = None
     prompt_version: str | None = None
     reused: bool = False
-    failure: str | None = None  # why the model gave no answer, when it did not
+    failure: str | None = None  # why a reading is missing, when one is
+    trace: dict[str, Any] = field(default_factory=dict)  # every reading, the doubts, and any disagreement
 
 
 def analyse(
@@ -64,6 +69,7 @@ def analyse(
     if not text.strip():
         return Analysis(
             decision=policy([Intent.NO_CONTENT]),
+            risk_level=risk_of([Intent.NO_CONTENT]),
             primary_theme=Theme.NO_TEXT,
             intents=[Intent.NO_CONTENT],
             reason=f"Rating only ({rating} stars, no text), so there is nothing to interpret",
@@ -71,16 +77,25 @@ def analyse(
         )
     signals = find_signals(text)
     cache = {} if cache is None else cache
-    first = None
+    first = second = failure = None
+    doubts: list[str] = []
     try:
         first, reused = _read(gateway, "classify_review", business, rating, text, context, cache)
-        doubts = find_doubts(first, signals, rating, text)
-        if not doubts:
-            return _decide(first, None, signals, gateway, reused)
-        second, reused = _read(gateway, "second_opinion", business, rating, text, context, cache)
-    except LlmFailure as failure:
-        return _without_model(signals, first, failure, gateway)
-    return _decide(first, second, signals, gateway, reused, text)
+        if doubts := find_doubts(first, signals, rating, text):
+            second, reused = _read(gateway, "second_opinion", business, rating, text, context, cache)
+    except LlmFailure as error:
+        failure, reused = error.kind, False
+    result = _decide(text, signals, first, second, failure)
+    result.reused = reused
+    readings = [("classify_review", first), ("second_opinion", second)]
+    result.trace |= {
+        "readings": [_describe(gateway, task, reading) for task, reading in readings if reading],
+        "doubts": doubts,
+        "failure": failure,
+    }
+    if used := result.trace["readings"]:
+        result.model, result.prompt_version = used[-1]["model"], used[-1]["prompt_version"]
+    return result
 
 
 def _read(
@@ -106,12 +121,36 @@ def _read(
     return reading, False
 
 
+def _describe(gateway: Gateway, task: str, reading: Reading) -> dict[str, Any]:
+    return {
+        "task": task,
+        "model": gateway.model_for(task),
+        "prompt_version": load_prompt(PROMPT).version,
+        "decision": policy(reading.intents) if reading.intents else None,
+        **reading.model_dump(mode="json", exclude={"primary_theme", "language"}),
+    }
+
+
+# --- Doubts ---------------------------------------------------------------------------------------
+
+
 def _squash(value: str) -> str:
-    return re.sub(r"\s+", " ", value).strip().casefold()
+    return re.sub(r"\s+", " ", clean(value)).casefold()
 
 
-def quotes_are_real(reading: Reading, text: str) -> bool:
-    return all(_squash(item.quote) in _squash(text) for item in reading.evidence)
+def missing_evidence(reading: Reading, text: str) -> str | None:
+    """What is wrong with the quotes, if anything. A serious claim needs words of its own from the review."""
+    if not reading.intents or reading.intents == [Intent.NO_CONTENT]:
+        return None
+    if not reading.evidence:
+        return "nothing in the review was quoted"
+    if any(_squash(item.quote) not in _squash(text) for item in reading.evidence):
+        return "a quote was not in the review"
+    quoted = {item.intent for item in reading.evidence if _squash(item.quote)}
+    serious = (Decision.ESCALATE_NOW, Decision.FLAG_FAKE)
+    if bare := [intent for intent in reading.intents if policy([intent]) in serious and intent not in quoted]:
+        return f"no quote supports {_labels(bare)}"
+    return None
 
 
 def find_doubts(reading: Reading, signals: list[Signal], rating: int, text: str) -> list[str]:
@@ -121,18 +160,27 @@ def find_doubts(reading: Reading, signals: list[Signal], rating: int, text: str)
         doubts.append("the first reading was unsure")
     if not reading.intents:
         doubts.append("no intent was found")
-    if not quotes_are_real(reading, text):
-        doubts.append("a quote was not in the review")
-    if missed := [s.intent.value for s in signals if s.intent not in reading.intents]:
-        doubts.append(f"rules saw {', '.join(missed)}")
+    if gap := missing_evidence(reading, text):
+        doubts.append(gap)
+    if missed := [s.intent for s in signals if s.intent not in reading.intents]:
+        doubts.append(f"rules saw {_labels(missed)}")
     if (rating >= 4 and reading.tone == "negative") or (rating <= 2 and reading.tone == "positive"):
         doubts.append("the rating and the words disagree")
     return doubts
 
 
+# --- The written policy ---------------------------------------------------------------------------
+
+
 def policy(intents: list[Intent]) -> Decision:
     table = load_config("review_policy")["decisions"]
     return min((Decision(table[intent]) for intent in intents), key=lambda d: d.rank, default=Decision.NEEDS_HUMAN)
+
+
+def risk_of(intents: list[Intent]) -> RiskLevel:
+    """The most serious of the events in the review. Not knowing what it is about is never low risk."""
+    table = load_config("review_policy")["risk"]
+    return min((RiskLevel(table[intent]) for intent in intents), key=lambda r: r.rank, default=RiskLevel.MEDIUM)
 
 
 def main_theme(intents: list[Intent], suggested: Theme) -> Theme:
@@ -141,75 +189,54 @@ def main_theme(intents: list[Intent], suggested: Theme) -> Theme:
 
 
 def _decide(
-    first: Reading,
-    second: Reading | None,
-    signals: list[Signal],
-    gateway: Gateway,
-    reused: bool,
-    text: str = "",
+    text: str, signals: list[Signal], first: Reading | None, second: Reading | None, failure: str | None
 ) -> Analysis:
+    """Rules and both readings can raise the decision. Nothing the model says can lower it."""
     final = second or first
-    floor = [s.intent for s in signals if s.strength == "strong"]
-    intents = list(dict.fromkeys([*final.intents, *floor]))
-    decision = policy(intents)
-    notes = []
+    strong = [s.intent for s in signals if s.strength == "strong"]
+    views = [reading for reading in (first, second) if reading and reading.intents]
+    conflict = len({policy(reading.intents) for reading in views}) > 1
+    seen = final.intents if final else [s.intent for s in signals if s.strength == "weak"]
+    intents = list(dict.fromkeys([*seen, *strong, *(first.intents if conflict and first else [])]))
+    # Without any reading a weak signal is only a hint, so it is shown but does not decide.
+    decision = policy(intents if final else strong)
 
-    if second is not None:
-        first_decision = policy(first.intents)
-        if first_decision is Decision.ESCALATE_NOW and decision is not Decision.ESCALATE_NOW:
-            # Either reading is enough to escalate. A needless escalation is cheaper than a missed one.
-            decision = Decision.ESCALATE_NOW
-            intents = list(dict.fromkeys([*intents, *first.intents]))
-            notes.append("one of two readings saw a serious risk")
-        elif second.certainty == "unclear" or not quotes_are_real(second, text):
-            decision = min(decision, Decision.NEEDS_HUMAN, key=lambda d: d.rank)
-            notes.append(f"needs review: {second.uncertainty_reason or 'the meaning is unclear'}")
-
-    if not final.intents:
+    notes, trace = [], {"conflict": None}
+    if conflict:
+        named = " and ".join(policy(reading.intents).label for reading in views)
+        trace["conflict"] = f"The two readings disagree: {named}. The more cautious one counts"
+        notes.append(f"needs review: two readings disagree ({named})")
+    elif second and (second.certainty == "unclear" or missing_evidence(second, text)):
+        doubt = second.uncertainty_reason or missing_evidence(second, text) or "the meaning is unclear"
+        notes.append(f"needs review: {doubt}")
+    elif final and not final.intents:
         notes.append("needs review: no clear intent was found")
-    if unseen := [s for s in signals if s.strength == "strong" and s.intent not in final.intents]:
+    if failure:
+        missing = "a second reading did not run" if final else "the AI could not read this review"
+        notes.append(f"needs review: {missing} ({explain(failure)})")
+    risk = risk_of(intents)
+    if notes:  # up to here every note is a reason for doubt
+        decision = min(decision, Decision.NEEDS_HUMAN, key=lambda d: d.rank)
+        risk = min(risk, RiskLevel.MEDIUM, key=lambda r: r.rank)
+    if final and (unseen := [s for s in signals if s.strength == "strong" and s.intent not in final.intents]):
         notes.append("rule matched: " + ", ".join(f"'{s.matched}'" for s in unseen))
 
-    reason = f"{_labels(intents)}. {final.summary.strip()}"
-    if notes:
-        reason = f"{reason} ({'; '.join(notes)})"
-    task = "second_opinion" if second is not None else "classify_review"
+    said = [f"{_labels(intents).capitalize()}. {final.summary.strip()}"] if final else []
+    reason = " ".join([*said, f"({'; '.join(notes)})"] if notes and said else said or ["; ".join(notes).capitalize()])
     return Analysis(
         decision=decision,
-        primary_theme=main_theme(intents, final.primary_theme),
+        risk_level=risk,
+        primary_theme=main_theme(intents, final.primary_theme if final else Theme.GENERAL),
         intents=intents,
         reason=reason,
-        decided_by="second_opinion" if second is not None else "first_reading",
-        language=final.language,
-        evidence=[item.model_dump(mode="json") for item in final.evidence],
-        signals=[{"intent": s.intent, "strength": s.strength, "matched": s.matched} for s in signals],
-        model=gateway.model_for(task),
-        prompt_version=load_prompt(PROMPT).version,
-        reused=reused,
-    )
-
-
-def _without_model(signals: list[Signal], first: Reading | None, failure: LlmFailure, gateway: Gateway) -> Analysis:
-    """A reading is missing. What the rules and the first reading saw still counts, and a person decides."""
-    seen = first.intents if first else [s.intent for s in signals if s.strength == "weak"]
-    intents = list(dict.fromkeys([*seen, *(s.intent for s in signals if s.strength == "strong")]))
-    decided = policy(intents) if first else policy([s.intent for s in signals if s.strength == "strong"])
-    labels = f"{_labels(intents)}. {first.summary.strip()} " if first else ""
-    missing = "a second reading did not run" if first else "the AI could not read this review"
-    return Analysis(
-        decision=min(decided, Decision.NEEDS_HUMAN, key=lambda d: d.rank),
-        primary_theme=main_theme(intents, first.primary_theme if first else Theme.GENERAL),
-        intents=intents,
-        reason=f"{labels}Needs review: {missing} ({explain(failure.kind)})",
-        decided_by="failure",
-        language=first.language if first else "none",
-        evidence=[item.model_dump(mode="json") for item in first.evidence] if first else [],
-        failure=failure.kind,
-        signals=[{"intent": s.intent, "strength": s.strength, "matched": s.matched} for s in signals],
-        model=gateway.model_for("classify_review") if first else None,
-        prompt_version=load_prompt(PROMPT).version if first else None,
+        decided_by="failure" if failure else "second_opinion" if second else "first_reading",
+        language=final.language if final else "none",
+        evidence=[item.model_dump(mode="json") for item in final.evidence] if final else [],
+        signals=[signal.as_dict() for signal in signals],
+        failure=failure,
+        trace=trace,
     )
 
 
 def _labels(intents: list[Intent]) -> str:
-    return (", ".join(intent.value.replace("_", " ") for intent in intents) or "unclear").capitalize()
+    return ", ".join(intent.value.replace("_", " ") for intent in intents) or "unclear"

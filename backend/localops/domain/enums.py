@@ -45,6 +45,16 @@ class Decision(StrEnum):
     def rank(self) -> int:
         return list(Decision).index(self)
 
+    @property
+    def label(self) -> str:
+        """As the screens say it."""
+        return {
+            Decision.ESCALATE_NOW: "escalate now",
+            Decision.FLAG_FAKE: "looks fake",
+            Decision.NEEDS_HUMAN: "needs a person",
+            Decision.AUTO_APPROVE: "standard reply",
+        }[self]
+
 
 class RiskLevel(StrEnum):
     """How serious the event behind a review is. Separate from the decision, which is what to do about it."""
@@ -52,6 +62,10 @@ class RiskLevel(StrEnum):
     HIGH = "high"
     MEDIUM = "medium"
     LOW = "low"
+
+    @property
+    def rank(self) -> int:
+        return list(RiskLevel).index(self)
 
 
 class Theme(StrEnum):

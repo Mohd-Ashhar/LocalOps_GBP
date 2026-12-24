@@ -61,7 +61,7 @@ def test_a_class_with_no_examples_does_not_pass_by_default():
 
 def test_the_suite_scores_what_the_pipeline_decides():
     answer = {
-        "evidence": [],
+        "evidence": [{"intent": Intent.PRAISE, "quote": "So friendly"}],
         "intents": [Intent.PRAISE],
         "primary_theme": Theme.STAFF,
         "tone": "positive",

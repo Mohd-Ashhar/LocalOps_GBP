@@ -19,6 +19,27 @@ decisions:
   praise: auto_approve
   no_content: auto_approve
 
+# How serious the event behind the review is. The most serious one counts, and only code sets it.
+# This is not the decision: a demand for money back is escalated, but nobody was hurt.
+risk:
+  safety_incident: high
+  health_incident: high
+  medical_harm: high
+  consent_or_privacy: high
+  legal_threat: high
+  refund_demand: medium
+  billing_dispute: medium
+  warranty_dispute: medium
+  strong_complaint: medium
+  sarcasm: medium
+  spam_promotion: medium
+  competitor_plug: medium
+  not_a_customer: medium
+  manipulation_attempt: medium
+  mild_complaint: low
+  praise: low
+  no_content: low
+
 # For serious and fake reviews the main theme follows from what was found. The first match wins.
 # For everything else the model's own choice of theme is used.
 themes:

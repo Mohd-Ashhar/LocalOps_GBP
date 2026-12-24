@@ -1,7 +1,7 @@
 from datetime import UTC, datetime, timedelta
 
 from localops.domain.contracts import SUPPORTING_CONTRACTS
-from localops.domain.enums import Decision, Intent, Theme
+from localops.domain.enums import Decision, Intent, RiskLevel, Theme
 from localops.reviews.classify import Analysis
 from localops.reviews.summary import summarise
 from tests.factories import AS_OF, location, review
@@ -14,7 +14,9 @@ def make(days_ago: list[int], rating=5, theme=Theme.SERVICE, decision=Decision.A
         review(review_id=f"{prefix}{n}-{d}", rating=rating, posted_at=NOON - timedelta(days=d))
         for n, d in enumerate(days_ago)
     ]
-    return reviews, {r.review_id: Analysis(decision, theme, [Intent.PRAISE], "x", "rules") for r in reviews}
+    return reviews, {
+        r.review_id: Analysis(decision, RiskLevel.LOW, theme, [Intent.PRAISE], "x", "rules") for r in reviews
+    }
 
 
 def summary(*groups):
