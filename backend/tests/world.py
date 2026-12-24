@@ -1,6 +1,7 @@
 """A small invented client in the test database, and a model that answers sensibly for it."""
 
 import json
+import random
 from datetime import UTC, date, datetime, timedelta
 
 from localops.ingest.snapshot import save_snapshot
@@ -67,10 +68,6 @@ def load_world(db) -> None:
         save_snapshot(session, source_rows())
 
 
-def _sentence(number: int) -> str:
-    return " ".join(WORDS[(number * step) % len(WORDS)] for step in (1, 3, 5, 7)).capitalize()
-
-
 class SensibleModel(FakeTransport):
     """Answers every task. `failures` maps a task name to errors to raise first.
 
@@ -85,7 +82,6 @@ class SensibleModel(FakeTransport):
         self.objections: dict[str, str] = {}
         self.no_answer_for: str | None = None
         self.opening = ""
-        self.count = 0
 
     def tasks(self) -> list[str]:
         return [self._task(call) for call in self.calls]
@@ -133,10 +129,10 @@ class SensibleModel(FakeTransport):
         if task == "offer":
             return {"kind": "promotion", "days": "every_day", "conditions": []}
         if task == "reply":
-            return {"replies": [self._unique("Thank you.") for _ in range(data["drafts_needed"])]}
+            return {"replies": [self._unique("Thank you.", f"{n} {user}") for n in range(data["drafts_needed"])]}
         return {
             "posts": [
-                {"id": p["id"], "text": self._unique("Hello {area}. {offer_terms} Valid {dates}.")}
+                {"id": p["id"], "text": self._unique("Hello {area}. {offer_terms} Valid {dates}.", str(p))}
                 for p in data["posts"]
             ]
         }
@@ -145,9 +141,10 @@ class SensibleModel(FakeTransport):
         kind = next((kind for phrase, kind in self.objections.items() if phrase in item["text"]), None)
         return {"id": item["id"], "ok": kind is None, "kind": kind, "what_to_change": kind and "Say it differently"}
 
-    def _unique(self, text: str) -> str:
-        self.count += 1
-        return f"{self.opening}{_sentence(self.count)}. {text} {_sentence(self.count + 7)}."
+    def _unique(self, text: str, seed: str) -> str:
+        """Words that depend on the request alone, so the order in which threads ask changes nothing."""
+        words = random.Random(seed).sample(WORDS, 8)  # noqa: S311  (not a secret)
+        return f"{self.opening}{' '.join(words[:4]).capitalize()}. {text} {' '.join(words[4:]).capitalize()}."
 
 
 EDITED_SALE = "Riverside, look here. Up to 30% off selected rye loaves. Valid 28 December to 10 January."

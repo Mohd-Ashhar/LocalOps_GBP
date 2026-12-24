@@ -286,11 +286,15 @@ def reply_step(ctx: RunContext, subject: dict[str, Any], last_try: bool) -> Save
         drafts, failed = [Draft(review.review_id, "", [NO_DRAFT]) for review in reviews], failure.kind
 
     def save(session: Session) -> dict[str, Any]:
-        texts = texts_in_queue(session, ctx.client.client_id, [WorkItemType.REVIEW_REPLY])
         names = [review.author.split()[0] for review in ctx.reviews.values() if review.author.split()]
-        _flag_repeats(texts, {d.review_id: d for d in drafts}, names)
-        for draft in drafts:
-            propose(session, ctx.run_id, _reply_proposal(ctx, analyses[draft.review_id], draft))
+        _save_drafts(
+            session,
+            ctx,
+            [WorkItemType.REVIEW_REPLY],
+            {draft.review_id: draft for draft in drafts},
+            names,
+            lambda draft: _reply_proposal(ctx, analyses[draft.review_id], draft),
+        )
         return {"drafts": len(drafts), "with_problems": sum(bool(d.problems) for d in drafts), "failure": failed}
 
     return save
@@ -298,6 +302,25 @@ def reply_step(ctx: RunContext, subject: dict[str, Any], last_try: bool) -> Save
 
 def _unchecked(drafts: list[Any]) -> str | None:
     return NOT_CHECKED if any(p.code == NOT_CHECKED for draft in drafts for p in draft.problems) else None
+
+
+def _save_drafts(
+    session: Session,
+    ctx: RunContext,
+    types: list[WorkItemType],
+    drafts: dict[str, Any],
+    shared: list[str],  # words that every text may contain, such as names
+    proposal: Callable[[Any], Proposal],
+) -> None:
+    _flag_repeats(texts_in_queue(session, ctx.client.client_id, types), drafts, shared)
+    # Drafts with a problem go first: the queue may keep an earlier text instead, and the others must differ from it.
+    clean = {key: draft for key, draft in drafts.items() if not draft.problems}
+    flawed = drafts.keys() - clean.keys()
+    kept = {key for key in sorted(flawed) if propose(session, ctx.run_id, proposal(drafts[key])) == "kept"}
+    texts = texts_in_queue(session, ctx.client.client_id, types)
+    _flag_repeats({key: texts[key] for key in kept & texts.keys()}, clean, shared)
+    for draft in clean.values():
+        propose(session, ctx.run_id, proposal(draft))
 
 
 def _flag_repeats(texts: dict[str, str], drafts: dict[str, Any], ignore: list[str]) -> None:
@@ -461,13 +484,15 @@ def posts_step(ctx: RunContext, subject: dict[str, Any], last_try: bool) -> Save
         failed = failure.kind
 
     def save(session: Session) -> dict[str, Any]:
-        texts = texts_in_queue(session, ctx.client.client_id, POST_TYPES)
         facts = [facts_for(spec, loc, ctx.special_hours.get(loc.location_id, {})) for loc in ctx.locations.values()]
-        _flag_repeats(
-            texts, {post_key(d.slot): d for d in drafts}, shared_wording(spec, ctx.locations.values(), facts)
+        _save_drafts(
+            session,
+            ctx,
+            POST_TYPES,
+            {post_key(draft.slot): draft for draft in drafts},
+            shared_wording(spec, ctx.locations.values(), facts),
+            lambda draft: _post_proposal(ctx, draft),
         )
-        for draft in drafts:
-            propose(session, ctx.run_id, _post_proposal(ctx, draft))
         return {"posts": len(drafts), "with_problems": sum(bool(d.problems) for d in drafts), "failure": failed}
 
     return save

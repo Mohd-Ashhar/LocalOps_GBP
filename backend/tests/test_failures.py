@@ -111,6 +111,30 @@ def test_an_unchecked_draft_does_not_replace_a_checked_one(db):
     assert drafts(db) == before
 
 
+class Parrot(SensibleModel):
+    """Repeats one earlier reply, so each reply is too similar to it, and each post lacks its facts."""
+
+    def __init__(self, words: str) -> None:
+        super().__init__()
+        self.words = words
+
+    def _unique(self, text: str, seed: str) -> str:
+        return self.words
+
+
+def test_a_draft_with_a_problem_does_not_replace_a_clean_one(db):
+    load_world(db)
+    go(db)
+    before = drafts(db)
+    parrot = Parrot(before["r-praise-2"][1])
+    go(db, parrot)
+    assert drafts(db) == before
+    # When the review itself has changed, the old reply may no longer fit, so the new one is shown.
+    rewrite_review(db, "r-praise-1", "The rye loaf is good.")
+    go(db, parrot, parts=["reviews"])
+    assert {key for key, draft in drafts(db).items() if draft != before[key]} == {"r-praise-1"}
+
+
 # --- The state of the run -------------------------------------------------------------------------
 
 

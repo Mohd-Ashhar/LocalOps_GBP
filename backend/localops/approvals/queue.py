@@ -73,7 +73,9 @@ def propose(session: Session, run_id: uuid.UUID, new: Proposal) -> Literal["crea
     before = item.status
     newly_escalated = new.status == WorkItemStatus.ESCALATED and before != WorkItemStatus.ESCALATED
     worth_keeping = previous.payload.get("text") or before == WorkItemStatus.ESCALATED
-    if new.failed and before in OPEN_STATUSES and worth_keeping and not newly_escalated:
+    # Under the same facts, a draft that needs editing is no improvement on one that passed.
+    worse = bool(new.problems) and not previous.problems and new.context == item.context
+    if (new.failed or worse) and before in OPEN_STATUSES and worth_keeping and not newly_escalated:
         item.run_id = run_id
         return "kept"
     item.title, item.lane, item.priority = new.title, new.lane, new.priority
