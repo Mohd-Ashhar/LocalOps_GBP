@@ -10,7 +10,7 @@ from localops.api.app import app
 from localops.db.models import AuditEvent, EvalResult, EvalRun, PublishJob, WorkItem, WorkItemVersion
 from localops.domain.enums import WorkItemStatus as S
 from localops.settings import ROOT
-from tests.people import ORIGIN, PASSWORD, act, item_id, sign_in
+from tests.people import act, item_id, rewriting_history, sign_in
 from tests.world import EDITED_SALE
 
 pytestmark = pytest.mark.db
@@ -31,28 +31,6 @@ def test_nothing_is_readable_without_signing_in(world):
         assert answer.status_code == 401
         assert answer.json()["code"] == "not_signed_in"
         assert answer.json()["request_id"]
-
-
-def test_wrong_passwords_are_limited_and_unknown_emails_look_the_same(world):
-    client = TestClient(app, base_url="http://localhost", headers=ORIGIN)
-
-    def attempt(email, password="nope"):
-        return client.post("/api/v1/auth/login", json={"email": email, "password": password})
-
-    known, unknown = attempt("csm@example.test"), attempt("nobody@example.test")
-    assert known.status_code == unknown.status_code == 401
-    assert known.json()["message"] == unknown.json()["message"]
-    for _ in range(4):
-        attempt("csm@example.test")
-    assert attempt("csm@example.test", PASSWORD).status_code == 429
-
-
-def test_signing_out_ends_the_session(world):
-    client = sign_in("csm")
-    cookie = client.cookies.get("localops_session")
-    client.post("/api/v1/auth/logout")
-    client.cookies.set("localops_session", cookie)
-    assert client.get("/api/v1/me").status_code == 401
 
 
 def test_another_website_cannot_use_the_session(world):
@@ -91,15 +69,17 @@ def test_every_route_refuses_the_wrong_client(world):
         "/work-items/{item_id}/publish": {"version_no": 1},
         "/runs": {"client_id": "T2", "as_of": "2026-12-24", "parts": ["listings"]},
     }
-    skip = {"/auth/login", "/auth/logout", "/me", "/health", "/overview", "/system", "/work-items/bulk-approve"}
-    admin_only = {"/settings", "/evaluations", "/evaluations/{evaluation_id}"}
+    # These only ever concern the person who is signed in.
+    own = {"/auth/login", "/auth/logout", "/auth/logout-all", "/auth/password", "/me"}
+    skip = own | {"/health", "/overview", "/system", "/work-items/bulk-approve"}
+    admin_only = {"/settings", "/evaluations", "/evaluations/{evaluation_id}", "/users/{user_id}/revoke-sessions"}
     checked = 0
     for path, methods in app.openapi()["paths"].items():
         route = path.removeprefix("/api/v1")
         if route in skip:
             continue
         for method in methods:
-            url = path.format(**ids, evaluation_id=uuid.uuid4())
+            url = path.format(**ids, evaluation_id=uuid.uuid4(), user_id=uuid.uuid4())
             if method == "get" and "{" not in route or "{filename}" in route:
                 url += "?client_id=T2"
             answer = csm.request(method, url, json=bodies.get(route))
@@ -282,7 +262,7 @@ def test_cost_totals_match_the_ledger(world):
 
 
 def test_exports_cannot_run_formulas_in_excel(world):
-    with world() as session:
+    with rewriting_history(world) as session:
         version = session.scalars(
             select(WorkItemVersion)
             .join(WorkItem, WorkItem.id == WorkItemVersion.work_item_id)

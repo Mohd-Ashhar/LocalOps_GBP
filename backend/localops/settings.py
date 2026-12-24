@@ -2,10 +2,10 @@
 
 from functools import lru_cache
 from pathlib import Path
-from typing import Any
+from typing import Any, Self
 
 import yaml
-from pydantic import SecretStr
+from pydantic import SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -25,7 +25,15 @@ class Settings(BaseSettings):
 
     cookie_secure: bool = False
     session_hours: int = 12
+    session_idle_minutes: int = 120
     allowed_origins: list[str] = ["http://localhost:3000", "http://127.0.0.1:3000"]
+    api_docs: bool = False
+
+    @model_validator(mode="after")
+    def _https_needs_a_secure_cookie(self) -> Self:
+        if not self.cookie_secure and any(origin.startswith("https:") for origin in self.allowed_origins):
+            raise ValueError("Set COOKIE_SECURE=true, because ALLOWED_ORIGINS has an https address")
+        return self
 
 
 @lru_cache

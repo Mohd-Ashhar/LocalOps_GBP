@@ -29,12 +29,12 @@ This is a working system for an assignment. It is not ready for production witho
 
 ## Technical limits
 
-- After a person edits a text, code checks it again, but the Claude meaning check does not run.
-- Banned phrases, fault and medical claims are checked with English patterns. A Hindi-English reply relies more on the meaning check and on the person approving it.
+- Promises, fault and medical claims are found with patterns in English, Hinglish and Hindi. Wordings the patterns do not know rely on the AI check for meaning and on the person approving the text.
 - The winter menu gives 32 posts from one line of facts. They differ in wording and angle, but they share the same few facts.
 - The budgets stop new calls. Calls already running can take it slightly over.
 - Repeat detection compares wording, not meaning. Two posts that say the same thing in different words can both pass.
-- Repeated wrong passwords lock an email for everyone, so someone could lock out a colleague for 15 minutes. There is no limit per network address.
+- Someone who guesses passwords from many networks at once can stop a person from signing in with a new browser for 15 minutes. The browsers that person already uses keep working.
+- The owner of the database can switch off the protection of the history.
 - Lists use page offsets, which is fine for hundreds of rows and slow for millions.
 
 ## Changes from the first plan

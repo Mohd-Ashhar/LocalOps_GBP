@@ -11,7 +11,7 @@ from localops.domain.enums import Decision
 from localops.evaluation.suites import Example, reviews_suite
 from localops.llm.gateway import Budget
 from localops.workflows.context import record_call
-from tests.people import act, item_id, sign_in
+from tests.people import act, item_id, rewriting_history, sign_in
 from tests.test_runs import go
 from tests.world import SensibleModel, load_world
 
@@ -129,7 +129,7 @@ def decided(world):
     act(client, post, "ask", reason="Does it cover rolls?")
     act(client, post, "answer", reason="Yes")
     act(client, post, "approve")
-    with world() as session:
+    with rewriting_history(world) as session:
         # Pretend that the drafts had been waiting for two and for four hours.
         for key, hours in (("r-praise-1", 2), ("r-praise-2", 4)):
             item = session.scalar(select(WorkItem.id).filter_by(subject_key=key))

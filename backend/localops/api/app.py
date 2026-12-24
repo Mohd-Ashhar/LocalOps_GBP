@@ -11,8 +11,13 @@ from localops.api.access import Db
 from localops.api.routes import ROUTERS
 from localops.settings import get_settings
 
+_docs = get_settings().api_docs  # off unless someone asks, so a public server does not describe itself
 app = FastAPI(
-    title="Passionfruit LocalOps", version="1.0.0", openapi_url="/api/v1/openapi.json", docs_url="/api/v1/docs"
+    title="Passionfruit LocalOps",
+    version="1.0.0",
+    openapi_url="/api/v1/openapi.json" if _docs else None,
+    docs_url="/api/v1/docs",
+    redoc_url=None,
 )
 errors.install(app)
 for router in ROUTERS:

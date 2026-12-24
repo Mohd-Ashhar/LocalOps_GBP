@@ -4,7 +4,6 @@ from fastapi import APIRouter
 from sqlalchemy import case, func, select
 
 from localops.api.access import Access, Db
-from localops.api.errors import not_found
 from localops.api.routes.work_items import summary, with_details
 from localops.api.schemas import ClientDetail, ClientOverview, LastRun, LocationOut, Overview
 from localops.db.models import (
@@ -112,8 +111,7 @@ def overview(session: Db, access: Access) -> Overview:
 
 @router.get("/clients/{client_id}")
 def read_client(session: Db, access: Access, client_id: str) -> ClientDetail:
-    if not access.sees(client_id):
-        raise not_found("This client")
+    access.require(client_id, "This client")
     client = session.get_one(ClientRow, client_id)
     runs = latest_runs(session, Part.REVIEWS, [client_id])
     weekly = {

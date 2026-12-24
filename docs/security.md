@@ -15,9 +15,21 @@ Secrets live in `.env`, which git ignores, as it does every PDF, because the ass
 | Admin | Everything for all clients, decide on escalated items, see evaluation and settings |
 
 - Every API route goes through one access check. A test calls every route as someone from another client and expects a refusal. Another client's item looks the same as one that does not exist.
-- Passwords are hashed with Argon2. The session cookie is HTTP-only, and only a hash of its token is stored. Sessions last 12 hours.
-- Five wrong passwords lock that email for 15 minutes. An unknown email gets the same answer as a wrong password.
 - Requests that change something are refused when they come from another website.
+- A content security policy lets the browser run only the scripts of LocalOps itself, so text that ends up in a page by mistake cannot act.
+
+**Sessions.** Passwords are hashed with Argon2. The session cookie is HTTP-only, and only a hash of its token is stored. A session ends after 12 hours, after two hours without use, on sign-out, or when someone ends it. A person can sign out everywhere, and an admin can end anyone's sessions. A new password ends every other session.
+
+**Guessing passwords.** Wrong passwords are counted over 15 minutes:
+
+| Who is trying | Limit |
+|---|---|
+| A browser this person has signed in with before | 5, counted apart from everyone else |
+| Anyone else, for one email from one network | 5 |
+| Anyone else, from one network, for any email | 30 |
+| Anyone else, for one email, from any network | 50 |
+
+So a stranger who keeps guessing is stopped, and the real person can still sign in from their usual browser. An unknown email gets the same answer as a wrong password. The web server's own address is what the API sees, unless `FORWARDED_ALLOW_IPS` names it as a trusted proxy. Set it as described in [Deployment](deployment.md#somewhere-else).
 
 ## Untrusted review text
 
@@ -45,12 +57,17 @@ For a dental client, a reply that confirms someone is a patient is a privacy pro
 
 ## Audit trail
 
-Every decision records who, when, which version and why. Sign-ins, runs and downloads are recorded as well. The application only adds to this history. It has no way to edit it.
+Every decision records who, when, which version and why. Sign-ins, sign-outs, wrong passwords, new passwords, runs, downloads and refused access are recorded as well. When someone asks for another client's data, they see the same answer as for something that does not exist, and the trail notes the attempt.
+
+The application only adds to this history, and the database refuses any change to `work_item_versions`, `work_item_events` and `audit_events`. The owner of the database can still switch that protection off, so keep that login apart from the one the application uses, and copy the trail to a separate place if it has to stand up as evidence.
+
+Network addresses are stored as a hash. That keeps them out of sight, but it does not make them anonymous, because there are few enough addresses to try them all.
 
 ## Before real use
 
-- Serve it over HTTPS and set `COOKIE_SECURE=true`.
-- Use single sign-on, or at least add password reset and a second factor.
+- Serve it over HTTPS and set `COOKIE_SECURE=true`. The API does not start with an `https` address in `ALLOWED_ORIGINS` and an insecure cookie.
+- Use single sign-on, or at least add password reset by email and a second factor.
+- Give the application a database login that does not own the tables.
 - Agree data processing terms with Anthropic and with each client.
 - Decide how long to keep reviews. Nothing is deleted automatically yet.
 - Change the local database password in `docker-compose.yml`.

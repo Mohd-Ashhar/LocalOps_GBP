@@ -29,6 +29,15 @@ class SignIn(BaseModel):
     password: str = Field(max_length=200)
 
 
+class NewPassword(BaseModel):
+    current: str = Field(max_length=200)
+    new: str = Field(min_length=12, max_length=200)
+
+
+class SessionsEnded(Out):
+    ended: int
+
+
 class ClientRef(Out):
     client_id: str
     client_name: str
@@ -465,10 +474,12 @@ class EvaluationDetail(Out):
 
 
 class UserOut(Out):
+    id: uuid.UUID
     name: str
     email: str
     role: Role
     clients: list[str]
+    open_sessions: int
 
 
 class SettingsOut(Out):

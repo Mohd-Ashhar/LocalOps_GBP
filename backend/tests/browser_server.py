@@ -20,7 +20,7 @@ os.environ["ALLOWED_ORIGINS"] = '["http://localhost:3100"]'
 
 
 def add_people(session) -> None:
-    from localops.api.access import hasher
+    from localops.api.accounts import hasher
     from localops.db.models import User, UserClient
 
     for role, clients in {"admin": [], "csm": ["T1", "T2"], "viewer": ["T1"]}.items():

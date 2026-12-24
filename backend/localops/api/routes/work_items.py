@@ -6,8 +6,9 @@ from fastapi import APIRouter, Query, Request
 from sqlalchemy import Select, and_, func, select
 from sqlalchemy.orm import Session
 
-from localops.api.access import Access, Db, Editor, Scope, record
+from localops.api.access import Access, Db, Editor, Scope
 from localops.api.ai import Ai
+from localops.api.audit import record, record_refusal
 from localops.api.errors import not_found
 from localops.api.schemas import (
     ActionIn,
@@ -134,8 +135,9 @@ def list_items(
 
 def _get(session: Session, access: Scope, item_id: uuid.UUID, lock: bool = False) -> WorkItem:
     item = lock_item(session, item_id) if lock else session.get(WorkItem, item_id)
-    if item is None or not access.sees(item.client_id):
+    if item is None:
         raise not_found("This item")
+    access.require(item.client_id, "This item")
     return item
 
 
@@ -220,9 +222,14 @@ def take_action(session: Db, access: Editor, ai: Ai, item_id: uuid.UUID, body: A
 
 
 @router.post("/work-items/bulk-approve")
-def bulk_approve(session: Db, access: Editor, body: BulkIn) -> list[BulkResult]:
+def bulk_approve(session: Db, access: Editor, body: BulkIn, request: Request) -> list[BulkResult]:
+    def may_see(client_id: str) -> bool:
+        if not access.sees(client_id):
+            record_refusal(request, client_id)
+        return access.sees(client_id)
+
     chosen = [(entry.id, entry.version_no) for entry in body.items]
-    return [BulkResult(**result) for result in approve_many(session, chosen, access.user, access.sees)]
+    return [BulkResult(**result) for result in approve_many(session, chosen, access.user, may_see)]
 
 
 @router.post("/work-items/{item_id}/publish")

@@ -9,6 +9,7 @@ from fastapi.responses import JSONResponse
 from pydantic import ValidationError
 from starlette.exceptions import HTTPException
 
+from localops.api.audit import record_refusal
 from localops.approvals.actions import Refused
 from localops.workflows.runner import RunRefused
 
@@ -22,11 +23,19 @@ class ApiError(Exception):
     def __init__(self, status: int, code: str, message: str, **details: Any) -> None:
         super().__init__(message)
         self.status, self.code, self.message, self.details = status, code, message, details
+        self.not_their_client: str | None = None
 
 
 def not_found(what: str = "This") -> ApiError:
-    """Also used for another client's data, so an ID cannot be probed."""
     return ApiError(404, "not_found", f"{what} does not exist, or you do not have access to it")
+
+
+def not_yours(what: str, client_id: str) -> ApiError:
+    """Another client's data. The answer is the same as for something that does not exist, so an ID cannot be
+    probed. Only the audit trail knows the difference."""
+    error = not_found(what)
+    error.not_their_client = client_id
+    return error
 
 
 def _answer(request: Request, status: int, code: str, message: str, details: Any = None) -> JSONResponse:
@@ -47,10 +56,14 @@ def _field_errors(errors: list[Any]) -> dict[str, Any]:
 def install(app: FastAPI) -> None:
     @app.exception_handler(ApiError)
     def api_error(request: Request, error: ApiError):
+        if error.status == 403 or error.not_their_client:
+            record_refusal(request, error.not_their_client)
         return _answer(request, error.status, error.code, error.message, error.details)
 
     @app.exception_handler(Refused)
     def refused(request: Request, error: Refused):
+        if error.code == "forbidden":
+            record_refusal(request)
         return _answer(request, REFUSED_STATUS.get(error.code, 422), error.code, str(error), error.details)
 
     @app.exception_handler(RunRefused)

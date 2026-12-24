@@ -107,6 +107,9 @@ class UserSession(Base):
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     expires_at: Mapped[datetime]
     created_at: Mapped[datetime] = created()
+    last_seen_at: Mapped[datetime] = created()
+    revoked_at: Mapped[datetime | None]
+    device_hash: Mapped[str | None]  # recognises a browser this person has used before
 
 
 # --- Source snapshot ------------------------------------------------------------------------------
@@ -564,7 +567,10 @@ class PublishJob(Base):
 
 
 class AuditEvent(Base):
-    """Security and administration trail: sign-ins, runs started, exports, refused access."""
+    """Security and administration trail: sign-ins, runs started, exports, refused access.
+
+    The database refuses changes to this table, to work_item_versions and to work_item_events.
+    """
 
     __tablename__ = "audit_events"
     __table_args__ = (Index(None, "created_at"),)

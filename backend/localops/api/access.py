@@ -1,30 +1,18 @@
 """Who is asking, and which clients they may see. Every route goes through here."""
 
-import hashlib
-import secrets
 from collections.abc import Iterator
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
-from typing import Annotated, Any
+from typing import Annotated
 
-from argon2 import PasswordHasher
-from argon2.exceptions import InvalidHashError, VerificationError
-from fastapi import Cookie, Depends, Request
-from sqlalchemy import func, select
+from fastapi import Depends, Request
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from localops.api.errors import ApiError, not_found
-from localops.db.models import AuditEvent, ClientRow, User, UserClient, UserSession
+from localops.api.accounts import who_is
+from localops.api.errors import ApiError, not_yours
+from localops.db.models import ClientRow, User, UserClient
 from localops.db.session import session_scope
 from localops.domain.enums import Role
-from localops.settings import get_settings
-
-COOKIE = "localops_session"
-MAX_FAILURES = 5
-FAILURE_WINDOW = timedelta(minutes=15)
-hasher = PasswordHasher()
-# Checked when an email is unknown, so the answer takes as long as it does for a real user.
-_NOBODY = hasher.hash(secrets.token_hex(16))
 
 
 def db() -> Iterator[Session]:
@@ -36,81 +24,12 @@ def db() -> Iterator[Session]:
 Db = Annotated[Session, Depends(db, scope="function")]
 
 
-def record(
-    session: Session,
-    request: Request,
-    action: str,
-    user: User | None = None,
-    client_id: str | None = None,
-    **detail: Any,
-) -> None:
-    session.add(
-        AuditEvent(
-            user_id=user.id if user else None,
-            client_id=client_id,
-            action=action,
-            request_id=request.state.request_id,
-            detail=detail,
-        )
-    )
-
-
-def _digest(token: str) -> str:
-    return hashlib.sha256(token.encode()).hexdigest()
-
-
-def sign_in(request: Request, email: str, password: str) -> tuple[str, User]:
-    """Returns a session token. Only its hash is stored, so a copy of the database cannot be used to sign in."""
-    email = email.strip().casefold()
-    with session_scope() as session:
-        failures = session.scalar(
-            select(func.count())
-            .select_from(AuditEvent)
-            .where(
-                AuditEvent.action == "sign_in_failed",
-                AuditEvent.entity_id == _digest(email),
-                AuditEvent.created_at > datetime.now(UTC) - FAILURE_WINDOW,
-            )
-        )
-        if failures >= MAX_FAILURES:
-            raise ApiError(429, "too_many_attempts", "Too many failed sign-ins. Try again in 15 minutes")
-        user = session.scalars(select(User).where(User.email == email, User.active)).one_or_none()
-        try:
-            hasher.verify(user.password_hash if user else _NOBODY, password)
-            valid = user is not None
-        except (VerificationError, InvalidHashError):
-            valid = False
-        if valid:
-            token = secrets.token_urlsafe(32)
-            expires = datetime.now(UTC) + timedelta(hours=get_settings().session_hours)
-            session.add(UserSession(token_hash=_digest(token), user_id=user.id, expires_at=expires))
-            record(session, request, "sign_in", user)
-            return token, user
-        session.add(
-            AuditEvent(action="sign_in_failed", entity_id=_digest(email), request_id=request.state.request_id)
-        )
-    raise ApiError(401, "wrong_credentials", "The email or password is not right")
-
-
-def sign_out(session: Session, token: str | None) -> None:
-    if token and (row := session.get(UserSession, _digest(token))):
-        session.delete(row)
-
-
-def current_user(session: Db, localops_session: Annotated[str | None, Cookie()] = None) -> User:
-    if localops_session:
-        found = session.scalars(
-            select(User)
-            .join(UserSession, UserSession.user_id == User.id)
-            .where(
-                UserSession.token_hash == _digest(localops_session),
-                UserSession.expires_at > datetime.now(UTC),
-                User.active,
-            )
-        ).one_or_none()
-        if found:
-            return found
-    raise ApiError(401, "not_signed_in", "Please sign in")
+def current_user(request: Request) -> User:
+    user = who_is(request)
+    if user is None:
+        raise ApiError(401, "not_signed_in", "Please sign in")
+    request.state.user_id = user.id
+    return user
 
 
 @dataclass(frozen=True)
@@ -123,12 +42,16 @@ class Scope:
     def sees(self, client_id: str | None) -> bool:
         return client_id in self.client_ids
 
+    def require(self, client_id: str, what: str) -> None:
+        """Refuses another client's data. The attempt goes into the audit trail."""
+        if not self.sees(client_id):
+            raise not_yours(what, client_id)
+
     def narrow(self, client_id: str | None) -> list[str]:
         """All permitted clients, or the one asked for."""
         if client_id is None:
             return list(self.client_ids)
-        if not self.sees(client_id):
-            raise not_found("This client")
+        self.require(client_id, "This client")
         return [client_id]
 
 

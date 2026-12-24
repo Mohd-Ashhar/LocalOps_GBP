@@ -9,7 +9,9 @@ from fastapi import APIRouter, Query, Request, Response
 from sqlalchemy import and_, func, select
 from sqlalchemy.orm import Session, aliased
 
-from localops.api.access import Access, Admin, Db, Editor, Scope, record
+from localops.api.access import Access, Admin, Db, Editor, Scope
+from localops.api.accounts import open_sessions
+from localops.api.audit import record
 from localops.api.errors import ApiError, not_found
 from localops.api.schemas import (
     ChangedPrediction,
@@ -63,8 +65,9 @@ def _run_out(session: Session, run: WorkflowRun) -> RunOut:
 
 def _get_run(session: Session, access: Scope, run_id: uuid.UUID, lock: bool = False) -> WorkflowRun:
     run = session.get(WorkflowRun, run_id, with_for_update=lock)
-    if run is None or not access.sees(run.client_id):
+    if run is None:
         raise not_found("This run")
+    access.require(run.client_id, "This run")
     return run
 
 
@@ -208,15 +211,18 @@ def settings(session: Db, access: Admin) -> SettingsOut:
     for user_id, client_id in session.execute(select(UserClient.user_id, UserClient.client_id)):
         clients.setdefault(user_id, []).append(client_id)
     users = session.scalars(select(User).order_by(User.role, User.name))
+    sessions = open_sessions(session)
     names = ("models", "scoring", "matching", "review_policy", "brands", "content", "evaluation")
     return SettingsOut(
         ai_configured=ai_is_ready(),
         users=[
             UserOut(
+                id=user.id,
                 name=user.name,
                 email=user.email,
                 role=user.role,
                 clients=list(access.client_ids) if user.role == "admin" else sorted(clients.get(user.id, [])),
+                open_sessions=sessions.get(user.id, 0),
             )
             for user in users
         ],

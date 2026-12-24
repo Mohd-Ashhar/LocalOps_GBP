@@ -125,8 +125,8 @@ def _print_run(session, run_id) -> None:
 
 @app.command("seed-users")
 def seed_users():
-    """Create the three demo users, or reset their passwords from .env."""
-    from localops.api.access import hasher
+    """Create the three demo users, or reset their passwords from .env and sign them out everywhere."""
+    from localops.api.accounts import set_password
     from localops.db.models import User, UserClient
     from localops.settings import get_settings
 
@@ -146,8 +146,8 @@ def seed_users():
             if user is None:
                 user = User(email=email, name=name, role=role, password_hash="")
                 session.add(user)
-            user.password_hash = hasher.hash(password.get_secret_value())
-            session.flush()
+                session.flush()
+            set_password(session, user, password.get_secret_value())
             for client_id in clients:
                 session.merge(UserClient(user_id=user.id, client_id=client_id))
             typer.echo(f"{email}: {role}, {', '.join(clients) or 'all clients'}")

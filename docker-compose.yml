@@ -29,6 +29,7 @@ services:
     command: ["alembic", "upgrade", "head"]
     depends_on: { db: { condition: service_healthy } }
 
+  # Only `web` can reach this. With a proxy in front of it, set the values from docs/deployment.md here.
   api:
     <<: *backend
     depends_on: { migrate: { condition: service_completed_successfully } }

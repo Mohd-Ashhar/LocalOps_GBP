@@ -46,27 +46,99 @@
     ],
     "summary": "Logout",
     "operationId": "logout_api_v1_auth_logout_post",
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     }
+    }
+   }
+  },
+  "/api/v1/auth/logout-all": {
+   "post": {
+    "tags": [
+     "session"
+    ],
+    "summary": "Logout All",
+    "description": "Signs the person out in every browser, this one included.",
+    "operationId": "logout_all_api_v1_auth_logout_all_post",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SessionsEnded"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/auth/password": {
+   "post": {
+    "tags": [
+     "session"
+    ],
+    "summary": "New Password",
+    "description": "Signs the person out in every other browser.",
+    "operationId": "new_password_api_v1_auth_password_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/NewPassword"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/users/{user_id}/revoke-sessions": {
+   "post": {
+    "tags": [
+     "session"
+    ],
+    "summary": "Revoke Sessions",
+    "operationId": "revoke_sessions_api_v1_users__user_id__revoke_sessions_post",
     "parameters": [
      {
-      "name": "localops_session",
-      "in": "cookie",
-      "required": false,
+      "name": "user_id",
+      "in": "path",
+      "required": true,
       "schema": {
-       "anyOf": [
-        {
-         "type": "string"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "title": "Localops Session"
+       "type": "string",
+       "format": "uuid",
+       "title": "User Id"
       }
      }
     ],
     "responses": {
-     "204": {
-      "description": "Successful Response"
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SessionsEnded"
+        }
+       }
+      }
      },
      "422": {
       "description": "Validation Error",
@@ -88,24 +160,6 @@
     ],
     "summary": "Me",
     "operationId": "me_api_v1_me_get",
-    "parameters": [
-     {
-      "name": "localops_session",
-      "in": "cookie",
-      "required": false,
-      "schema": {
-       "anyOf": [
-        {
-         "type": "string"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "title": "Localops Session"
-      }
-     }
-    ],
     "responses": {
      "200": {
       "description": "Successful Response",
@@ -113,16 +167,6 @@
        "application/json": {
         "schema": {
          "$ref": "#/components/schemas/Me"
-        }
-       }
-      }
-     },
-     "422": {
-      "description": "Validation Error",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/HTTPValidationError"
         }
        }
       }
@@ -137,24 +181,6 @@
     ],
     "summary": "Overview",
     "operationId": "overview_api_v1_overview_get",
-    "parameters": [
-     {
-      "name": "localops_session",
-      "in": "cookie",
-      "required": false,
-      "schema": {
-       "anyOf": [
-        {
-         "type": "string"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "title": "Localops Session"
-      }
-     }
-    ],
     "responses": {
      "200": {
       "description": "Successful Response",
@@ -162,16 +188,6 @@
        "application/json": {
         "schema": {
          "$ref": "#/components/schemas/Overview"
-        }
-       }
-      }
-     },
-     "422": {
-      "description": "Validation Error",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/HTTPValidationError"
         }
        }
       }
@@ -194,22 +210,6 @@
       "schema": {
        "type": "string",
        "title": "Client Id"
-      }
-     },
-     {
-      "name": "localops_session",
-      "in": "cookie",
-      "required": false,
-      "schema": {
-       "anyOf": [
-        {
-         "type": "string"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "title": "Localops Session"
       }
      }
     ],
@@ -259,22 +259,6 @@
         }
        ],
        "title": "Client Id"
-      }
-     },
-     {
-      "name": "localops_session",
-      "in": "cookie",
-      "required": false,
-      "schema": {
-       "anyOf": [
-        {
-         "type": "string"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "title": "Localops Session"
       }
      }
     ],
@@ -396,22 +380,6 @@
        "default": 0,
        "title": "Offset"
       }
-     },
-     {
-      "name": "localops_session",
-      "in": "cookie",
-      "required": false,
-      "schema": {
-       "anyOf": [
-        {
-         "type": "string"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "title": "Localops Session"
-      }
      }
     ],
     "responses": {
@@ -460,22 +428,6 @@
         }
        ],
        "title": "Client Id"
-      }
-     },
-     {
-      "name": "localops_session",
-      "in": "cookie",
-      "required": false,
-      "schema": {
-       "anyOf": [
-        {
-         "type": "string"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "title": "Localops Session"
       }
      }
     ],
@@ -652,22 +604,6 @@
        "default": 0,
        "title": "Offset"
       }
-     },
-     {
-      "name": "localops_session",
-      "in": "cookie",
-      "required": false,
-      "schema": {
-       "anyOf": [
-        {
-         "type": "string"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "title": "Localops Session"
-      }
      }
     ],
     "responses": {
@@ -710,22 +646,6 @@
        "type": "string",
        "format": "uuid",
        "title": "Item Id"
-      }
-     },
-     {
-      "name": "localops_session",
-      "in": "cookie",
-      "required": false,
-      "schema": {
-       "anyOf": [
-        {
-         "type": "string"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "title": "Localops Session"
       }
      }
     ],
@@ -770,22 +690,6 @@
        "type": "string",
        "format": "uuid",
        "title": "Item Id"
-      }
-     },
-     {
-      "name": "localops_session",
-      "in": "cookie",
-      "required": false,
-      "schema": {
-       "anyOf": [
-        {
-         "type": "string"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "title": "Localops Session"
       }
      }
     ],
@@ -840,22 +744,6 @@
        "format": "uuid",
        "title": "Item Id"
       }
-     },
-     {
-      "name": "localops_session",
-      "in": "cookie",
-      "required": false,
-      "schema": {
-       "anyOf": [
-        {
-         "type": "string"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "title": "Localops Session"
-      }
      }
     ],
     "requestBody": {
@@ -899,33 +787,15 @@
     ],
     "summary": "Bulk Approve",
     "operationId": "bulk_approve_api_v1_work_items_bulk_approve_post",
-    "parameters": [
-     {
-      "name": "localops_session",
-      "in": "cookie",
-      "required": false,
-      "schema": {
-       "anyOf": [
-        {
-         "type": "string"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "title": "Localops Session"
-      }
-     }
-    ],
     "requestBody": {
-     "required": true,
      "content": {
       "application/json": {
        "schema": {
         "$ref": "#/components/schemas/BulkIn"
        }
       }
-     }
+     },
+     "required": true
     },
     "responses": {
      "200": {
@@ -933,10 +803,10 @@
       "content": {
        "application/json": {
         "schema": {
-         "type": "array",
          "items": {
           "$ref": "#/components/schemas/BulkResult"
          },
+         "type": "array",
          "title": "Response Bulk Approve Api V1 Work Items Bulk Approve Post"
         }
        }
@@ -972,22 +842,6 @@
        "type": "string",
        "format": "uuid",
        "title": "Item Id"
-      }
-     },
-     {
-      "name": "localops_session",
-      "in": "cookie",
-      "required": false,
-      "schema": {
-       "anyOf": [
-        {
-         "type": "string"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "title": "Localops Session"
       }
      }
     ],
@@ -1094,22 +948,6 @@
        "default": 30,
        "title": "Days"
       }
-     },
-     {
-      "name": "localops_session",
-      "in": "cookie",
-      "required": false,
-      "schema": {
-       "anyOf": [
-        {
-         "type": "string"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "title": "Localops Session"
-      }
      }
     ],
     "responses": {
@@ -1170,22 +1008,6 @@
        "minimum": 1,
        "default": 30,
        "title": "Days"
-      }
-     },
-     {
-      "name": "localops_session",
-      "in": "cookie",
-      "required": false,
-      "schema": {
-       "anyOf": [
-        {
-         "type": "string"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "title": "Localops Session"
       }
      }
     ],
@@ -1248,22 +1070,6 @@
        "default": 25,
        "title": "Limit"
       }
-     },
-     {
-      "name": "localops_session",
-      "in": "cookie",
-      "required": false,
-      "schema": {
-       "anyOf": [
-        {
-         "type": "string"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "title": "Localops Session"
-      }
      }
     ],
     "responses": {
@@ -1299,24 +1105,6 @@
     ],
     "summary": "Start Run",
     "operationId": "start_run_api_v1_runs_post",
-    "parameters": [
-     {
-      "name": "localops_session",
-      "in": "cookie",
-      "required": false,
-      "schema": {
-       "anyOf": [
-        {
-         "type": "string"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "title": "Localops Session"
-      }
-     }
-    ],
     "requestBody": {
      "required": true,
      "content": {
@@ -1368,22 +1156,6 @@
        "format": "uuid",
        "title": "Run Id"
       }
-     },
-     {
-      "name": "localops_session",
-      "in": "cookie",
-      "required": false,
-      "schema": {
-       "anyOf": [
-        {
-         "type": "string"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "title": "Localops Session"
-      }
      }
     ],
     "responses": {
@@ -1426,22 +1198,6 @@
        "type": "string",
        "format": "uuid",
        "title": "Run Id"
-      }
-     },
-     {
-      "name": "localops_session",
-      "in": "cookie",
-      "required": false,
-      "schema": {
-       "anyOf": [
-        {
-         "type": "string"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "title": "Localops Session"
       }
      }
     ],
@@ -1486,22 +1242,6 @@
        "format": "uuid",
        "title": "Run Id"
       }
-     },
-     {
-      "name": "localops_session",
-      "in": "cookie",
-      "required": false,
-      "schema": {
-       "anyOf": [
-        {
-         "type": "string"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "title": "Localops Session"
-      }
      }
     ],
     "responses": {
@@ -1536,45 +1276,17 @@
     "summary": "Evaluations",
     "description": "Admin only, because results quote reviews from every client.",
     "operationId": "evaluations_api_v1_evaluations_get",
-    "parameters": [
-     {
-      "name": "localops_session",
-      "in": "cookie",
-      "required": false,
-      "schema": {
-       "anyOf": [
-        {
-         "type": "string"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "title": "Localops Session"
-      }
-     }
-    ],
     "responses": {
      "200": {
       "description": "Successful Response",
       "content": {
        "application/json": {
         "schema": {
-         "type": "array",
          "items": {
           "$ref": "#/components/schemas/EvaluationOut"
          },
+         "type": "array",
          "title": "Response Evaluations Api V1 Evaluations Get"
-        }
-       }
-      }
-     },
-     "422": {
-      "description": "Validation Error",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/HTTPValidationError"
         }
        }
       }
@@ -1598,22 +1310,6 @@
        "type": "string",
        "format": "uuid",
        "title": "Evaluation Id"
-      }
-     },
-     {
-      "name": "localops_session",
-      "in": "cookie",
-      "required": false,
-      "schema": {
-       "anyOf": [
-        {
-         "type": "string"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "title": "Localops Session"
       }
      }
     ],
@@ -1673,22 +1369,6 @@
        ],
        "title": "Client Id"
       }
-     },
-     {
-      "name": "localops_session",
-      "in": "cookie",
-      "required": false,
-      "schema": {
-       "anyOf": [
-        {
-         "type": "string"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "title": "Localops Session"
-      }
      }
     ],
     "responses": {
@@ -1720,24 +1400,6 @@
     ],
     "summary": "System",
     "operationId": "system_api_v1_system_get",
-    "parameters": [
-     {
-      "name": "localops_session",
-      "in": "cookie",
-      "required": false,
-      "schema": {
-       "anyOf": [
-        {
-         "type": "string"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "title": "Localops Session"
-      }
-     }
-    ],
     "responses": {
      "200": {
       "description": "Successful Response",
@@ -1745,16 +1407,6 @@
        "application/json": {
         "schema": {
          "$ref": "#/components/schemas/SystemStatus"
-        }
-       }
-      }
-     },
-     "422": {
-      "description": "Validation Error",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/HTTPValidationError"
         }
        }
       }
@@ -1770,24 +1422,6 @@
     "summary": "Settings",
     "description": "Read-only. Rules live in YAML files in the repository, so every change is reviewed.",
     "operationId": "settings_api_v1_settings_get",
-    "parameters": [
-     {
-      "name": "localops_session",
-      "in": "cookie",
-      "required": false,
-      "schema": {
-       "anyOf": [
-        {
-         "type": "string"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "title": "Localops Session"
-      }
-     }
-    ],
     "responses": {
      "200": {
       "description": "Successful Response",
@@ -1795,16 +1429,6 @@
        "application/json": {
         "schema": {
          "$ref": "#/components/schemas/SettingsOut"
-        }
-       }
-      }
-     },
-     "422": {
-      "description": "Validation Error",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/HTTPValidationError"
         }
        }
       }
@@ -3407,6 +3031,27 @@
     ],
     "title": "Me"
    },
+   "NewPassword": {
+    "properties": {
+     "current": {
+      "type": "string",
+      "maxLength": 200,
+      "title": "Current"
+     },
+     "new": {
+      "type": "string",
+      "maxLength": 200,
+      "minLength": 12,
+      "title": "New"
+     }
+    },
+    "type": "object",
+    "required": [
+     "current",
+     "new"
+    ],
+    "title": "NewPassword"
+   },
    "OfferOut": {
     "properties": {
      "offer_id": {
@@ -3936,6 +3581,19 @@
     ],
     "title": "RunStatus"
    },
+   "SessionsEnded": {
+    "properties": {
+     "ended": {
+      "type": "integer",
+      "title": "Ended"
+     }
+    },
+    "type": "object",
+    "required": [
+     "ended"
+    ],
+    "title": "SessionsEnded"
+   },
    "SettingsOut": {
     "properties": {
      "ai_configured": {
@@ -4284,6 +3942,11 @@
    },
    "UserOut": {
     "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Id"
+     },
      "name": {
       "type": "string",
       "title": "Name"
@@ -4301,14 +3964,20 @@
       },
       "type": "array",
       "title": "Clients"
+     },
+     "open_sessions": {
+      "type": "integer",
+      "title": "Open Sessions"
      }
     },
     "type": "object",
     "required": [
+     "id",
      "name",
      "email",
      "role",
-     "clients"
+     "clients",
+     "open_sessions"
     ],
     "title": "UserOut"
    },
