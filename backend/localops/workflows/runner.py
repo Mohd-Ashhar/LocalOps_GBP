@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 from localops.db.models import WorkflowRun, WorkflowStep
 from localops.db.session import session_scope
 from localops.domain.enums import Part, RunStatus, StepStatus
-from localops.llm.gateway import LlmFailure, Transport
+from localops.llm.gateway import LlmFailure, Transport, explain
 from localops.settings import get_settings, load_config
 from localops.workflows.context import RunContext, load_context
 from localops.workflows.steps import FATAL, HANDLERS, RetryLater, add_steps, first_steps
@@ -94,7 +94,13 @@ def resume(session: Session, run: WorkflowRun) -> None:
     if run.status not in (RunStatus.CANCELLED, RunStatus.FAILED, RunStatus.PARTIAL):
         raise RunRefused("Only a cancelled, failed or partly finished run can be resumed")
     unfinished = WorkflowStep.status.in_([StepStatus.CANCELLED, StepStatus.FAILED])
-    kinds = set(session.scalars(select(WorkflowStep.kind).where(WorkflowStep.run_id == run.id, unfinished)))
+    left = session.execute(
+        select(WorkflowStep.kind, WorkflowStep.error).where(WorkflowStep.run_id == run.id, unfinished)
+    ).all()
+    kinds = {kind for kind, _ in left}
+    if any(error == "budget_reached" for _, error in left):
+        # Without more money it would stop at the same place. The limit on all spending still holds.
+        run.budget_usd += Decimal(str(load_config("models")["run_budget_usd"]))
     # Newly classified reviews still need replies and a place in the summary.
     again = {"finish"} | ({"plan_replies", "summarise"} if "classify" in kinds else set())
     session.execute(
@@ -194,8 +200,11 @@ def _run_step(ctx: RunContext, step_id: int, retry_delay: Callable[[int], float]
         save = HANDLERS[kind](ctx, subject, last_try)
         with session_scope() as session:
             result = save(session)
+            # The step may have saved something to work with although Claude did not answer.
+            failure = result.pop("failure", None)
             step = session.get_one(WorkflowStep, step_id)
-            step.status, step.result, step.error, step.finished_at = StepStatus.SUCCEEDED, result, None, now()
+            step.status = StepStatus.FAILED if failure else StepStatus.SUCCEEDED
+            step.result, step.error, step.finished_at = result, failure, now()
         return None
     except LlmFailure as failure:
         error, again, stop = failure.kind, False, failure.kind in FATAL
@@ -226,7 +235,7 @@ def _end(run_id: uuid.UUID, error: str | None) -> RunStatus:
                 .group_by(WorkflowStep.status)
             ).all()
         )
-        run.error = error
+        run.error = error or _what_failed(session, run_id)
         if error:
             status = RunStatus.FAILED
         elif run.cancel_requested:
@@ -237,6 +246,25 @@ def _end(run_id: uuid.UUID, error: str | None) -> RunStatus:
             status = RunStatus.PARTIAL if counts.get(StepStatus.SUCCEEDED) else RunStatus.FAILED
         _close(session, run, status)
         return status
+
+
+def _what_failed(session: Session, run_id: uuid.UUID) -> str | None:
+    """What a person should know about the gaps in this run, in one sentence for each cause."""
+    causes = session.execute(
+        select(WorkflowStep.error, func.count())
+        .where(WorkflowStep.run_id == run_id, WorkflowStep.status == StepStatus.FAILED)
+        .group_by(WorkflowStep.error)
+        .order_by(func.count().desc(), WorkflowStep.error)
+    ).all()
+    if not causes:
+        return None
+    found = [f"{count} {'step' if count == 1 else 'steps'} not finished: {_cause(error)}" for error, count in causes]
+    return ". ".join([*found, "Resume the run to do only these steps again"])
+
+
+def _cause(error: str) -> str:
+    # Failures of the AI have a name in lower case. Anything else is the type of a Python error.
+    return explain(error) if error.islower() else f"an unexpected error ({error})"
 
 
 def _close(session: Session, run: WorkflowRun, status: RunStatus) -> None:

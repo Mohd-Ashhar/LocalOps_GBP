@@ -28,8 +28,10 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 from localops.domain.enums import (
     Decision,
+    EvalStage,
     IssueType,
     MatchOutcome,
+    RiskLevel,
     Role,
     RunStatus,
     Severity,
@@ -385,6 +387,7 @@ class ReviewAnalysis(Base):
     __table_args__ = (
         UniqueConstraint("run_id", "review_id"),
         one_of("decision", Decision),
+        one_of("risk_level", RiskLevel),
         tenant_location_fk(),
         Index(None, "client_id", "decision"),
     )
@@ -395,6 +398,7 @@ class ReviewAnalysis(Base):
     client_id: Mapped[str]
     location_id: Mapped[str]
     decision: Mapped[str]
+    risk_level: Mapped[str | None]
     primary_theme: Mapped[str]
     intents: Mapped[list[str]]
     language: Mapped[str]
@@ -405,6 +409,7 @@ class ReviewAnalysis(Base):
     model: Mapped[str | None]
     prompt_version: Mapped[str | None]
     reused: Mapped[bool] = mapped_column(default=False)
+    trace: Mapped[dict[str, Any]] = mapped_column(default=dict)  # how the decision was reached
 
 
 class LocationSummary(Base):
@@ -574,12 +579,18 @@ class EvalLabel(Base):
 
 class EvalRun(Base):
     __tablename__ = "eval_runs"
-    __table_args__ = {"schema": "eval"}
+    __table_args__ = (
+        one_of("stage", EvalStage),
+        Index("uq_eval_runs_first_contact", "suite", unique=True, postgresql_where=text("stage = 'first_contact'")),
+        {"schema": "eval"},
+    )
 
     id: Mapped[uuid.UUID] = uuid_pk()
     created_at: Mapped[datetime] = created()
     suite: Mapped[str]
+    stage: Mapped[str | None]  # only for suites that score Claude against labels
     dataset_version: Mapped[str]
+    label_version: Mapped[str | None]
     models: Mapped[dict[str, Any]]
     prompt_versions: Mapped[dict[str, Any]]
     metrics: Mapped[dict[str, Any]]

@@ -8,7 +8,8 @@ def include_object(obj, name, type_, reflected, compare_to):
     return not (type_ == "table" and name == "alembic_version")
 
 
-with get_engine().connect() as connection:
+engine = context.config.attributes.get("engine") or get_engine()  # a test passes its own
+with engine.connect() as connection:
     context.configure(
         connection=connection,
         target_metadata=Base.metadata,

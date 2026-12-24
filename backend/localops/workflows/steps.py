@@ -3,6 +3,10 @@
 A step works out its result without holding a database transaction, then returns a `save` function.
 The runner calls `save` in the same transaction that marks the step as done, so a step is either
 fully saved or not saved at all.
+
+When Claude does not answer, a step still saves what a person can work with, and puts the kind of
+failure under "failure" in its result. The runner then marks the step as failed, so the run cannot
+look finished, and resuming the run does the step again.
 """
 
 import hashlib
@@ -58,6 +62,7 @@ from localops.llm.gateway import LlmFailure
 from localops.reviews.classify import Analysis, analyse
 from localops.reviews.reply import Draft, Group, draft_replies, group_reviews
 from localops.reviews.summary import summarise
+from localops.validation.meaning import NOT_CHECKED
 from localops.validation.text import Problem, brand_rules, find_repeats
 from localops.workflows.context import RunContext
 
@@ -68,6 +73,7 @@ PERMANENT = {"refused", "budget_reached", "ai_disabled"}
 # These would fail every call in the run, so the run should say so instead of guessing.
 FATAL = {"authentication", "not_configured", "http_403"}
 NO_DRAFT = Problem("no_draft", "The AI could not write this. Please write it by hand")
+UNFINISHED = {NO_DRAFT.code, NOT_CHECKED}
 
 
 class RetryLater(Exception):
@@ -188,6 +194,8 @@ def classify_step(ctx: RunContext, subject: dict[str, Any], last_try: bool) -> S
         _give_up_or_retry(result.failure, last_try)
 
     def save(session: Session) -> dict[str, Any]:
+        mine = ReviewAnalysis.review_id.in_(subject["review_ids"])
+        session.execute(delete(ReviewAnalysis).where(ReviewAnalysis.run_id == ctx.run_id, mine))
         for number, review in enumerate(reviews):
             session.add(
                 ReviewAnalysis(
@@ -206,6 +214,7 @@ def classify_step(ctx: RunContext, subject: dict[str, Any], last_try: bool) -> S
                     model=result.model,
                     prompt_version=result.prompt_version,
                     reused=result.reused or number > 0,
+                    trace={"failure": result.failure},
                 )
             )
         return {"reviews": len(reviews), "decision": result.decision, "failure": result.failure}
@@ -228,6 +237,7 @@ def load_analyses(session: Session, run_id: Any) -> dict[str, Analysis]:
             model=row.model,
             prompt_version=row.prompt_version,
             reused=row.reused,
+            failure=row.trace.get("failure"),
         )
         for row in rows
     }
@@ -265,9 +275,10 @@ def reply_step(ctx: RunContext, subject: dict[str, Any], last_try: bool) -> Save
     )
     try:
         drafts = draft_replies(group, ctx.ai, ctx.call(reviews[0].review_id), others)
+        failed = analysis.failure or _unchecked(drafts)
     except LlmFailure as failure:
         _give_up_or_retry(failure.kind, last_try)
-        drafts = [Draft(review.review_id, "", [NO_DRAFT]) for review in reviews]
+        drafts, failed = [Draft(review.review_id, "", [NO_DRAFT]) for review in reviews], failure.kind
 
     def save(session: Session) -> dict[str, Any]:
         _one_at_a_time(session, ctx)
@@ -276,9 +287,13 @@ def reply_step(ctx: RunContext, subject: dict[str, Any], last_try: bool) -> Save
         _flag_repeats(texts, {d.review_id: d for d in drafts}, names)
         for draft in drafts:
             propose(session, ctx.run_id, _reply_proposal(ctx, analyses[draft.review_id], draft))
-        return {"drafts": len(drafts), "with_problems": sum(bool(d.problems) for d in drafts)}
+        return {"drafts": len(drafts), "with_problems": sum(bool(d.problems) for d in drafts), "failure": failed}
 
     return save
+
+
+def _unchecked(drafts: list[Any]) -> str | None:
+    return NOT_CHECKED if any(p.code == NOT_CHECKED for draft in drafts for p in draft.problems) else None
 
 
 def _one_at_a_time(session: Session, ctx: RunContext) -> None:
@@ -308,6 +323,7 @@ def _reply_proposal(ctx: RunContext, analysis: Analysis, draft: Draft) -> Propos
         payload={"text": draft.text},
         problems=[problem.as_dict() for problem in draft.problems],
         status=WorkItemStatus.ESCALATED if escalated else WorkItemStatus.PENDING_REVIEW,
+        failed=bool(analysis.failure) or any(problem.code in UNFINISHED for problem in draft.problems),
         context={
             "review_id": review.review_id,
             "listing_id": review.listing_id,
@@ -355,12 +371,13 @@ def plan_posts_step(ctx: RunContext, subject: dict[str, Any], last_try: bool) ->
     client_id = ctx.client.client_id
     specs = [spec for spec in ctx.specs.values() if spec.client_id == client_id]
     questions = []
+    failed = None
     for spec in specs:
         try:
             differences = cross_check(spec, ctx.ai, ctx.call(spec.offer_id))
         except LlmFailure as failure:
             _give_up_or_retry(failure.kind, last_try)
-            differences = ["The second reading of this offer did not run."]
+            differences, failed = ["The second reading of this offer did not run."], failure.kind
         for text in [*spec.notes, *differences]:
             questions.append(
                 Advisory(
@@ -373,6 +390,11 @@ def plan_posts_step(ctx: RunContext, subject: dict[str, Any], last_try: bool) ->
     plan = build_plan(client_id, specs, list(ctx.locations.values()), ctx.matches, ctx.special_hours, ctx.as_of)
 
     def save(session: Session) -> dict[str, Any]:
+        # A step that failed before has already saved a plan. This one takes its place.
+        for table in (OfferSpecRow, PostExclusion, PlannedPost):
+            session.execute(delete(table).where(table.run_id == ctx.run_id))
+        ours = AdvisoryRow.listing_id.is_(None)  # questions about a listing come from the audit
+        session.execute(delete(AdvisoryRow).where(AdvisoryRow.run_id == ctx.run_id, ours))
         for spec in specs:
             session.add(
                 OfferSpecRow(
@@ -397,7 +419,12 @@ def plan_posts_step(ctx: RunContext, subject: dict[str, Any], last_try: bool) ->
             for number, group in enumerate(group_slots(plan.slots), start=1)
         ]
         add_steps(session, ctx, steps)
-        return {"posts": len(plan.slots), "excluded": len(plan.exclusions), "requests": len(steps)}
+        return {
+            "posts": len(plan.slots),
+            "excluded": len(plan.exclusions),
+            "requests": len(steps),
+            "failure": failed,
+        }
 
     return save
 
@@ -423,9 +450,11 @@ def posts_step(ctx: RunContext, subject: dict[str, Any], last_try: bool) -> Save
             context=ctx.call(spec.offer_id),
             existing={k: v for k, v in existing.items() if k not in ours},
         )
+        failed = _unchecked(drafts)
     except LlmFailure as failure:
         _give_up_or_retry(failure.kind, last_try)
         drafts = [PostDraft(slot, "", cta_for(ctx.client.client_id, spec.kind), [NO_DRAFT]) for slot in slots]
+        failed = failure.kind
 
     def save(session: Session) -> dict[str, Any]:
         _one_at_a_time(session, ctx)
@@ -436,7 +465,7 @@ def posts_step(ctx: RunContext, subject: dict[str, Any], last_try: bool) -> Save
         )
         for draft in drafts:
             propose(session, ctx.run_id, _post_proposal(ctx, draft))
-        return {"posts": len(drafts), "with_problems": sum(bool(d.problems) for d in drafts)}
+        return {"posts": len(drafts), "with_problems": sum(bool(d.problems) for d in drafts), "failure": failed}
 
     return save
 
@@ -455,6 +484,7 @@ def _post_proposal(ctx: RunContext, draft: PostDraft) -> Proposal:
         lane="confirm" if slot.needs_confirmation else "ready",
         payload={"text": draft.text, "cta": draft.cta, "post_date": slot.post_date.isoformat()},
         problems=[problem.as_dict() for problem in draft.problems],
+        failed=any(problem.code in UNFINISHED for problem in draft.problems),
         context={
             "offer_id": spec.offer_id,
             "listing_id": slot.listing_id,

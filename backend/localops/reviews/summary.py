@@ -72,16 +72,12 @@ def summarise(
     urgent = sum(
         1 for r in week if r.review_id in analyses and analyses[r.review_id].decision is Decision.ESCALATE_NOW
     )
-    fakes = sum(
-        1 for r in recent if r.review_id in analyses and analyses[r.review_id].decision is Decision.FLAG_FAKE
-    )
+    fakes = sum(1 for r in recent if r.review_id in analyses and analyses[r.review_id].decision is Decision.FLAG_FAKE)
     row["summary"] = _sentence(row, top, urgent, fakes, bool(reviews))
     return row
 
 
-def _sentence(
-    row: dict[str, Any], top: list[tuple[str, int]], urgent: int, fakes: int, has_reviews: bool
-) -> str:
+def _sentence(row: dict[str, Any], top: list[tuple[str, int]], urgent: int, fakes: int, has_reviews: bool) -> str:
     if not has_reviews:
         return "No reviews. This location has no Google listing, or nobody has reviewed it yet."
     count = row["reviews_this_week"]

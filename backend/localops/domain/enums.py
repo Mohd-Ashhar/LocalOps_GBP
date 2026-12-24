@@ -46,6 +46,14 @@ class Decision(StrEnum):
         return list(Decision).index(self)
 
 
+class RiskLevel(StrEnum):
+    """How serious the event behind a review is. Separate from the decision, which is what to do about it."""
+
+    HIGH = "high"
+    MEDIUM = "medium"
+    LOW = "low"
+
+
 class Theme(StrEnum):
     SERVICE = "service"
     WAIT_TIME = "wait_time"
@@ -156,3 +164,8 @@ class StepStatus(StrEnum):
     SUCCEEDED = "succeeded"
     FAILED = "failed"
     CANCELLED = "cancelled"
+
+
+class EvalStage(StrEnum):
+    FIRST_CONTACT = "first_contact"  # the one time these texts were new to the rules and the prompt
+    REGRESSION = "regression"

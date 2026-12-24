@@ -10,7 +10,7 @@ from typing import Any, Literal
 from pydantic import BaseModel
 
 from localops.domain.enums import Decision, Intent, Theme
-from localops.llm.gateway import CallContext, Gateway, LlmFailure
+from localops.llm.gateway import CallContext, Gateway, LlmFailure, explain
 from localops.llm.prompts import data_block, load_prompt
 from localops.reviews.signals import Signal, find_signals
 from localops.settings import load_config
@@ -71,6 +71,7 @@ def analyse(
         )
     signals = find_signals(text)
     cache = {} if cache is None else cache
+    first = None
     try:
         first, reused = _read(gateway, "classify_review", business, rating, text, context, cache)
         doubts = find_doubts(first, signals, rating, text)
@@ -78,7 +79,7 @@ def analyse(
             return _decide(first, None, signals, gateway, reused)
         second, reused = _read(gateway, "second_opinion", business, rating, text, context, cache)
     except LlmFailure as failure:
-        return _without_model(signals, failure)
+        return _without_model(signals, first, failure, gateway)
     return _decide(first, second, signals, gateway, reused, text)
 
 
@@ -169,8 +170,7 @@ def _decide(
     if unseen := [s for s in signals if s.strength == "strong" and s.intent not in final.intents]:
         notes.append("rule matched: " + ", ".join(f"'{s.matched}'" for s in unseen))
 
-    labels = ", ".join(intent.value.replace("_", " ") for intent in intents) or "unclear"
-    reason = f"{labels.capitalize()}. {final.summary.strip()}"
+    reason = f"{_labels(intents)}. {final.summary.strip()}"
     if notes:
         reason = f"{reason} ({'; '.join(notes)})"
     task = "second_opinion" if second is not None else "classify_review"
@@ -189,17 +189,27 @@ def _decide(
     )
 
 
-def _without_model(signals: list[Signal], failure: LlmFailure) -> Analysis:
-    """The model gave no usable answer. Rules can still escalate; otherwise a person decides."""
-    intents = [s.intent for s in signals]
-    strong = [s.intent for s in signals if s.strength == "strong"]
-    decision = min(policy(strong), Decision.NEEDS_HUMAN, key=lambda d: d.rank)
+def _without_model(signals: list[Signal], first: Reading | None, failure: LlmFailure, gateway: Gateway) -> Analysis:
+    """A reading is missing. What the rules and the first reading saw still counts, and a person decides."""
+    seen = first.intents if first else [s.intent for s in signals if s.strength == "weak"]
+    intents = list(dict.fromkeys([*seen, *(s.intent for s in signals if s.strength == "strong")]))
+    decided = policy(intents) if first else policy([s.intent for s in signals if s.strength == "strong"])
+    labels = f"{_labels(intents)}. {first.summary.strip()} " if first else ""
+    missing = "a second reading did not run" if first else "the AI could not read this review"
     return Analysis(
-        decision=decision,
-        primary_theme=Theme.GENERAL,
+        decision=min(decided, Decision.NEEDS_HUMAN, key=lambda d: d.rank),
+        primary_theme=main_theme(intents, first.primary_theme if first else Theme.GENERAL),
         intents=intents,
-        reason=f"Needs review: the AI could not read this review ({failure.kind.replace('_', ' ')})",
+        reason=f"{labels}Needs review: {missing} ({explain(failure.kind)})",
         decided_by="failure",
+        language=first.language if first else "none",
+        evidence=[item.model_dump(mode="json") for item in first.evidence] if first else [],
         failure=failure.kind,
         signals=[{"intent": s.intent, "strength": s.strength, "matched": s.matched} for s in signals],
+        model=gateway.model_for("classify_review") if first else None,
+        prompt_version=load_prompt(PROMPT).version if first else None,
     )
+
+
+def _labels(intents: list[Intent]) -> str:
+    return (", ".join(intent.value.replace("_", " ") for intent in intents) or "unclear").capitalize()

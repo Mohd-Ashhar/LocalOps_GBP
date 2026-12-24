@@ -115,7 +115,7 @@ def test_a_temporary_failure_is_tried_again(db):
 def test_a_lasting_failure_reaches_a_human_instead_of_stopping_the_run(db):
     load_world(db)
     status, _, _ = go(db, SensibleModel({"reply": ["timeout"] * 50}), parts=["reviews"])
-    assert status is RunStatus.SUCCEEDED
+    assert status is RunStatus.PARTIAL
     with db() as session:
         versions = session.scalars(select(WorkItemVersion)).all()
     assert len(versions) == 4
@@ -155,7 +155,7 @@ def test_a_rejected_key_stops_the_run_and_resume_finishes_it(db):
 def test_the_budget_stops_spending(db):
     load_world(db)
     status, _, model = go(db, parts=["reviews"], budget_usd=Decimal("0.0000001"))
-    assert status is RunStatus.SUCCEEDED
+    assert status is RunStatus.PARTIAL
     assert len(model.calls) <= 6  # only calls already in flight
     with db() as session:
         nail = session.scalars(select(ReviewAnalysis).filter_by(review_id="r-nail")).one()
@@ -177,7 +177,7 @@ def test_the_total_limit_covers_all_earlier_spending(db):
             )
         )
     status, _, model = go(db, parts=["reviews"])
-    assert status is RunStatus.SUCCEEDED
+    assert status is RunStatus.PARTIAL
     assert model.calls == []
 
 

@@ -159,7 +159,33 @@ def test_when_the_model_fails_a_human_decides(text, decision):
     result, _ = run(text, LlmFailure("timeout", "slow"))
     assert result.decision is decision
     assert result.decided_by == "failure"
-    assert "timeout" in result.reason
+    assert "did not answer in time" in result.reason
+
+
+UNSURE = {"certainty": "unclear", "uncertainty_reason": "It is only implied."}
+
+
+def test_a_failed_second_reading_keeps_what_the_first_one_saw():
+    text = "My son could not breathe afterwards"
+    worried = reading("could not breathe", (Intent.HEALTH_INCIDENT,), tone="negative", **UNSURE)
+    result, _ = run(text, worried, LlmFailure("timeout", "slow"), rating=1)
+    assert result.decision is Decision.ESCALATE_NOW
+    assert result.intents == [Intent.HEALTH_INCIDENT]
+    assert result.evidence[0]["quote"] == "could not breathe"
+    assert result.failure == "timeout"
+    assert "second reading" in result.reason
+
+
+def test_a_failed_second_reading_is_never_a_standard_reply():
+    result, _ = run("Lovely bread, I suppose", reading(**UNSURE), LlmFailure("timeout", "slow"))
+    assert result.decision is Decision.NEEDS_HUMAN
+
+
+def test_a_failed_second_reading_does_not_lower_a_strong_rule():
+    text = "Lovely bread but there was a nail in my roll"
+    result, _ = run(text, reading(), LlmFailure("timeout", "slow"))
+    assert result.decision is Decision.ESCALATE_NOW
+    assert result.intents == [Intent.PRAISE, Intent.SAFETY_INCIDENT]
 
 
 def test_identical_reviews_reuse_the_models_answer_but_a_new_rating_does_not():
