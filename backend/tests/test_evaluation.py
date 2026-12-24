@@ -71,13 +71,13 @@ def test_the_suite_scores_what_the_pipeline_decides():
         Example("x2", "default", 1, "I will see you in consumer court", E),
     ]
     saved = []
-    model, budget = FakeTransport(lambda request: answer), Budget(Decimal(1))
-    report = reviews_suite("practice", examples, model, {}, budget=budget, record=saved.append)
+    model, limits = FakeTransport(lambda request: answer), {"budget": Budget(Decimal(1)), "record": saved.append}
+    report = reviews_suite("practice", examples, model, {}, names={"default": "Crumb"}, **limits)
     assert [r.correct for r in report.results] == [True, True]
     assert report.metrics["themes_right"] == 1
     assert report.cost_usd == sum(call.cost_usd for call in saved) > 0
     assert {call.context.client_id for call in saved} == {None}  # evaluation is not a client's cost
-    assert report.prompt_versions["classify_review"].startswith("classify_review.v1+")
+    assert report.prompt_versions["classify_review"].startswith("classify_review.v2+")
 
 
 def test_unlabelled_challenge_reviews_are_not_scored(tmp_path, monkeypatch):

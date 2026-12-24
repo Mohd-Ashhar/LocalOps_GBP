@@ -191,6 +191,7 @@ def reviews_suite(
     cache: MutableMapping[str, dict[str, Any]],
     overrides: dict[str, str] | None = None,
     *,
+    names: dict[str, str],
     budget: Budget,
     record: Callable[[CallRecord], None] | None = None,
 ) -> Report:
@@ -206,7 +207,7 @@ def reviews_suite(
 
     def read(example: Example):
         return analyse(
-            business=brand_rules(example.client_id)["business_type"],
+            business={"name": names[example.client_id], "type": brand_rules(example.client_id)["business_type"]},
             rating=example.rating,
             text=example.text,
             gateway=gateway,

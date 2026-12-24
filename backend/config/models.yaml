@@ -16,7 +16,7 @@ concurrency: 6
 
 tasks:
   classify_review:  {model: claude-haiku-5-5,  effort: low,    max_tokens: 3000}
-  second_opinion:   {model: claude-sonnet-5-6, effort: medium, max_tokens: 6000}
+  second_opinion:   {model: claude-haiku-5-5,  effort: medium, max_tokens: 6000}  # see docs/evaluation.md
   extract_offer:    {model: claude-haiku-5-5,  effort: medium, max_tokens: 3000}
   draft_reply:      {model: claude-sonnet-5-6, effort: low,    max_tokens: 4000}
   write_posts:      {model: claude-sonnet-5-6, effort: low,    max_tokens: 8000}

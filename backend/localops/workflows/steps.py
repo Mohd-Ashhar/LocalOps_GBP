@@ -177,7 +177,7 @@ def classify_step(ctx: RunContext, subject: dict[str, Any], last_try: bool) -> S
     reviews = [ctx.reviews[review_id] for review_id in subject["review_ids"]]
     first = reviews[0]
     result = analyse(
-        business=brand_rules(ctx.client.client_id)["business_type"],
+        business={"name": ctx.client.client_name, "type": brand_rules(ctx.client.client_id)["business_type"]},
         rating=first.rating,
         text=first.text,
         gateway=ctx.ai,

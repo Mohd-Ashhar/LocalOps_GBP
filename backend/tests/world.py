@@ -100,7 +100,10 @@ class SensibleModel(FakeTransport):
         task = self._task(request)
         if self.failures.get(task):
             return LlmFailure(self.failures[task].pop(0), "scripted failure")
-        block = request["user"].split(">\n", 1)[1].split("\n</", 1)[0]
+        user = request["user"]
+        if task == "classify":
+            user = user[user.index("<review>") :]
+        block = user.split(">\n", 1)[1].split("\n</", 1)[0]
         data = json.loads(block)
         if task == "classify":
             danger = "nail" in data["text"]

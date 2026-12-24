@@ -15,7 +15,7 @@ from localops.llm.prompts import data_block, load_prompt
 from localops.reviews.signals import Signal, find_signals
 from localops.settings import load_config
 
-PROMPT = "classify_review.v1"
+PROMPT = "classify_review.v2"
 
 
 class Evidence(BaseModel):
@@ -54,7 +54,7 @@ class Analysis:
 
 def analyse(
     *,
-    business: str,
+    business: dict[str, str],  # name and type
     rating: int,
     text: str,
     gateway: Gateway,
@@ -85,7 +85,7 @@ def analyse(
 def _read(
     gateway: Gateway,
     task: str,
-    business: str,
+    business: dict[str, str],
     rating: int,
     text: str,
     context: CallContext,
@@ -93,13 +93,14 @@ def _read(
 ) -> tuple[Reading, bool]:
     """Identical input gets the model's own earlier answer. Labels are never involved."""
     prompt = load_prompt(PROMPT)
-    review = {"business_type": business, "star_rating": rating, "text": text}
+    review = {"star_rating": rating, "text": text}
     settings = [task, gateway.model_for(task), gateway.effort_for(task), prompt.version]
-    identity = json.dumps([*settings, review], sort_keys=True)
+    identity = json.dumps([*settings, business, review], sort_keys=True)
     key = hashlib.sha256(identity.encode()).hexdigest()
     if (stored := cache.get(key)) is not None:
         return Reading.model_validate(stored), True
-    reading = gateway.ask(task, prompt, data_block("review", review), Reading, context)
+    user = f"{data_block('business', business)}\n\n{data_block('review', review)}"
+    reading = gateway.ask(task, prompt, user, Reading, context)
     cache[key] = reading.model_dump(mode="json")
     return reading, False
 
@@ -113,7 +114,7 @@ def quotes_are_real(reading: Reading, text: str) -> bool:
 
 
 def find_doubts(reading: Reading, signals: list[Signal], rating: int, text: str) -> list[str]:
-    """Reasons to ask the stronger model. Empty means the first reading stands."""
+    """Reasons to read it again, more carefully. Empty means the first reading stands."""
     doubts = []
     if reading.certainty == "unclear":
         doubts.append("the first reading was unsure")

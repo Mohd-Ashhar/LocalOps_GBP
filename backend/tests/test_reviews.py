@@ -1,4 +1,5 @@
 import json
+import re
 
 import pytest
 
@@ -25,7 +26,8 @@ def reading(quote="lovely bread", intents=(Intent.PRAISE,), **changes) -> Readin
 
 def run(text, *answers, rating=5, cache=None):
     gateway, transport, _ = fake_gateway(script(*answers))
-    result = analyse(business="bakery", rating=rating, text=text, gateway=gateway, context=CallContext(), cache=cache)
+    shop = {"name": "Crumb", "type": "bakery"}
+    result = analyse(business=shop, rating=rating, text=text, gateway=gateway, context=CallContext(), cache=cache)
     return result, transport
 
 
@@ -130,7 +132,7 @@ def test_the_model_can_raise_the_risk_without_any_rule():
 )
 def test_doubts_trigger_a_second_opinion(text, rating, first):
     result, transport = run(text, first, reading(), rating=rating)
-    assert [call["model"] for call in transport.calls] == ["claude-haiku-5-5", "claude-sonnet-5-6"]
+    assert [call["effort"] for call in transport.calls] == ["low", "medium"]  # the second reading thinks harder
     assert result.decided_by == "second_opinion"
 
 
@@ -170,9 +172,12 @@ def test_identical_reviews_reuse_the_models_answer_but_a_new_rating_does_not():
     assert len(transport.calls) == 1
 
 
-def test_only_the_text_rating_and_business_type_reach_the_model():
+def test_only_the_review_and_the_business_reach_the_model():
     _, transport = run("Lovely bread", reading())
     (call,) = transport.calls
     assert "Lovely bread" in call["user"]
-    sent = json.loads(call["user"].split("\n", 1)[1].rsplit("\n", 1)[0])
-    assert set(sent) == {"business_type", "star_rating", "text"}
+    blocks = dict(re.findall(r"<(\w+)>\n(.*?)\n</\1>", call["user"], re.DOTALL))
+    assert {tag: set(json.loads(body)) for tag, body in blocks.items()} == {
+        "business": {"name", "type"},
+        "review": {"star_rating", "text"},
+    }

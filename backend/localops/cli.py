@@ -23,7 +23,8 @@ NO_KEY = (
 def main() -> None:
     """Listing audits, review replies and post plans for multi-location clients."""
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
-    logging.getLogger("httpx").setLevel(logging.WARNING)
+    for name in ("httpx", "httpx2"):  # one line per request would drown the results
+        logging.getLogger(name).setLevel(logging.WARNING)
 
 
 def _stop(message: str) -> typer.Exit:
@@ -187,6 +188,7 @@ def evaluate(
     fresh: bool = typer.Option(False, help="Ask Claude again instead of reusing earlier answers"),
 ):
     """Check quality against labels and rules, and record the result."""
+    from localops.db.models import ClientRow
     from localops.evaluation import suites
     from localops.llm.gateway import AnthropicTransport, Budget
     from localops.settings import load_config
@@ -211,8 +213,16 @@ def evaluate(
                 cache = {} if fresh else StoredAnswers()
                 with session_scope() as session:
                     allowance = Budget(min(limit, remaining_total(session)))
+                    names = dict(session.execute(select(ClientRow.client_id, ClientRow.client_name)).all())
                 report = suites.reviews_suite(
-                    name, examples, AnthropicTransport(), cache, overrides, budget=allowance, record=record_call
+                    name,
+                    examples,
+                    AnthropicTransport(),
+                    cache,
+                    overrides,
+                    names=names,
+                    budget=allowance,
+                    record=record_call,
                 )
             elif name in ("listings", "outputs"):
                 with session_scope() as session:
