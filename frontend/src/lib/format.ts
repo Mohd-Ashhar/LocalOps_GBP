@@ -56,3 +56,12 @@ export const STATUSES: Record<string, string> = {
 };
 
 export const area = (locationName: string) => locationName.split("–").at(-1)?.trim() ?? locationName;
+
+export const count = (number: number, noun: string) => `${number} ${noun}${number === 1 ? "" : "s"}`;
+
+/** Works on calendar days in UTC, so daylight saving can never skip or repeat a day. */
+export function addDays(day: string, number: number): string {
+  const date = new Date(`${day}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + number);
+  return date.toISOString().slice(0, 10);
+}

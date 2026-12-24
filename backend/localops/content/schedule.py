@@ -14,6 +14,7 @@ from localops.domain.models import (
     OfferSpec,
     PostSlot,
 )
+from localops.domain.wording import full_date, spoken_date
 from localops.settings import load_config
 
 
@@ -102,9 +103,10 @@ def build_plan(
 
 def _offer_is_outside(spec: OfferSpec, window: list[date]) -> dict[str, str] | None:
     if spec.end_date < window[0]:
-        return {"reason_code": "expired", "reason": f"The offer ended on {spec.end_date}"}
+        return {"reason_code": "expired", "reason": f"The offer ended on {full_date(spec.end_date)}"}
     if spec.start_date > window[-1]:
-        return {"reason_code": "after_window", "reason": f"The offer starts on {spec.start_date}, after this plan"}
+        starts = full_date(spec.start_date)
+        return {"reason_code": "after_window", "reason": f"The offer starts on {starts}, after this plan"}
     return None
 
 
@@ -219,7 +221,10 @@ def _explain_gaps(plan: Plan, client_id: str, specs: list[OfferSpec], weeks: lis
                     location_id=None,
                     week=number,
                     reason_code="no_offer_this_week",
-                    reason=f"The calendar has nothing between {week[0]} and {week[-1]}. No content was invented",
+                    reason=(
+                        f"The calendar has nothing between {full_date(week[0])} and {full_date(week[-1])}."
+                        " No content was invented"
+                    ),
                 )
             )
 
@@ -251,7 +256,7 @@ def _unknown_holiday_hours(
             loc for loc in locations.values() if loc.is_open and day not in special_hours.get(loc.location_id, {})
         ]
         if day in window and affected:
-            unknown.append(f"{name} ({day})")
+            unknown.append(f"{name} ({full_date(day)})")
     if not unknown:
         return []
     return [
@@ -281,10 +286,6 @@ def _competing_promotions(live: list[tuple[OfferSpec, Location]]) -> list[Adviso
                     )
                 )
     return found
-
-
-def spoken_date(day: date) -> str:
-    return f"{day.day} {day:%B}"
 
 
 def validity_text(spec: OfferSpec, location: Location, special: dict[date, str]) -> str:

@@ -15,6 +15,7 @@ from localops.domain.models import (
     Location,
     Review,
 )
+from localops.domain.wording import full_date, spoken_hours
 from localops.listings.compare import compare_all
 from localops.listings.match import match_all
 from localops.listings.score import photos_are_stale, score_listing
@@ -165,7 +166,7 @@ def _closed(ctx: _Context) -> Finding:
     fix = "Confirm the closure with the client, then mark the listing permanently closed on Google."
     signs = []
     if ctx.reviews:
-        signs.append(f"last review {max(r.posted_at for r in ctx.reviews).date()}")
+        signs.append(f"last review {full_date(max(r.posted_at for r in ctx.reviews).date())}")
     if ctx.listing.holiday_hours:
         signs.append("holiday hours are set for a future date")
     if signs:
@@ -247,7 +248,7 @@ def _field_fix(item: FieldComparison) -> tuple[str, bool]:
         case "website":
             return f"Change the website to {official} ({item.reason}).", False
         case "hours":
-            fix = f"Change the hours to {official}."
+            fix = f"Change the hours to {spoken_hours(official)}."
             if "closed" in item.listing_value:
                 return (
                     f"{fix} Confirm with the client first: the listing shows a day off the record does not.",
@@ -255,7 +256,7 @@ def _field_fix(item: FieldComparison) -> tuple[str, bool]:
                 )
             return fix, False
         case "holiday_hours":
-            return f"Set special hours: {official} (from the client's calendar).", False
+            return f"Set special hours: {spoken_hours(official)} (from the client's calendar).", False
         case _:
             return f"Change the {item.field} to {official} ({item.reason}).", False
 
@@ -270,7 +271,7 @@ def _stale_photos(ctx: _Context, as_of: date) -> Finding:
         current_value=f"last photo {last}, {ctx.listing.photo_count} photos",
         correct_value="upload new photos",
         suggested_fix=f"Ask the client for new photos. The newest is {age}; the limit is {limit} days.",
-        method=f"Days between the last photo and {as_of}",
+        method=f"Days between the last photo and {full_date(as_of)}",
         evidence={"last_photo_date": str(last), "photo_count": ctx.listing.photo_count},
     )
 
@@ -282,6 +283,6 @@ def _closed_but_active(ctx: _Context) -> Advisory:
         location_id=ctx.location.location_id,
         listing_id=ctx.listing.listing_id,
         topic="closed location still active",
-        observation=f"The client record says closed, but reviews are still arriving (latest {last}).",
+        observation=f"The client record says closed, but reviews are still arriving (latest {full_date(last)}).",
         question="Is this location permanently closed, and since when?",
     )

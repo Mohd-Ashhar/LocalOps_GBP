@@ -7,9 +7,10 @@ import re
 from dataclasses import dataclass
 from datetime import date
 
-from localops.content.schedule import offer_days, spoken_date, valid_days, validity_text
+from localops.content.schedule import offer_days, valid_days, validity_text
 from localops.domain.enums import OfferKind
 from localops.domain.models import Client, Location, OfferSpec
+from localops.domain.wording import full_date, spoken_date
 from localops.settings import load_config
 from localops.validation.text import Problem, brand_rules, common_problems
 
@@ -109,7 +110,7 @@ def check_post(text: str, client: Client, spec: OfferSpec, facts: Facts) -> list
 def check_post_date(day: date, spec: OfferSpec, location: Location, special: dict[date, str]) -> list[Problem]:
     if day in valid_days(spec, location, offer_days(spec), special):
         return []
-    return [Problem("post_date", f"{day} is outside the offer, or {location.name} is closed that day")]
+    return [Problem("post_date", f"{full_date(day)} is outside the offer, or {location.name} is closed that day")]
 
 
 def _any_in(text: str, *facts: str) -> bool:

@@ -21,10 +21,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   return <SessionContext value={data}>{children}</SessionContext>;
 }
 
-export function useSession(): Me {
+export function useSession(): Me & { clientName: (id: string) => string } {
   const session = useContext(SessionContext);
   if (!session) throw new Error("useSession needs a SessionProvider above it");
-  return session;
+  const clientName = (id: string) => session.clients.find((c) => c.client_id === id)?.client_name ?? id;
+  return { ...session, clientName };
 }
 
 /** Filters live in the address bar, so a view can be bookmarked, shared and reached with Back. */

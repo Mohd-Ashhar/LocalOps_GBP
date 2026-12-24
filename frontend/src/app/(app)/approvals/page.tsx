@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { ItemView } from "@/components/item-view";
+import { Tabs } from "@/components/parts";
 import { Button, Empty, Failed, LaneTag, Loading, PageHead, StatusTag, Tag } from "@/components/ui";
 import { api, query, type ItemSummary, type Schemas } from "@/lib/api";
 import { LANES, showWeekday, STATUSES, TYPES } from "@/lib/format";
@@ -138,19 +139,12 @@ export default function ApprovalsPage() {
         )}
       </PageHead>
 
-      <div role="group" aria-label="Type" className="mb-4 flex flex-wrap gap-x-5 gap-y-1 border-b border-line">
-        {TABS.map((tab) => (
-          <button
-            key={tab.key}
-            type="button"
-            aria-pressed={kind === tab.key}
-            onClick={() => set({ type: tab.key || null, lane: null, item: null })}
-            className={`-mb-px border-b-3 pb-2 ${kind === tab.key ? "border-rind font-semibold" : "border-transparent text-quiet hover:text-ink"}`}
-          >
-            {tab.label}
-          </button>
-        ))}
-      </div>
+      <Tabs
+        label="Type"
+        value={kind}
+        choices={TABS}
+        onChange={(key) => set({ type: key || null, lane: null, item: null })}
+      />
 
       {page.error && <Failed error={page.error} retry={() => void page.refetch()} />}
       {bulk.error && <Failed error={bulk.error} />}

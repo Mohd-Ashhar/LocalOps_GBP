@@ -231,6 +231,18 @@ def test_open_location_without_a_listing_is_missing_but_a_closed_one_is_not():
     assert "T1-01" in finding.correct_value
 
 
+def test_values_keep_their_exact_form_and_sentences_read_naturally():
+    hours = HOURS | {"mon": "10:00-18:00"}
+    special = {"T1-01": {NEW_YEAR: "10:00-14:00"}}
+    found = audit([listing(hours=hours)], [location()], [], special, AS_OF).findings
+    wrong_hours, holiday = found
+    assert (wrong_hours.current_value, wrong_hours.correct_value) == ("mon 10:00-18:00", "mon 09:00-18:00")
+    assert wrong_hours.suggested_fix == "Change the hours to Mon 09:00-18:00."
+    assert "differs on Monday" in wrong_hours.method
+    assert holiday.correct_value == "2027-01-01 10:00-14:00"
+    assert "Set special hours: 1 January 2027, 10:00-14:00 " in holiday.suggested_fix
+
+
 # --- Score ----------------------------------------------------------------------------------------
 
 

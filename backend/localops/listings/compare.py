@@ -4,6 +4,7 @@ from collections import Counter
 from datetime import date
 
 from localops.domain.models import DAYS, FieldComparison, Listing, Location
+from localops.domain.wording import DAY_NAMES, full_date
 from localops.listings.normalize import (
     describe_hours,
     is_valid_hours,
@@ -72,9 +73,9 @@ def compare_hours(listing: Listing, location: Location) -> FieldComparison:
     invalid = [day for day in wrong if day in listing.hours and not is_valid_hours(listing.hours[day])]
     problem = None
     if wrong:
-        problem = f"differs on {', '.join(wrong)}"
+        problem = f"differs on {', '.join(DAY_NAMES[day] for day in wrong)}"
         if invalid:
-            problem += f"; unreadable on {', '.join(invalid)}"
+            problem += f"; unreadable on {', '.join(DAY_NAMES[day] for day in invalid)}"
     days = wrong or None
     shown = describe_hours(listing.hours, days) if listing.hours else ""
     return _result("hours", shown, describe_hours(location.hours, days), problem, "")
@@ -112,7 +113,7 @@ def compare_holiday_hours(listing: Listing, expected: dict[date, str]) -> FieldC
     official = ", ".join(f"{d} {hours}" for d, hours in sorted(expected.items()))
     current = ", ".join(f"{d} {hours}" for d, hours in shown.items() if hours)
     wrong = [d for d, hours in shown.items() if hours != expected[d]]
-    problem = f"differs on {', '.join(str(d) for d in wrong)}" if wrong else None
+    problem = f"differs on {', '.join(full_date(d) for d in wrong)}" if wrong else None
     return _result("holiday_hours", current, official, problem, "")
 
 

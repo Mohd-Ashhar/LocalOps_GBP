@@ -27,7 +27,7 @@ from localops.content.copy import (
 from localops.content.copy import key as post_key
 from localops.content.facts import facts_for
 from localops.content.read_offer import cross_check
-from localops.content.schedule import build_plan, spoken_date
+from localops.content.schedule import build_plan
 from localops.db.models import (
     AdvisoryRow,
     AuditFinding,
@@ -52,6 +52,7 @@ from localops.domain.enums import (
     WorkItemType,
 )
 from localops.domain.models import Advisory, Finding, PostSlot, Review
+from localops.domain.wording import spoken_date
 from localops.listings.audit import audit
 from localops.llm.gateway import LlmFailure
 from localops.reviews.classify import Analysis, analyse

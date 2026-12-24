@@ -64,6 +64,28 @@
     border-radius: 2px;
     color: inherit;
   }
+  .panel {
+    @apply rounded-md bg-white px-5 py-5;
+  }
+  .grid-table {
+    @apply w-full text-left;
+    th {
+      @apply border-b border-line pr-5 pb-2 align-bottom font-medium text-quiet;
+    }
+    td {
+      @apply border-b border-line py-2.5 pr-5 align-top;
+    }
+    tbody tr:last-child td {
+      @apply border-b-0;
+    }
+    th:last-child,
+    td:last-child {
+      @apply pr-0;
+    }
+    .num {
+      @apply text-right whitespace-nowrap;
+    }
+  }
   .field {
     @apply rounded-md border border-line bg-white px-3 py-2 text-ink;
   }
