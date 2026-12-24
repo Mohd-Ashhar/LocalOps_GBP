@@ -52,10 +52,15 @@ Found while working on these, and fixed:
 | # | Issue | Where | Sev | Why it matters | Fix | Accepted when | Status |
 |---|---|---|---|---|---|---|---|
 | 19 | AI failures were saved as successful steps, so the run said "Succeeded" and could not be resumed | `workflows/` | C | Missing work looked finished | What can be used is saved, the step is marked failed, and the run ends as "Partial" with a reason. Resume does only those steps again | A budget stop shows "Partial", with a reason | Done |
-| 20 | Two workers can do the same run, for example after a laptop sleeps | `workflows/runner.py` | H | Double cost and clashing results | A worker ID on the lease, checked before every save | The replaced worker saves nothing | Planned |
-| 21 | A step that crashes the worker is retried forever | `workflows/runner.py` | M | One bad item blocks a client | Count crashes towards the three attempts | It fails after three | Planned |
-| 22 | The total budget is read once per run | `workflows/context.py` | H | Parallel runs can pass the limit | Read the ledger before every call | Two parallel runs stop at one limit | Planned |
-| 23 | Only application code prevents two active runs per client | `workflow_runs` | L | Duplicate work if that code is bypassed | A unique index on active runs | The database refuses a second one | Planned |
+| 20 | Two workers could do the same run, for example after a laptop slept | `workflows/runner.py` | H | Double cost and clashing results | A worker ID on the lease, checked in the same transaction as every save | The replaced worker saves nothing | Done |
+| 21 | A step that crashed the worker was retried forever | `workflows/runner.py` | M | One bad item blocked a client | Crashes count towards the three attempts | It fails after three, and the rest of the run goes on | Done |
+| 22 | The total budget was read once per run | `workflows/context.py` | H | Parallel runs could pass the limit | The ledger is read before every call. Only calls already running can go slightly over | Two parallel runs stop at one limit | Done |
+| 23 | Only application code prevented two active runs per client | `workflow_runs` | L | Duplicate work if that code was bypassed | A unique index on active runs | The database refuses a second one | Done |
+
+Found while working on these, and fixed:
+
+- Resuming an old run did not look for a newer run of the same client, so two could be active at once.
+- Resuming a run added money to it even when the limit on all spending had stopped it, which could not help.
 
 ## Content, product and documents
 

@@ -40,7 +40,7 @@ def main() -> None:
     from localops.db.session import session_scope
     from localops.domain.enums import Part
     from localops.settings import ROOT
-    from localops.workflows.runner import create_run, execute, work_forever
+    from localops.workflows.runner import claim, create_run, execute, work_forever
     from tests.factories import AS_OF
     from tests.world import SensibleModel, load_world
 
@@ -56,8 +56,8 @@ def main() -> None:
     app.dependency_overrides[transport] = lambda: model
     for client in ("T1", "T2"):
         with session_scope() as session:
-            run_id = create_run(session, client, AS_OF, [part.value for part in Part]).id
-        execute(run_id, model)
+            mine = claim(create_run(session, client, AS_OF, [part.value for part in Part]))
+        execute(mine, model)
     with session_scope() as session:
         add_people(session)
     threading.Thread(target=work_forever, args=(model, 0.2), daemon=True).start()

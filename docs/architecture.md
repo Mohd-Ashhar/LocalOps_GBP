@@ -41,7 +41,7 @@ A run covers one client. It is split into steps, and each step is a row in `work
 
 A step does its slow work first, then saves everything in one transaction, so a crash never leaves half a result. A failed step is tried three times, with a growing pause. After that a person gets the item, marked as not written by AI, and the rest of the run continues. A rejected API key stops the run, because every later call would fail too. Resume skips finished steps.
 
-The worker holds a two-minute lease on its run and keeps renewing it. If the worker dies, another one takes over.
+The worker holds a two-minute lease on its run and keeps renewing it. If the worker dies, another one takes over. Each lease names its owner, and every save checks that name first. A worker that was only asleep, and was replaced, finds out and saves nothing. A step that stops the worker three times is marked failed, so it cannot hold up the rest.
 
 A later run never overwrites work that a person has touched.
 

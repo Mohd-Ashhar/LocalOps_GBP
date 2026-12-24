@@ -58,8 +58,9 @@ def finish(db, run_id, model=None) -> RunStatus:
     with db() as session:
         resume(session, session.get_one(WorkflowRun, run_id))
     with db() as session:
-        assert claim_next(session) == run_id
-    return execute(run_id, model or SensibleModel(), retry_delay=lambda attempt: 0)
+        claim = claim_next(session)
+    assert claim.run_id == run_id
+    return execute(claim, model or SensibleModel(), retry_delay=lambda attempt: 0)
 
 
 def run_row(db, run_id) -> WorkflowRun:

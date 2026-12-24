@@ -43,7 +43,6 @@ from localops.db.models import (
     PlannedPost,
     PostExclusion,
     ReviewAnalysis,
-    WorkflowRun,
     WorkflowStep,
 )
 from localops.db.session import session_scope
@@ -72,7 +71,7 @@ from localops.workflows.context import RunContext
 Save = Callable[[Session], dict[str, Any]]
 FINISH_STAGE = 99
 # Trying again will not help with these.
-PERMANENT = {"refused", "budget_reached", "ai_disabled"}
+PERMANENT = {"refused", "budget_reached", "total_budget_reached", "ai_disabled"}
 # These would fail every call in the run, so the run should say so instead of guessing.
 FATAL = {"authentication", "not_configured", "http_403"}
 NO_DRAFT = Problem("no_draft", "The AI could not write this. Please write it by hand")
@@ -287,7 +286,6 @@ def reply_step(ctx: RunContext, subject: dict[str, Any], last_try: bool) -> Save
         drafts, failed = [Draft(review.review_id, "", [NO_DRAFT]) for review in reviews], failure.kind
 
     def save(session: Session) -> dict[str, Any]:
-        _one_at_a_time(session, ctx)
         texts = texts_in_queue(session, ctx.client.client_id, [WorkItemType.REVIEW_REPLY])
         names = [review.author.split()[0] for review in ctx.reviews.values() if review.author.split()]
         _flag_repeats(texts, {d.review_id: d for d in drafts}, names)
@@ -300,11 +298,6 @@ def reply_step(ctx: RunContext, subject: dict[str, Any], last_try: bool) -> Save
 
 def _unchecked(drafts: list[Any]) -> str | None:
     return NOT_CHECKED if any(p.code == NOT_CHECKED for draft in drafts for p in draft.problems) else None
-
-
-def _one_at_a_time(session: Session, ctx: RunContext) -> None:
-    """Steps that run side by side save in turn, so a later one always sees the earlier texts."""
-    session.execute(select(WorkflowRun.id).where(WorkflowRun.id == ctx.run_id).with_for_update())
 
 
 def _flag_repeats(texts: dict[str, str], drafts: dict[str, Any], ignore: list[str]) -> None:
@@ -468,7 +461,6 @@ def posts_step(ctx: RunContext, subject: dict[str, Any], last_try: bool) -> Save
         failed = failure.kind
 
     def save(session: Session) -> dict[str, Any]:
-        _one_at_a_time(session, ctx)
         texts = texts_in_queue(session, ctx.client.client_id, POST_TYPES)
         facts = [facts_for(spec, loc, ctx.special_hours.get(loc.location_id, {})) for loc in ctx.locations.values()]
         _flag_repeats(

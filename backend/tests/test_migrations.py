@@ -111,6 +111,28 @@ OLD_ROWS += [
 ]
 
 
+# Two active runs of one client, which nothing in the database prevented before.
+WAITING, WORKING = uuid.uuid4(), uuid.uuid4()
+OLD_ROWS += [
+    *(
+        (
+            f"""INSERT INTO workflow_runs (id, client_id, as_of, parts, status, budget_usd, cancel_requested)
+            VALUES (%s, 'T1', '2026-12-24', '{{reviews}}', '{status}', 1, false)""",
+            run,
+        )
+        for run, status in ((WAITING, "queued"), (WORKING, "running"))
+    ),
+    *(
+        (
+            """INSERT INTO workflow_steps (run_id, step_key, kind, subject, result, stage, status, attempts)
+            VALUES (%s, 'classify', 'classify', '{}', '{}', 1, 'pending', 0)""",
+            run,
+        )
+        for run in (WAITING, WORKING)
+    ),
+]
+
+
 @pytest.fixture(scope="module")
 def upgraded():
     """A database at version 0002 with old rows, brought up to date."""
@@ -170,3 +192,14 @@ def test_old_calls_get_a_workflow_but_nothing_we_never_recorded(upgraded):
     rows = upgraded.execute("SELECT id, workflow, is_rewrite, sdk_retries FROM llm_calls").fetchall()
     assert {call: workflow for call, workflow, *_ in rows} == {call: row[-1] for call, row in CALLS.items()}
     assert {(rewrite, retries) for _, _, rewrite, retries in rows} == {(None, None)}
+
+
+def test_a_second_active_run_is_closed_with_a_reason(upgraded):
+    runs = upgraded.execute(
+        """SELECT run.id, run.status, run.error IS NOT NULL, step.status FROM workflow_runs AS run
+        JOIN workflow_steps AS step ON step.run_id = run.id"""
+    ).fetchall()
+    assert {row[0]: row[1:] for row in runs} == {
+        WORKING: ("running", False, "pending"),
+        WAITING: ("cancelled", True, "cancelled"),
+    }

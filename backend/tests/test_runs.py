@@ -47,8 +47,8 @@ def start(db, client_id="T1", parts=EVERYTHING, **values):
 
 def go(db, model=None, **values):
     model = model or SensibleModel()
-    run_id = start(db, **values)
-    return execute(run_id, model, retry_delay=lambda attempt: 0), run_id, model
+    claim = start(db, **values)
+    return execute(claim, model, retry_delay=lambda attempt: 0), claim.run_id, model
 
 
 def items(db, **filters) -> dict[str, WorkItem]:
@@ -100,8 +100,7 @@ def test_every_call_is_on_the_ledger(db):
 
 def test_the_listing_audit_needs_no_ai(db):
     load_world(db)
-    run_id = start(db, parts=["listings"])
-    assert execute(run_id, None) is RunStatus.SUCCEEDED
+    assert execute(start(db, parts=["listings"]), None) is RunStatus.SUCCEEDED
 
 
 def test_a_temporary_failure_is_tried_again(db):
@@ -147,8 +146,9 @@ def test_a_rejected_key_stops_the_run_and_resume_finishes_it(db):
         assert "ANTHROPIC_API_KEY" in run.error
         resume(session, run)
     with db() as session:
-        assert claim_next(session) == run_id
-    assert execute(run_id, SensibleModel(), retry_delay=lambda attempt: 0) is RunStatus.SUCCEEDED
+        claim = claim_next(session)
+    assert claim.run_id == run_id
+    assert execute(claim, SensibleModel(), retry_delay=lambda attempt: 0) is RunStatus.SUCCEEDED
     assert Counter(i.type for i in items(db).values()) == {"listing_fix": 2, "review_reply": 4, "post": 3}
 
 
@@ -183,22 +183,22 @@ def test_the_total_limit_covers_all_earlier_spending(db):
 
 def test_a_cancelled_run_stops_and_can_be_resumed(db):
     load_world(db)
-    run_id = start(db)
+    claim = start(db)
     with db() as session:
-        request_cancel(session, session.get_one(WorkflowRun, run_id))
-    assert execute(run_id, SensibleModel()) is RunStatus.CANCELLED
+        request_cancel(session, session.get_one(WorkflowRun, claim.run_id))
+    assert execute(claim, SensibleModel()) is RunStatus.CANCELLED
     assert items(db) == {}
     with db() as session:
-        resume(session, session.get_one(WorkflowRun, run_id))
+        resume(session, session.get_one(WorkflowRun, claim.run_id))
     with db() as session:
-        claim_next(session)
-    assert execute(run_id, SensibleModel()) is RunStatus.SUCCEEDED
+        claim = claim_next(session)
+    assert execute(claim, SensibleModel()) is RunStatus.SUCCEEDED
     assert len(items(db)) == 9
 
 
 def test_a_dead_worker_is_replaced(db):
     load_world(db)
-    run_id = start(db, parts=["listings"])
+    run_id = start(db, parts=["listings"]).run_id
     with db() as session:
         assert claim_next(session) is None  # still leased
         session.get_one(WorkflowRun, run_id).lease_until = now() - timedelta(seconds=1)
@@ -208,8 +208,9 @@ def test_a_dead_worker_is_replaced(db):
             )
         )
     with db() as session:
-        assert claim_next(session) == run_id
-    assert execute(run_id, None) is RunStatus.SUCCEEDED
+        claim = claim_next(session)
+    assert claim.run_id == run_id
+    assert execute(claim, None) is RunStatus.SUCCEEDED
     assert len(items(db)) == 2
 
 

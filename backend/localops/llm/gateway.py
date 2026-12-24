@@ -74,7 +74,7 @@ class CallRecord:
 EXPLANATIONS = {
     "ai_disabled": "AI is switched off for this client",
     "authentication": "the Claude API key was rejected",
-    "budget_reached": "the AI budget is used up",
+    "budget_reached": "the AI budget of this run is used up",
     "connection": "Claude could not be reached",
     "cut_off": "Claude's answer was cut off",
     "not_checked": "the AI check for meaning did not run on a draft",
@@ -82,6 +82,7 @@ EXPLANATIONS = {
     "rate_limited": "Claude is rate limited",
     "refused": "Claude declined to answer",
     "timeout": "Claude did not answer in time",
+    "total_budget_reached": "the limit on all AI spending is reached",
 }
 
 
@@ -182,9 +183,14 @@ def estimate_cost(model: str, usage: Usage) -> Decimal:
 
 @dataclass
 class Budget:
-    """Stops new calls once a run has spent its limit. Calls already in flight may finish slightly over."""
+    """Stops new calls at a limit of its own, and at the limit on all spending.
+
+    `total_left` is asked before every call, so runs side by side see each other's spending.
+    Calls already in flight may finish slightly over.
+    """
 
     limit_usd: Decimal
+    total_left: Callable[[], Decimal] | None = None
     spent_usd: Decimal = Decimal(0)
     _lock: threading.Lock = field(default_factory=threading.Lock, repr=False)
 
@@ -192,6 +198,8 @@ class Budget:
         with self._lock:
             if self.spent_usd >= self.limit_usd:
                 raise LlmFailure("budget_reached", "The AI budget is used up")
+        if self.total_left and self.total_left() <= 0:
+            raise LlmFailure("total_budget_reached", "The limit on all AI spending is reached")
 
     def add(self, amount: Decimal) -> None:
         with self._lock:

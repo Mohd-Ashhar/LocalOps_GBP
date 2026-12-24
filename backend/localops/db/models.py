@@ -208,7 +208,16 @@ class OfferRow(SnapshotMixin, Base):
 
 class WorkflowRun(Base):
     __tablename__ = "workflow_runs"
-    __table_args__ = (one_of("status", RunStatus), Index(None, "status", "created_at"))
+    __table_args__ = (
+        one_of("status", RunStatus),
+        Index(None, "status", "created_at"),
+        Index(
+            "uq_workflow_runs_one_active",
+            "client_id",
+            unique=True,
+            postgresql_where=text("status IN ('queued', 'running')"),
+        ),
+    )
 
     id: Mapped[uuid.UUID] = uuid_pk()
     client_id: Mapped[str] = mapped_column(ForeignKey("clients.client_id"), index=True)
@@ -219,6 +228,7 @@ class WorkflowRun(Base):
     requested_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
     cancel_requested: Mapped[bool] = mapped_column(default=False)
     lease_until: Mapped[datetime | None]
+    lease_owner: Mapped[uuid.UUID | None]  # which worker may save; see workflows/runner.py
     error: Mapped[str | None]
     created_at: Mapped[datetime] = created()
     started_at: Mapped[datetime | None]

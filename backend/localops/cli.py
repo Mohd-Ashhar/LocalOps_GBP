@@ -89,11 +89,12 @@ def run(
         try:
             with session_scope() as session:
                 limit = Decimal(str(budget)) if budget else None
-                run_id = claim(create_run(session, client_id, as_of.date(), chosen, budget_usd=limit))
+                mine = claim(create_run(session, client_id, as_of.date(), chosen, budget_usd=limit))
         except RunRefused as refused:
             raise _stop(str(refused)) from None
+        run_id = mine.run_id
         typer.echo(f"{client_id}: started run {run_id}")
-        status = execute(run_id, transport)
+        status = execute(mine, transport)
         with session_scope() as session:
             calls, cost = session.execute(
                 select(func.count(), func.coalesce(func.sum(LlmCall.estimated_cost_usd), 0)).where(
@@ -193,7 +194,7 @@ def evaluate(
     from localops.evaluation import challenge, suites
     from localops.llm.gateway import AnthropicTransport, Budget
     from localops.settings import load_config
-    from localops.workflows.context import StoredAnswers, record_call, remaining_total
+    from localops.workflows.context import StoredAnswers, record_call, total_left
     from localops.workflows.runner import ai_is_ready
 
     names = ["listings", "practice", "challenge", "outputs"] if suite == "all" else [suite]
@@ -213,7 +214,6 @@ def evaluate(
                     raise suites.NotReady("ANTHROPIC_API_KEY is empty in .env")
                 cache = {} if fresh else StoredAnswers()
                 with session_scope() as session:
-                    allowance = Budget(min(limit, remaining_total(session)))
                     clients = dict(session.execute(select(ClientRow.client_id, ClientRow.client_name)).all())
                 report = suites.reviews_suite(
                     name,
@@ -222,7 +222,7 @@ def evaluate(
                     cache,
                     overrides,
                     names=clients,
-                    budget=allowance,
+                    budget=Budget(limit, total_left),
                     record=record_call,
                 )
             elif name in ("listings", "outputs"):
