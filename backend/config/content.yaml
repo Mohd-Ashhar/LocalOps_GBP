@@ -1,0 +1,33 @@
+# Post planning. The window is this many weeks from the --as-of date.
+weeks: 4
+include_locations_without_listing: false
+ending_soon_days: 7             # only call an offer 'ending' when it is this close
+post_max_characters: 1500       # Google's limit for a local post
+post_target_characters: 320
+
+# What each post in a run of posts for the same offer concentrates on.
+angles:
+  only: "Say what it is and when, plainly"
+  first: "Announce it"
+  middle:
+    - "Pick out one specific detail from the offer and build on it"
+    - "Suggest an everyday moment or occasion it suits"
+  last: "Remind people it is ending, using the end date"
+
+# Each location in a batch gets a different way in, so posts do not read alike.
+openings:
+  - "a short, direct statement"
+  - "a question to the reader"
+  - "an invitation to drop in"
+  - "the neighbourhood name"
+  - "the product or service itself"
+  - "a small everyday scene"
+  - "the date or season"
+  - "a friendly instruction"
+
+cta_by_kind:                    # labels map to Google's call-to-action types
+  promotion: {G2: Book, default: Shop}
+  product: {G1: Learn more, default: Shop}
+  event: {default: Learn more}
+  hours_notice: {default: Learn more}
+  general: {default: Learn more}

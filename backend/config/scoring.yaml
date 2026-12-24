@@ -1,0 +1,34 @@
+# Listing completeness score. This is our own formula, not an industry standard.
+#   score = round(100 * points earned / points applicable)
+# "graded" fields earn full points when correct, half when present but wrong, none when missing.
+# "pass_fail" fields earn full points or none.
+graded:
+  name: 10
+  address: 15
+  phone: 15
+  website: 10
+  hours: 15
+  categories: 10
+  holiday_hours: 5            # counted only when the calendar says special hours are expected
+pass_fail:
+  verified: 10
+  photo_count: 5
+  photo_freshness: 5
+min_photos: 10
+max_photo_age_days: 90        # from the SOW: "photos older than 90 days"
+
+severity:
+  missing_listing: high
+  duplicate_listing: high
+  closed_still_listed: high
+  uncertain_match: high
+  address_mismatch: high
+  phone_mismatch: high
+  unverified: high
+  name_mismatch: medium
+  website_mismatch: medium
+  hours_mismatch: medium
+  category_mismatch: medium
+  missing_holiday_hours: medium
+  holiday_hours_mismatch: medium
+  stale_photos: low

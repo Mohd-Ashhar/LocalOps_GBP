@@ -1,0 +1,18 @@
+# How a Google listing is matched to an official location.
+# Four signals are compared: name, address, phone, website. Listing IDs are never used.
+matched_min_signals: 3        # agree on at least this many with one location
+rival_max_signals: 1          # and no other location agrees on more than this many
+ambiguous_min_signals: 2      # fewer than this is UNMATCHED
+
+# Spellings that mean the same word.
+spelling_variants:
+  harbour: harbor
+abbreviations:
+  rd: road
+  st: street
+  ave: avenue
+  blvd: boulevard
+  opp: opposite
+  nr: near
+  blr: bengaluru
+  bangalore: bengaluru

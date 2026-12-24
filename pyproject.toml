@@ -37,9 +37,12 @@ markers = ["db: needs the application PostgreSQL database", "live: calls the rea
 addopts = "-m 'not live'"
 
 [tool.ruff]
-line-length = 110
+line-length = 118
 src = ["backend"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "SIM"]
 ignore = ["B008"]
+
+[tool.ruff.lint.per-file-ignores]
+"backend/migrations/*" = ["E501"]
