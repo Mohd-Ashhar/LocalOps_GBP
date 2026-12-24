@@ -1,0 +1,25 @@
+# Checkable versions of each client's free-text brand voice.
+# The banned phrases themselves come from the client's never_say list in the database.
+default:
+  business_type: local business
+  max_emojis: 0
+  use_first_name: false
+  healthcare: false
+  allowed_numbers: []
+  topics_only_when_relevant: {}
+  reply_max_characters: 350
+
+G1:                             # "First names, short sentences, one emoji max."
+  business_type: coffee shop
+  max_emojis: 1
+  use_first_name: true
+
+G2:                             # "No emojis. Never make medical promises in public replies."
+  business_type: dental clinic
+  healthcare: true
+
+G3:                             # "Mention the 2-year warranty only when relevant."
+  business_type: luggage store
+  allowed_numbers: ["2-year"]
+  topics_only_when_relevant:
+    warranty: [warranty, product_quality]   # allowed only for reviews with these themes
