@@ -1,6 +1,5 @@
 """Evaluation suites. This package is the only code that may read labels."""
 
-import csv
 import hashlib
 from collections import Counter, defaultdict
 from collections.abc import Callable, MutableMapping
@@ -16,7 +15,7 @@ from localops.content.facts import Facts, check_post, facts_for
 from localops.content.offers import expected_special_hours, parse_offer
 from localops.content.schedule import offer_days, valid_days
 from localops.db.models import EvalLabel, EvalResult, EvalRun
-from localops.domain.enums import Decision, OfferKind, WorkItemType
+from localops.domain.enums import Decision, EvalStage, OfferKind, WorkItemType
 from localops.evaluation.metrics import Gate, Scored, classification_metrics, review_gates
 from localops.exports import build_exports, items_with_text
 from localops.ingest.snapshot import Snapshot
@@ -24,10 +23,8 @@ from localops.listings.audit import audit
 from localops.listings.match import match_all
 from localops.llm.gateway import Budget, CallContext, CallRecord, Gateway, Transport
 from localops.reviews.classify import analyse
-from localops.settings import ROOT, load_config
+from localops.settings import load_config
 from localops.validation.text import brand_rules, check_reply, find_repeats
-
-CHALLENGE = ROOT / "evals" / "challenge" / "labels_to_fill.csv"
 
 
 class NotReady(Exception):
@@ -45,13 +42,15 @@ class Report:
     prompt_versions: dict[str, str] = field(default_factory=dict)
     cost_usd: Money = Money(0)
     notes: list[str] = field(default_factory=list)
+    label_version: str | None = None
 
     @property
     def passed(self) -> bool:
         return all(gate.passed for gate in self.gates)
 
 
-def _version(rows: list[Any]) -> str:
+def version_of(rows: list[Any]) -> str:
+    """A short fingerprint of the data a score was measured on."""
     return hashlib.sha256(repr(sorted(map(str, rows))).encode()).hexdigest()[:12]
 
 
@@ -94,7 +93,7 @@ def listings_suite(session: Session) -> Report:
     false_alarms = wrong_on_clean + extra_on_labelled + surprises
     return Report(
         suite="listings",
-        dataset_version=_version([(k, sorted(v.items(), key=str)) for k, v in expected.items()]),
+        dataset_version=version_of([(k, sorted(v.items(), key=str)) for k, v in expected.items()]),
         metrics={
             "labelled_issues": len(issues),
             "found": found,
@@ -162,28 +161,6 @@ def practice_examples(session: Session) -> list[Example]:
     return examples
 
 
-def challenge_examples() -> list[Example]:
-    """Reviews written before any prompt existed, labelled by a person."""
-    with CHALLENGE.open(encoding="utf-8-sig", newline="") as handle:
-        labelled = list(csv.DictReader(handle))
-    with (CHALLENGE.parent / "reviews.csv").open(encoding="utf-8-sig", newline="") as handle:
-        source = {row["challenge_id"]: row for row in csv.DictReader(handle)}
-    missing = [r["challenge_id"] for r in labelled if not r["decision"].strip()]
-    if missing:
-        done = len(labelled) - len(missing)
-        raise NotReady(f"{done} of {len(labelled)} challenge reviews are labelled. Fill in {CHALLENGE.name} first")
-    return [
-        Example(
-            item_id=row["challenge_id"],
-            client_id=source[row["challenge_id"]]["client_id"],
-            rating=int(source[row["challenge_id"]]["rating"]),
-            text=source[row["challenge_id"]]["text"],
-            expected=Decision(row["decision"].strip().casefold()),
-        )
-        for row in labelled
-    ]
-
-
 def reviews_suite(
     dataset: str,
     examples: list[Example],
@@ -247,7 +224,7 @@ def reviews_suite(
     )
     return Report(
         suite=dataset,
-        dataset_version=_version([(e.item_id, e.rating, e.text, e.expected.value) for e in examples]),
+        dataset_version=version_of([(e.item_id, e.rating, e.text, e.expected.value) for e in examples]),
         metrics=metrics,
         gates=review_gates(metrics, load_config("evaluation")["reviews"], dataset),
         results=results,
@@ -255,6 +232,7 @@ def reviews_suite(
         prompt_versions={r.task: r.prompt_version for r in records},
         cost_usd=sum((r.cost_usd for r in records), Money(0)),
         notes=notes,
+        label_version=version_of([(e.item_id, e.expected.value) for e in examples]),
     )
 
 
@@ -306,7 +284,7 @@ def outputs_suite(session: Session) -> Report:
     kinds = Counter(OfferKind(specs[row["source_offer"]].kind).value for row in files["post_plan.csv"])
     return Report(
         suite="outputs",
-        dataset_version=_version([*files["review_replies.csv"], *files["post_plan.csv"]]),
+        dataset_version=version_of([*files["review_replies.csv"], *files["post_plan.csv"]]),
         metrics={
             "replies": len(wanted),
             "decisions": dict(counts),
@@ -331,10 +309,20 @@ def _none_allowed(name: str, found: list[str], limit: int) -> Gate:
 # --- Storage --------------------------------------------------------------------------------------
 
 
+def _stage(session: Session, suite: str) -> EvalStage | None:
+    """The practice texts were always visible. The challenge texts were new exactly once."""
+    if suite not in ("practice", "challenge"):
+        return None
+    seen = suite == "practice" or session.scalar(select(EvalRun.id).where(EvalRun.suite == suite).limit(1))
+    return EvalStage.REGRESSION if seen else EvalStage.FIRST_CONTACT
+
+
 def save_report(session: Session, report: Report) -> EvalRun:
     run = EvalRun(
         suite=report.suite,
+        stage=_stage(session, report.suite),
         dataset_version=report.dataset_version,
+        label_version=report.label_version,
         models=report.models,
         prompt_versions=report.prompt_versions,
         metrics=report.metrics | {"notes": report.notes},

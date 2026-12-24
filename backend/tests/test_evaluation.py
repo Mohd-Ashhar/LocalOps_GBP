@@ -1,14 +1,18 @@
+import json
 import re
-from decimal import Decimal
+from collections import Counter
+from decimal import Decimal as Money
 from pathlib import Path
 
 import pytest
+from sqlalchemy import delete, select
 
 import localops
+from localops.db.models import EvalResult, EvalRun
 from localops.domain.enums import Decision, Intent, Theme
-from localops.evaluation import suites
+from localops.evaluation import challenge
 from localops.evaluation.metrics import Scored, classification_metrics, review_gates
-from localops.evaluation.suites import Example, NotReady, challenge_examples, reviews_suite
+from localops.evaluation.suites import Example, NotReady, Report, reviews_suite, save_report
 from localops.llm.gateway import Budget
 from localops.settings import load_config
 from tests.fakes import FakeTransport
@@ -71,7 +75,7 @@ def test_the_suite_scores_what_the_pipeline_decides():
         Example("x2", "default", 1, "I will see you in consumer court", E),
     ]
     saved = []
-    model, limits = FakeTransport(lambda request: answer), {"budget": Budget(Decimal(1)), "record": saved.append}
+    model, limits = FakeTransport(lambda request: answer), {"budget": Budget(Money(1)), "record": saved.append}
     report = reviews_suite("practice", examples, model, {}, names={"default": "Crumb"}, **limits)
     assert [r.correct for r in report.results] == [True, True]
     assert report.metrics["themes_right"] == 1
@@ -80,15 +84,131 @@ def test_the_suite_scores_what_the_pipeline_decides():
     assert report.prompt_versions["classify_review"].startswith("classify_review.v2+")
 
 
-def test_unlabelled_challenge_reviews_are_not_scored(tmp_path, monkeypatch):
-    (tmp_path / "reviews.csv").write_text("challenge_id,client_id,rating,text\nC-1,G1,5,Nice\n")
-    labels = tmp_path / "labels_to_fill.csv"
-    labels.write_text("challenge_id,decision\nC-1,\n")
-    monkeypatch.setattr(suites, "CHALLENGE", labels)
-    with pytest.raises(NotReady, match="0 of 1"):
-        challenge_examples()
-    labels.write_text("challenge_id,decision\nC-1, Auto_Approve \n")
-    assert challenge_examples()[0].expected is A
+# --- The challenge set ----------------------------------------------------------------------------
+
+REVIEWS = [("C-1", "G1", 5, "Nice"), ("C-2", "G2", 1, "Never again"), ("C-3", "G1", 4, "")]
+LABELS = [("C-1", 5, "Nice", " Auto_Approve "), ("C-2", 1, "Never again", "needs_human")]
+LABELS += [("C-3", 4, "(no text, rating only)", "auto_approve")]
+
+
+@pytest.fixture
+def folder(tmp_path):
+    """Writes a small challenge set. The manifest describes the reviews above unless told otherwise."""
+
+    def write(reviews=REVIEWS, labels=LABELS):
+        for name, columns, rows in (
+            ("reviews.csv", "challenge_id,client_id,rating,text", reviews),
+            ("labels_to_fill.csv", "challenge_id,rating,text,decision", labels),
+        ):
+            lines = [",".join(f'"{value}"' for value in row) for row in rows]
+            (tmp_path / name).write_text("\n".join([columns, *lines]) + "\n")
+        return tmp_path
+
+    write()
+    version = challenge.content_version(challenge._read(tmp_path / "reviews.csv"))
+    (tmp_path / "manifest.yaml").write_text(f"reviews: {len(REVIEWS)}\nreviews_version: {version}\n")
+    return write
+
+
+def test_a_complete_challenge_set_loads(folder):
+    assert [(e.item_id, e.expected) for e in challenge.load_examples(folder())] == [
+        ("C-1", A),
+        ("C-2", H),
+        ("C-3", A),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("changes", "complaint"),
+    [
+        ({"labels": LABELS[:2]}, "C-3 has no row in labels_to_fill.csv"),
+        ({"labels": [*LABELS, LABELS[0]]}, "C-1 is in labels_to_fill.csv 2 times"),
+        (
+            {"labels": [*LABELS, ("C-9", 5, "Nice", "auto_approve")]},
+            "C-9 in labels_to_fill.csv is not a known review",
+        ),
+        ({"labels": [("C-1", 5, "Nice", "fine"), *LABELS[1:]]}, "C-1 has the unknown label 'fine'"),
+        ({"labels": [("C-1", 1, "Never again", "needs_human"), *LABELS[1:]]}, "C-1 shows a different review"),
+        ({"reviews": REVIEWS[:2], "labels": LABELS[:2]}, "2 reviews instead of 3"),
+        ({"reviews": [("C-1", "G1", 5, "Nicer"), *REVIEWS[1:]]}, "reviews.csv was changed"),
+        ({"labels": [("C-1", 5, "Nice", ""), *LABELS[1:]]}, "2 of 3 challenge reviews are labelled"),
+    ],
+)
+def test_a_challenge_set_with_a_gap_is_refused(folder, changes, complaint):
+    with pytest.raises(NotReady, match=re.escape(complaint)):
+        challenge.load_examples(folder(**changes))
+
+
+def test_a_missing_file_is_refused(folder):
+    (folder() / "manifest.yaml").unlink()
+    with pytest.raises(NotReady, match="manifest.yaml is missing"):
+        challenge.load_examples(folder())
+
+
+def test_the_real_challenge_set_is_complete():
+    examples = challenge.load_examples()
+    assert len(examples) == 61
+    assert Counter(e.expected for e in examples) == {A: 21, E: 20, H: 12, F: 8}
+
+
+def test_the_first_contact_file_reproduces_its_own_score():
+    """Every number is worked out again from the single predictions."""
+    record = json.loads((challenge.FOLDER / challenge.FIRST_CONTACT).read_text())
+    results = [Scored(r["id"], Decision(r["expected"]), Decision(r["actual"])) for r in record["results"]]
+    metrics = classification_metrics(results)
+    assert (metrics["texts_right"], metrics["texts"]) == (59, 61)
+    assert metrics["classes"]["escalate_now"]["right"] == 20
+    assert {name: record["metrics"][name] for name in ("accuracy", "confusion")} == {
+        name: metrics[name] for name in ("accuracy", "confusion")
+    }
+    found = review_gates(metrics, load_config("evaluation")["reviews"], "challenge")
+    assert [gate.as_dict() for gate in found] == record["gates"]
+    assert record["passed"] is False
+
+
+def report(suite="challenge", right=True):
+    results = [Scored("C-1", A, A if right else H, detail={"text": "Nice", "reason": "Praise"})]
+    return Report(suite, "v1", classification_metrics(results), [], results, label_version="l1")
+
+
+@pytest.mark.db
+def test_only_the_first_challenge_run_is_a_first_contact(db):
+    with db() as session:
+        stages = [
+            save_report(session, report(suite)).stage for suite in ("practice", "challenge", "challenge", "outputs")
+        ]
+    assert stages == ["regression", "first_contact", "regression", None]
+
+
+@pytest.mark.db
+def test_the_first_contact_survives_a_lost_database(db, folder):
+    path = folder()
+    with db() as session:
+        first = save_report(session, report(right=False))
+        challenge.write_first_contact(session, first, path)
+        kept = first.id
+        session.execute(delete(EvalRun))
+    with db() as session:
+        save_report(session, report())  # on the new database this looks like a first contact, and is not
+    with db() as session:
+        challenge.restore_first_contact(session, path)
+        challenge.restore_first_contact(session, path)  # doing it twice changes nothing
+    with db() as session:
+        stages = dict(session.execute(select(EvalRun.id, EvalRun.stage)).all())
+        wrong = session.scalars(select(EvalResult).filter_by(eval_run_id=kept)).one()
+    assert Counter(stages.values()) == {"first_contact": 1, "regression": 1}
+    assert stages[kept] == "first_contact"
+    assert (wrong.correct, wrong.detail["text"], wrong.detail["reason"]) == (False, "Nice", "Praise")
+
+
+@pytest.mark.db
+def test_the_first_contact_file_is_never_replaced(db, folder):
+    path = folder()
+    with db() as session:
+        run = save_report(session, report())
+        challenge.write_first_contact(session, run, path)
+        with pytest.raises(FileExistsError):
+            challenge.write_first_contact(session, run, path)
 
 
 # --- Leakage --------------------------------------------------------------------------------------
@@ -100,7 +220,8 @@ def test_only_the_evaluation_package_reads_labels():
     for path in root.rglob("*.py"):
         if path in may_mention or "evaluation" in path.parts:
             continue
-        assert not re.search(r"EvalLabel|eval\.labels", path.read_text()), f"{path} reads labels"
+        forbidden = r"EvalLabel|eval\.labels|labels_to_fill|first_contact\.json|evals"
+        assert not re.search(forbidden, path.read_text()), f"{path} reads labels"
     engines = [root / name for name in ("listings", "reviews", "content", "validation", "llm", "workflows")]
     for path in (p for engine in engines for p in engine.rglob("*.py")):
         assert "localops.evaluation" not in path.read_text(), f"{path} imports the evaluation code"
@@ -108,10 +229,6 @@ def test_only_the_evaluation_package_reads_labels():
 
 def test_no_challenge_text_appears_in_a_prompt():
     prompts = " ".join(p.read_text() for p in (Path(localops.__file__).parent / "llm" / "prompts").glob("*.md"))
-    import csv
-
-    with (suites.CHALLENGE.parent / "reviews.csv").open(encoding="utf-8-sig", newline="") as handle:
-        for row in csv.DictReader(handle):
-            text = row["text"].strip()
-            if len(text) > 15:
-                assert text.casefold() not in prompts.casefold()
+    for example in challenge.load_examples():
+        if len(example.text.strip()) > 15:
+            assert example.text.strip().casefold() not in prompts.casefold()

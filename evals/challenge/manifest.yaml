@@ -1,0 +1,4 @@
+# What reviews.csv must contain. An evaluation refuses to run on anything else.
+# These numbers change only if the challenge set itself is replaced, which also makes a new first contact.
+reviews: 61
+reviews_version: 4f79a4515cb7

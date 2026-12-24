@@ -189,7 +189,8 @@ def evaluate(
 ):
     """Check quality against labels and rules, and record the result."""
     from localops.db.models import ClientRow
-    from localops.evaluation import suites
+    from localops.domain.enums import EvalStage
+    from localops.evaluation import challenge, suites
     from localops.llm.gateway import AnthropicTransport, Budget
     from localops.settings import load_config
     from localops.workflows.context import StoredAnswers, record_call, remaining_total
@@ -207,20 +208,20 @@ def evaluate(
                     with session_scope() as session:
                         examples = suites.practice_examples(session)
                 else:
-                    examples = suites.challenge_examples()
+                    examples = challenge.load_examples()
                 if not ai_is_ready():
                     raise suites.NotReady("ANTHROPIC_API_KEY is empty in .env")
                 cache = {} if fresh else StoredAnswers()
                 with session_scope() as session:
                     allowance = Budget(min(limit, remaining_total(session)))
-                    names = dict(session.execute(select(ClientRow.client_id, ClientRow.client_name)).all())
+                    clients = dict(session.execute(select(ClientRow.client_id, ClientRow.client_name)).all())
                 report = suites.reviews_suite(
                     name,
                     examples,
                     AnthropicTransport(),
                     cache,
                     overrides,
-                    names=names,
+                    names=clients,
                     budget=allowance,
                     record=record_call,
                 )
@@ -234,15 +235,19 @@ def evaluate(
             failed = True
             continue
         with session_scope() as session:
-            suites.save_report(session, report)
+            challenge.restore_first_contact(session)
+            saved = suites.save_report(session, report)
+            if saved.stage == EvalStage.FIRST_CONTACT:
+                typer.echo(f"First contact saved to {challenge.write_first_contact(session, saved)}")
         failed |= not report.passed
-        _print_report(report)
+        _print_report(report, saved.stage)
     if failed:
         raise typer.Exit(1)
 
 
-def _print_report(report) -> None:
-    typer.secho(f"{report.suite}: {'passed' if report.passed else 'FAILED'}", bold=True)
+def _print_report(report, stage: str | None) -> None:
+    kind = f" ({stage.replace('_', ' ')})" if stage else ""
+    typer.secho(f"{report.suite}{kind}: {'passed' if report.passed else 'FAILED'}", bold=True)
     for gate in report.gates:
         mark = "ok  " if gate.passed else "FAIL"
         typer.echo(f"  {mark} {gate.name}: {gate.value} (needs {gate.required})")

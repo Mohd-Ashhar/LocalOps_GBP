@@ -1,0 +1,62 @@
+# Hardening register
+
+An audit of LocalOps after version `v1.0-submission`, what was wrong, and what was done about it. "Done" means that a test fails on the old code and passes on the new code.
+
+Severity: **C** critical, **H** high, **M** medium, **L** low.
+
+## Safety and evaluation
+
+| # | Issue | Where | Sev | Why it matters | Fix | Accepted when | Status |
+|---|---|---|---|---|---|---|---|
+| 1 | An edit skipped the AI check for meaning and cleared an earlier "not checked" warning | `approvals/checks.py`, `approvals/actions.py` | C | A person could add a medical promise that only the AI check would notice | The check runs on every edited reply and post, outside the database lock | An edit with a harmful paraphrase is blocked | Done |
+| 2 | "Not checked" was only a warning | `approvals/actions.py` | C | Unchecked text could be approved without anyone noticing | Approval is blocked until the check passes, or a permitted person accepts the text with a reason | A failed check never leads to a normal approval | Done |
+| 3 | If the second AI reading failed, the first one was thrown away | `reviews/classify.py` | C | A serious review could drop from "Escalate now" to "Needs a person" | The first reading is kept and the decision never goes below it | A serious first reading still escalates | Done |
+| 4 | A later run with an AI failure replaced a good draft with an empty one, and could move an escalated item back to the normal queue | `approvals/queue.py` | C | An outage undid finished work and lowered risk | A failed result never replaces text or lowers a status | A rerun during an outage changes neither | Done |
+| 5 | Rows missing from the label file were skipped without a word | `evaluation/challenge.py` | C | A score could look complete when it was not | The files are compared with a manifest. Gaps, repeats, unknown IDs, unknown labels and moved rows are refused | Removing one row stops the evaluation | Done |
+| 6 | The first-contact result existed in one local database only | `evals/challenge/first_contact.json` | C | Losing it would have lost the only blind score | It is kept in the repository with every single prediction. Every other run is marked as a regression run | The file reproduces 59 of 61, gate not passed | Done |
+
+## AI quality
+
+| # | Issue | Where | Sev | Why it matters | Fix | Accepted when | Status |
+|---|---|---|---|---|---|---|---|
+| 7 | When two readings disagree, the second silently wins | `reviews/classify.py` | H | Uncertainty is hidden from the CSM | Take the more cautious decision, at least "Needs a person". Store and show both readings | A conflict is visible and never a standard reply | Planned |
+| 8 | Missing evidence passes: an empty list of quotes counts as valid | `reviews/classify.py` | H | A decision may have no support in the text | No quotes, or a serious intent without its own quote, triggers a second opinion | A test for both cases | Planned |
+| 9 | There is no risk level | `review_policy.yaml` | M | Decision and risk are mixed together | A fixed table from intent to high, medium or low | Shown separately and set by code only | Planned |
+| 10 | Rules miss Hindi script, spelling variants, hidden characters and negation | `reviews/signals.py` | H | "There was no glass" can escalate, and a threat in Hindi script relies on the model alone | Clean the text first and add patterns. A negated strong match becomes weak, never ignored | Multilingual tests pass | Planned |
+| 11 | No F1, averages or false-safe rate. Prompt version is blank when readings are reused | `evaluation/` | H | High accuracy could hide a missed risk | Add them, and take versions from each result | Every number has a count beside it | Planned |
+
+## Observability
+
+| # | Issue | Where | Sev | Why it matters | Fix | Accepted when | Status |
+|---|---|---|---|---|---|---|---|
+| 12 | Retries inside the SDK, rewrites and the workflow are not recorded | `llm/gateway.py` | M | No true retry rate, and no cost per reply | Three new columns on the existing table | Dashboard totals equal the table | Planned |
+| 13 | No figures about human decisions | `approvals/analytics.py` | M | Nobody can see if the drafts are useful | SQL over the versions and events that already exist | Rates match a hand-counted example | Planned |
+| 14 | Evaluation spend is missing from the cost screen | `routes/operations.py` | L | Total spend looks lower than it is | Show it to admins as its own workflow | Totals match all calls | Planned |
+
+## Security
+
+| # | Issue | Where | Sev | Why it matters | Fix | Accepted when | Status |
+|---|---|---|---|---|---|---|---|
+| 15 | Five wrong passwords lock an email for everyone | `api/access.py` | H | Anyone can lock out a colleague | Separate limits per email and network, per network, and per recognised device | An attacker is limited while the real user still signs in | Planned |
+| 16 | Sessions cannot be revoked and have no idle limit. A password reset leaves old ones open | `api/access.py` | H | A stolen session lasts 12 hours | Revoked and last-seen times, an idle limit, sign out everywhere, change password | Expired and revoked sessions are refused | Planned |
+| 17 | Sign-outs and refused access are not in the audit trail. History is protected only by convention | `api/access.py`, `db/models.py` | M | Weak evidence after an incident | Record both. Database triggers refuse changes to history | A direct UPDATE fails | Planned |
+| 18 | Unsafe settings are possible in production | `settings.py`, `app.py`, `next.config.ts` | M | A deployment mistake exposes sessions | Refuse to start with an HTTPS origin and an insecure cookie. API docs off by default. Content security policy | A test of each | Planned |
+
+## Reliability
+
+| # | Issue | Where | Sev | Why it matters | Fix | Accepted when | Status |
+|---|---|---|---|---|---|---|---|
+| 19 | AI failures were saved as successful steps, so the run said "Succeeded" and could not be resumed | `workflows/` | C | Missing work looked finished | What can be used is saved, the step is marked failed, and the run ends as "Partial" with a reason. Resume does only those steps again | A budget stop shows "Partial", with a reason | Done |
+| 20 | Two workers can do the same run, for example after a laptop sleeps | `workflows/runner.py` | H | Double cost and clashing results | A worker ID on the lease, checked before every save | The replaced worker saves nothing | Planned |
+| 21 | A step that crashes the worker is retried forever | `workflows/runner.py` | M | One bad item blocks a client | Count crashes towards the three attempts | It fails after three | Planned |
+| 22 | The total budget is read once per run | `workflows/context.py` | H | Parallel runs can pass the limit | Read the ledger before every call | Two parallel runs stop at one limit | Planned |
+| 23 | Only application code prevents two active runs per client | `workflow_runs` | L | Duplicate work if that code is bypassed | A unique index on active runs | The database refuses a second one | Planned |
+
+## Content, product and documents
+
+| # | Issue | Where | Sev | Why it matters | Fix | Accepted when | Status |
+|---|---|---|---|---|---|---|---|
+| 24 | On an edit, the button, the location and later changes to the offer are not checked. Offers with missing details are not handled | `content/`, `approvals/checks.py` | H | A post can promote an offer that has changed | Check all three on edit and again on approval. An incomplete offer becomes a question for the client | A test for each case | Partly: approval repeats the code checks |
+| 25 | Evidence is stored but only partly shown | `api/`, `frontend/` | M | A CSM cannot see why | Show the full evidence on the screens | Every decision traces to its source | Planned |
+| 26 | No automated checks on GitHub | `.github/` | M | A broken change can be merged | One workflow that runs the existing scripts, without secrets | Green on a push | Planned |
+| 27 | No documents on API integration, data retention or feature status | `docs/` | M | A handover would rely on guesses | Write them | Every feature has a status | Planned |

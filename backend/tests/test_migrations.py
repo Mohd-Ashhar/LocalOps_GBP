@@ -1,0 +1,138 @@
+"""The migrations on a database that already holds work from an earlier version."""
+
+import os
+import uuid
+
+import psycopg
+import pytest
+from psycopg.types.json import Json
+
+from tests.conftest import SERVER
+
+pytestmark = pytest.mark.db
+NAME = f"localops_migrations_{os.getpid()}"
+USER, RUN, ITEM, FIRST, SECOND = (uuid.uuid4() for _ in range(5))
+
+OLD_ROWS = [
+    (
+        "INSERT INTO users (id, email, name, password_hash, role, active) VALUES (%s, 'c@x', 'C', 'h', 'csm', true)",
+        USER,
+    ),
+    """INSERT INTO clients (client_id, client_name, brand_voice, never_say, escalation_contact, content_hash)
+       VALUES ('T1', 'Crumb', 'Warm', '{}', 'ops@x', 'h')""",
+    """INSERT INTO locations VALUES ('T1-01', 'T1', 'Crumb', 'Street', '1', '{}', '{}', 'w', 'open', 'h', now())""",
+    """INSERT INTO listings (listing_id, name, address, phone, hours, categories, website, photo_count, verified,
+       content_hash) VALUES ('L1', 'Crumb', 'Street', '1', '{}', '{}', 'w', 0, true, 'h')""",
+    *(
+        f"""INSERT INTO reviews (review_id, listing_id, rating, text, author, posted_at, replied, content_hash)
+        VALUES ('{key}', 'L1', 1, 't', 'a', now(), false, 'h')"""
+        for key in ("r1", "r2", "r3", "r4")
+    ),
+    (
+        """INSERT INTO workflow_runs (id, client_id, as_of, parts, status, budget_usd, cancel_requested)
+        VALUES (%s, 'T1', '2026-12-24', '{reviews}', 'succeeded', 1, false)""",
+        RUN,
+    ),
+    *(
+        (
+            f"""INSERT INTO review_analyses (run_id, review_id, client_id, location_id, decision, primary_theme,
+            intents, language, evidence, rule_signals, reason, decided_by, reused)
+            VALUES (%s, '{key}', 'T1', 'T1-01', 'needs_human', 'general', '{intents}', 'english', '[]', '[]', 'r',
+            'first_reading', false)""",
+            RUN,
+        )
+        for key, intents in (
+            ("r1", "{praise,medical_harm}"),
+            ("r2", "{praise,billing_dispute}"),
+            ("r3", "{praise}"),
+            ("r4", "{}"),
+        )
+    ),
+    (
+        """INSERT INTO work_items (id, type, subject_key, client_id, location_id, title, lane, priority, status,
+        current_version, context) VALUES (%s, 'review_reply', 'r1', 'T1', 'T1-01', 't', 'l', 1, 'PENDING_REVIEW', 2,
+        '{}')""",
+        ITEM,
+    ),
+    ("INSERT INTO work_item_versions (work_item_id, version_no, payload, problems) VALUES (%s, 1, '{}', '[]')", ITEM),
+    (
+        """INSERT INTO work_item_versions (work_item_id, version_no, payload, problems, created_by)
+        VALUES (%s, 2, '{}', '[]', %s)""",
+        ITEM,
+        USER,
+    ),
+    *(
+        (
+            f"""INSERT INTO eval.eval_runs (id, created_at, suite, dataset_version, models, prompt_versions, metrics,
+            gates, passed, cost_usd) VALUES (%s, '{day}', '{suite}', 'v', '{{}}', '{{}}', '{{}}', '[]', true, 0)""",
+            run,
+        )
+        for run, suite, day in (
+            (SECOND, "challenge", "2026-12-02"),
+            (FIRST, "challenge", "2026-12-01"),
+            (uuid.uuid4(), "practice", "2026-11-30"),
+            (uuid.uuid4(), "listings", "2026-11-30"),
+        )
+    ),
+    (
+        """INSERT INTO eval.eval_results (eval_run_id, item_id, expected, actual, correct, weight, detail)
+        VALUES (%s, 'C-1', 'needs_human', 'needs_human', true, 1, %s)""",
+        FIRST,
+        Json({}),
+    ),
+]
+
+
+@pytest.fixture(scope="module")
+def upgraded():
+    """A database at version 0002 with old rows, brought up to date."""
+    from alembic import command
+    from alembic.config import Config
+    from sqlalchemy import create_engine
+
+    from localops.settings import ROOT
+
+    address = f"postgresql://localops:localops@{SERVER}"
+    try:
+        admin = psycopg.connect(f"{address}/postgres", autocommit=True, connect_timeout=3)
+    except psycopg.OperationalError:
+        pytest.skip("The local database is not running. Start it with: docker compose up -d db")
+    config = Config(str(ROOT / "alembic.ini"))
+    with admin:
+        admin.execute(f"CREATE DATABASE {NAME}")
+        engine = create_engine(f"postgresql+psycopg://localops:localops@{SERVER}/{NAME}")
+        config.attributes["engine"] = engine
+        command.upgrade(config, "0002")
+        with psycopg.connect(f"{address}/{NAME}") as old:
+            for row in OLD_ROWS:
+                statement, *values = row if isinstance(row, tuple) else (row,)
+                old.execute(statement, values or None)
+        command.upgrade(config, "head")
+        with psycopg.connect(f"{address}/{NAME}", autocommit=True) as connection:
+            yield connection
+        engine.dispose()
+        admin.execute(f"DROP DATABASE {NAME} WITH (FORCE)")
+
+
+def test_old_reviews_get_the_risk_that_follows_from_their_intents(upgraded):
+    rows = upgraded.execute("SELECT review_id, risk_level FROM review_analyses ORDER BY review_id").fetchall()
+    assert rows == [("r1", "high"), ("r2", "medium"), ("r3", "low"), ("r4", "medium")]
+
+
+def test_the_earliest_challenge_run_becomes_the_first_contact(upgraded):
+    stages = dict(upgraded.execute("SELECT id, stage FROM eval.eval_runs WHERE suite = 'challenge'").fetchall())
+    assert stages == {FIRST: "first_contact", SECOND: "regression"}
+    others = dict(upgraded.execute("SELECT suite, stage FROM eval.eval_runs WHERE suite <> 'challenge'").fetchall())
+    assert others == {"practice": "regression", "listings": None}
+
+
+def test_old_label_versions_are_worked_out_like_new_ones(upgraded):
+    from localops.evaluation.suites import version_of
+
+    (found,) = upgraded.execute("SELECT label_version FROM eval.eval_runs WHERE id = %s", [FIRST]).fetchone()
+    assert found == version_of([("C-1", "needs_human")])
+
+
+def test_old_edits_are_marked_as_never_checked(upgraded):
+    rows = upgraded.execute("SELECT version_no, problems FROM work_item_versions ORDER BY version_no").fetchall()
+    assert [[problem["code"] for problem in problems] for _, problems in rows] == [[], ["not_checked"]]
