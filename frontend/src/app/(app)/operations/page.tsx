@@ -360,7 +360,7 @@ function UsageCells({ row }: { row: Schemas["UsageRow"] }) {
   return (
     <>
       <td className="num">{number.format(row.calls)}</td>
-      <td className="num">{row.failures}</td>
+      <td className="num">{row.failed.count}</td>
       <td className="num">{number.format(row.input_tokens)}</td>
       <td className="num">{number.format(row.cached_tokens)}</td>
       <td className="num">{number.format(row.output_tokens)}</td>

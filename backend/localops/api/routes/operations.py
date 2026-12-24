@@ -1,18 +1,18 @@
-"""Runs, AI cost, evaluation, exports and settings."""
+"""Runs, evaluation, exports and settings."""
 
 import csv
 import io
 import uuid
-from datetime import UTC, datetime, timedelta
-from typing import Annotated, Literal
+from typing import Annotated
 
 from fastapi import APIRouter, Query, Request, Response
-from sqlalchemy import func, select
-from sqlalchemy.orm import Session
+from sqlalchemy import and_, func, select
+from sqlalchemy.orm import Session, aliased
 
 from localops.api.access import Access, Admin, Db, Editor, Scope, record
 from localops.api.errors import ApiError, not_found
 from localops.api.schemas import (
+    ChangedPrediction,
     EvaluationDetail,
     EvaluationOut,
     EvaluationResult,
@@ -22,8 +22,6 @@ from localops.api.schemas import (
     SettingsOut,
     StepOut,
     SystemStatus,
-    Usage,
-    UsageRow,
     UserOut,
 )
 from localops.db.models import EvalResult, EvalRun, LlmCall, User, UserClient, WorkflowRun, WorkflowStep
@@ -129,65 +127,6 @@ def resume_run(session: Db, access: Editor, run_id: uuid.UUID, request: Request)
     return _run_out(session, run)
 
 
-# --- AI cost --------------------------------------------------------------------------------------
-
-GROUPS = {
-    "client": LlmCall.client_id,
-    "model": LlmCall.model,
-    "task": LlmCall.task,
-    "day": func.to_char(func.timezone("Asia/Kolkata", LlmCall.created_at), "YYYY-MM-DD"),
-}
-
-
-@router.get("/usage")
-def usage(
-    session: Db,
-    access: Access,
-    group_by: Literal["client", "model", "task", "day"] = "task",
-    client_id: str | None = None,
-    run_id: uuid.UUID | None = None,
-    days: Annotated[int, Query(ge=1, le=365)] = 30,
-) -> Usage:
-    where = [
-        LlmCall.client_id.in_(access.narrow(client_id)),
-        LlmCall.created_at > datetime.now(UTC) - timedelta(days=days),
-    ]
-    if run_id:
-        where.append(LlmCall.run_id == run_id)
-    totals = [
-        func.count(),
-        func.count().filter(~LlmCall.success),
-        func.coalesce(func.sum(LlmCall.input_tokens + LlmCall.cache_write_tokens), 0),
-        func.coalesce(func.sum(LlmCall.output_tokens), 0),
-        func.coalesce(func.sum(LlmCall.cache_read_tokens), 0),
-        func.coalesce(func.sum(LlmCall.estimated_cost_usd), 0),
-        func.coalesce(func.round(func.avg(LlmCall.latency_ms)), 0),
-    ]
-    group = GROUPS[group_by]
-    rows = session.execute(select(group, *totals).where(*where).group_by(group).order_by(group)).all()
-    return Usage(
-        group_by=group_by,
-        rows=[_usage_row(row) for row in rows],
-        total=_usage_row(("total", *session.execute(select(*totals).where(*where)).one())),
-        prices_checked=load_config("models")["prices_checked"],
-        note="Estimated from token counts and our price list. The provider's invoice is the final figure.",
-    )
-
-
-def _usage_row(row) -> UsageRow:
-    key, calls, failures, tokens_in, tokens_out, cached, cost, latency = row
-    return UsageRow(
-        key=str(key),
-        calls=calls,
-        failures=failures,
-        input_tokens=tokens_in,
-        output_tokens=tokens_out,
-        cached_tokens=cached,
-        cost_usd=float(cost),
-        average_ms=int(latency),
-    )
-
-
 # --- Evaluation, exports, settings ----------------------------------------------------------------
 
 
@@ -208,9 +147,25 @@ def read_evaluation(session: Db, access: Admin, evaluation_id: uuid.UUID) -> Eva
         .where(EvalResult.eval_run_id == evaluation_id)
         .order_by(EvalResult.correct, EvalResult.item_id)
     )
+    earlier = select(EvalRun).where(EvalRun.suite == row.suite, EvalRun.created_at < row.created_at)
+    previous = session.scalar(earlier.order_by(EvalRun.created_at.desc()).limit(1))
     return EvaluationDetail(
-        evaluation=EvaluationOut.model_validate(row), results=[EvaluationResult.model_validate(r) for r in results]
+        evaluation=EvaluationOut.model_validate(row),
+        results=[EvaluationResult.model_validate(r) for r in results],
+        previous=EvaluationOut.model_validate(previous) if previous else None,
+        changes=_changed_predictions(session, previous, row) if previous else [],
     )
+
+
+def _changed_predictions(session: Session, before: EvalRun, after: EvalRun) -> list[ChangedPrediction]:
+    old, new = aliased(EvalResult), aliased(EvalResult)
+    rows = session.execute(
+        select(new.item_id, new.expected, old.actual.label("before"), new.actual.label("after"))
+        .join(old, and_(old.item_id == new.item_id, old.eval_run_id == before.id))
+        .where(new.eval_run_id == after.id, new.actual != old.actual)
+        .order_by(new.item_id)
+    )
+    return [ChangedPrediction.model_validate(row) for row in rows]
 
 
 @router.get("/exports/{filename}")

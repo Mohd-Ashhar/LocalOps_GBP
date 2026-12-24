@@ -248,6 +248,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Usage */
+        get: operations["usage_api_v1_usage_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/feedback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Feedback */
+        get: operations["feedback_api_v1_feedback_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/runs": {
         parameters: {
             query?: never;
@@ -311,23 +345,6 @@ export interface paths {
         put?: never;
         /** Resume Run */
         post: operations["resume_run_api_v1_runs__run_id__resume_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/usage": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Usage */
-        get: operations["usage_api_v1_usage_get"];
-        put?: never;
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -528,6 +545,17 @@ export interface components {
             /** Needs Confirmation */
             needs_confirmation: string | null;
         };
+        /** ChangedPrediction */
+        ChangedPrediction: {
+            /** Item Id */
+            item_id: string;
+            /** Expected */
+            expected: string | null;
+            /** Before */
+            before: string;
+            /** After */
+            after: string;
+        };
         /** CheckOut */
         CheckOut: {
             /** Problems */
@@ -610,17 +638,51 @@ export interface components {
          * @enum {string}
          */
         Cta: "Learn more" | "Book" | "Shop" | "Order online" | "Call now";
+        /** DecidedDraft */
+        DecidedDraft: {
+            /**
+             * Item Id
+             * Format: uuid
+             */
+            item_id: string;
+            type: components["schemas"]["WorkItemType"];
+            /** Client Id */
+            client_id: string;
+            /** Title */
+            title: string;
+            /**
+             * Decided At
+             * Format: date-time
+             */
+            decided_at: string;
+            /** Edits */
+            edits: number;
+            /** Ai Text */
+            ai_text: string;
+            /** Final Text */
+            final_text: string;
+            /** Reason */
+            reason: string | null;
+        };
         /**
          * Decision
          * @description Ordered from most to least urgent. When several apply, the first one wins.
          * @enum {string}
          */
         Decision: "escalate_now" | "flag_fake" | "needs_human" | "auto_approve";
+        /**
+         * EvalStage
+         * @enum {string}
+         */
+        EvalStage: "first_contact" | "regression";
         /** EvaluationDetail */
         EvaluationDetail: {
             evaluation: components["schemas"]["EvaluationOut"];
             /** Results */
             results: components["schemas"]["EvaluationResult"][];
+            previous: components["schemas"]["EvaluationOut"] | null;
+            /** Changes */
+            changes: components["schemas"]["ChangedPrediction"][];
         };
         /** EvaluationOut */
         EvaluationOut: {
@@ -636,8 +698,11 @@ export interface components {
             created_at: string;
             /** Suite */
             suite: string;
+            stage: components["schemas"]["EvalStage"] | null;
             /** Dataset Version */
             dataset_version: string;
+            /** Label Version */
+            label_version: string | null;
             /** Models */
             models: {
                 [key: string]: unknown;
@@ -710,6 +775,32 @@ export interface components {
             reason_code: string;
             /** Reason */
             reason: string;
+        };
+        /** Feedback */
+        Feedback: {
+            /** Rows */
+            rows: components["schemas"]["FeedbackRow"][];
+            total: components["schemas"]["FeedbackRow"];
+            drafts_with_problems: components["schemas"]["Share"];
+            /** Edits */
+            edits: components["schemas"]["DecidedDraft"][];
+            /** Rejections */
+            rejections: components["schemas"]["DecidedDraft"][];
+        };
+        /** FeedbackRow */
+        FeedbackRow: {
+            /** Key */
+            key: string;
+            /** Decided */
+            decided: number;
+            approved: components["schemas"]["Share"];
+            rejected: components["schemas"]["Share"];
+            edited: components["schemas"]["Share"];
+            intervened: components["schemas"]["Share"];
+            /** Average Edits */
+            average_edits: number | null;
+            /** Average Hours To Approval */
+            average_hours_to_approval: number | null;
         };
         /** FindingOut */
         FindingOut: {
@@ -1129,6 +1220,18 @@ export interface components {
          * @enum {string}
          */
         Severity: "high" | "medium" | "low";
+        /**
+         * Share
+         * @description A rate that never travels without its counts.
+         */
+        Share: {
+            /** Count */
+            count: number;
+            /** Of */
+            of: number;
+            /** Rate */
+            rate: number | null;
+        };
         /** SignIn */
         SignIn: {
             /** Email */
@@ -1170,6 +1273,23 @@ export interface components {
             /** Exports */
             exports: string[];
         };
+        /**
+         * UnitCost
+         * @description Everything spent on a kind of text, checks and rewrites included, divided by the texts delivered.
+         */
+        UnitCost: {
+            /**
+             * What
+             * @enum {string}
+             */
+            what: "reply" | "post";
+            /** Cost Usd */
+            cost_usd: number;
+            /** Written */
+            written: number;
+            /** Each Usd */
+            each_usd: number | null;
+        };
         /** Usage */
         Usage: {
             /** Group By */
@@ -1177,6 +1297,8 @@ export interface components {
             /** Rows */
             rows: components["schemas"]["UsageRow"][];
             total: components["schemas"]["UsageRow"];
+            /** Unit Costs */
+            unit_costs: components["schemas"]["UnitCost"][];
             /**
              * Prices Checked
              * Format: date
@@ -1191,8 +1313,9 @@ export interface components {
             key: string;
             /** Calls */
             calls: number;
-            /** Failures */
-            failures: number;
+            failed: components["schemas"]["Share"];
+            retried: components["schemas"]["Share"];
+            rewritten: components["schemas"]["Share"];
             /** Input Tokens */
             input_tokens: number;
             /** Output Tokens */
@@ -1201,6 +1324,8 @@ export interface components {
             cached_tokens: number;
             /** Cost Usd */
             cost_usd: number;
+            /** Cost Share */
+            cost_share: number | null;
             /** Average Ms */
             average_ms: number;
         };
@@ -1748,6 +1873,76 @@ export interface operations {
             };
         };
     };
+    usage_api_v1_usage_get: {
+        parameters: {
+            query?: {
+                group_by?: "client" | "model" | "task" | "workflow" | "day";
+                client_id?: string | null;
+                run_id?: string | null;
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: {
+                localops_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Usage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    feedback_api_v1_feedback_get: {
+        parameters: {
+            query?: {
+                client_id?: string | null;
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: {
+                localops_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Feedback"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_runs_api_v1_runs_get: {
         parameters: {
             query?: {
@@ -1903,42 +2098,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RunOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    usage_api_v1_usage_get: {
-        parameters: {
-            query?: {
-                group_by?: "client" | "model" | "task" | "day";
-                client_id?: string | null;
-                run_id?: string | null;
-                days?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: {
-                localops_session?: string | null;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Usage"];
                 };
             };
             /** @description Validation Error */

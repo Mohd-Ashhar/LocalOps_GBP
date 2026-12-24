@@ -34,9 +34,9 @@ Found while working on these, and fixed:
 
 | # | Issue | Where | Sev | Why it matters | Fix | Accepted when | Status |
 |---|---|---|---|---|---|---|---|
-| 12 | Retries inside the SDK, rewrites and the workflow are not recorded | `llm/gateway.py` | M | No true retry rate, and no cost per reply | Three new columns on the existing table | Dashboard totals equal the table | Planned |
-| 13 | No figures about human decisions | `approvals/analytics.py` | M | Nobody can see if the drafts are useful | SQL over the versions and events that already exist | Rates match a hand-counted example | Planned |
-| 14 | Evaluation spend is missing from the cost screen | `routes/operations.py` | L | Total spend looks lower than it is | Show it to admins as its own workflow | Totals match all calls | Planned |
+| 12 | Retries inside the SDK, rewrites and the workflow are not recorded | `llm/gateway.py` | M | No true retry rate, and no cost per reply | Three new columns on the existing table | Dashboard totals equal the table | Done. The screen follows with 25 |
+| 13 | No figures about human decisions | `approvals/analytics.py` | M | Nobody can see if the drafts are useful | SQL over the versions and events that already exist | Rates match a hand-counted example | Done. The screen follows with 25 |
+| 14 | Evaluation spend is missing from the cost screen | `routes/operations.py` | L | Total spend looks lower than it is | Show it to admins as its own workflow | Totals match all calls | Done. The screen follows with 25 |
 
 ## Security
 

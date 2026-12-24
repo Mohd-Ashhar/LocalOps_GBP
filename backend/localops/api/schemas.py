@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from localops.domain.enums import (
     Cta,
     Decision,
+    EvalStage,
     Part,
     Role,
     RunStatus,
@@ -354,30 +355,84 @@ class ContentPage(Out):
     advisories: list[AdvisoryOut]
 
 
+class Share(Out):
+    """A rate that never travels without its counts."""
+
+    count: int
+    of: int
+    rate: float | None  # None when there is nothing to measure
+
+
 class UsageRow(Out):
     key: str
     calls: int
-    failures: int
+    failed: Share
+    retried: Share  # by us or inside the SDK, among the calls where that was recorded
+    rewritten: Share  # among the calls that write a reply or a post
     input_tokens: int
     output_tokens: int
     cached_tokens: int
     cost_usd: float
+    cost_share: float | None
     average_ms: int
+
+
+class UnitCost(Out):
+    """Everything spent on a kind of text, checks and rewrites included, divided by the texts delivered."""
+
+    what: Literal["reply", "post"]
+    cost_usd: float
+    written: int
+    each_usd: float | None
 
 
 class Usage(Out):
     group_by: str
     rows: list[UsageRow]
     total: UsageRow
+    unit_costs: list[UnitCost]
     prices_checked: date
     note: str
+
+
+class FeedbackRow(Out):
+    key: str
+    decided: int
+    approved: Share
+    rejected: Share
+    edited: Share
+    intervened: Share  # a person changed it, rejected it, or had to ask somebody
+    average_edits: float | None
+    average_hours_to_approval: float | None
+
+
+class DecidedDraft(Out):
+    item_id: uuid.UUID
+    type: WorkItemType
+    client_id: str
+    title: str
+    decided_at: datetime
+    edits: int
+    ai_text: str
+    final_text: str
+    reason: str | None
+
+
+class Feedback(Out):
+    rows: list[FeedbackRow]
+    total: FeedbackRow
+    drafts_with_problems: Share
+    edits: list[DecidedDraft]
+    rejections: list[DecidedDraft]
 
 
 class EvaluationOut(Out):
     id: uuid.UUID
     created_at: datetime
     suite: str
+    stage: EvalStage | None  # only for the suites that score review decisions
     dataset_version: str
+    label_version: str | None
     models: dict[str, Any]
     prompt_versions: dict[str, Any]
     metrics: dict[str, Any]
@@ -395,9 +450,18 @@ class EvaluationResult(Out):
     detail: dict[str, Any]
 
 
+class ChangedPrediction(Out):
+    item_id: str
+    expected: str | None
+    before: str
+    after: str
+
+
 class EvaluationDetail(Out):
     evaluation: EvaluationOut
     results: list[EvaluationResult]
+    previous: EvaluationOut | None  # the run of the same suite before this one
+    changes: list[ChangedPrediction]  # texts in both runs that got another decision
 
 
 class UserOut(Out):

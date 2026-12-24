@@ -1025,6 +1025,194 @@
     }
    }
   },
+  "/api/v1/usage": {
+   "get": {
+    "tags": [
+     "figures"
+    ],
+    "summary": "Usage",
+    "operationId": "usage_api_v1_usage_get",
+    "parameters": [
+     {
+      "name": "group_by",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "enum": [
+        "client",
+        "model",
+        "task",
+        "workflow",
+        "day"
+       ],
+       "type": "string",
+       "default": "task",
+       "title": "Group By"
+      }
+     },
+     {
+      "name": "client_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Client Id"
+      }
+     },
+     {
+      "name": "run_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "uuid"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Run Id"
+      }
+     },
+     {
+      "name": "days",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 365,
+       "minimum": 1,
+       "default": 30,
+       "title": "Days"
+      }
+     },
+     {
+      "name": "localops_session",
+      "in": "cookie",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Localops Session"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Usage"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/feedback": {
+   "get": {
+    "tags": [
+     "figures"
+    ],
+    "summary": "Feedback",
+    "operationId": "feedback_api_v1_feedback_get",
+    "parameters": [
+     {
+      "name": "client_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Client Id"
+      }
+     },
+     {
+      "name": "days",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 365,
+       "minimum": 1,
+       "default": 30,
+       "title": "Days"
+      }
+     },
+     {
+      "name": "localops_session",
+      "in": "cookie",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Localops Session"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Feedback"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/runs": {
    "get": {
     "tags": [
@@ -1323,116 +1511,6 @@
        "application/json": {
         "schema": {
          "$ref": "#/components/schemas/RunOut"
-        }
-       }
-      }
-     },
-     "422": {
-      "description": "Validation Error",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/HTTPValidationError"
-        }
-       }
-      }
-     }
-    }
-   }
-  },
-  "/api/v1/usage": {
-   "get": {
-    "tags": [
-     "operations"
-    ],
-    "summary": "Usage",
-    "operationId": "usage_api_v1_usage_get",
-    "parameters": [
-     {
-      "name": "group_by",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "enum": [
-        "client",
-        "model",
-        "task",
-        "day"
-       ],
-       "type": "string",
-       "default": "task",
-       "title": "Group By"
-      }
-     },
-     {
-      "name": "client_id",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "anyOf": [
-        {
-         "type": "string"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "title": "Client Id"
-      }
-     },
-     {
-      "name": "run_id",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "anyOf": [
-        {
-         "type": "string",
-         "format": "uuid"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "title": "Run Id"
-      }
-     },
-     {
-      "name": "days",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "type": "integer",
-       "maximum": 365,
-       "minimum": 1,
-       "default": 30,
-       "title": "Days"
-      }
-     },
-     {
-      "name": "localops_session",
-      "in": "cookie",
-      "required": false,
-      "schema": {
-       "anyOf": [
-        {
-         "type": "string"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "title": "Localops Session"
-      }
-     }
-    ],
-    "responses": {
-     "200": {
-      "description": "Successful Response",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/Usage"
         }
        }
       }
@@ -1997,6 +2075,41 @@
     ],
     "title": "CalendarPost"
    },
+   "ChangedPrediction": {
+    "properties": {
+     "item_id": {
+      "type": "string",
+      "title": "Item Id"
+     },
+     "expected": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Expected"
+     },
+     "before": {
+      "type": "string",
+      "title": "Before"
+     },
+     "after": {
+      "type": "string",
+      "title": "After"
+     }
+    },
+    "type": "object",
+    "required": [
+     "item_id",
+     "expected",
+     "before",
+     "after"
+    ],
+    "title": "ChangedPrediction"
+   },
    "CheckOut": {
     "properties": {
      "problems": {
@@ -2242,6 +2355,67 @@
     "title": "Cta",
     "description": "Labels map to Google's local post call-to-action types in the publisher."
    },
+   "DecidedDraft": {
+    "properties": {
+     "item_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Item Id"
+     },
+     "type": {
+      "$ref": "#/components/schemas/WorkItemType"
+     },
+     "client_id": {
+      "type": "string",
+      "title": "Client Id"
+     },
+     "title": {
+      "type": "string",
+      "title": "Title"
+     },
+     "decided_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Decided At"
+     },
+     "edits": {
+      "type": "integer",
+      "title": "Edits"
+     },
+     "ai_text": {
+      "type": "string",
+      "title": "Ai Text"
+     },
+     "final_text": {
+      "type": "string",
+      "title": "Final Text"
+     },
+     "reason": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reason"
+     }
+    },
+    "type": "object",
+    "required": [
+     "item_id",
+     "type",
+     "client_id",
+     "title",
+     "decided_at",
+     "edits",
+     "ai_text",
+     "final_text",
+     "reason"
+    ],
+    "title": "DecidedDraft"
+   },
    "Decision": {
     "type": "string",
     "enum": [
@@ -2252,6 +2426,14 @@
     ],
     "title": "Decision",
     "description": "Ordered from most to least urgent. When several apply, the first one wins."
+   },
+   "EvalStage": {
+    "type": "string",
+    "enum": [
+     "first_contact",
+     "regression"
+    ],
+    "title": "EvalStage"
    },
    "EvaluationDetail": {
     "properties": {
@@ -2264,12 +2446,31 @@
       },
       "type": "array",
       "title": "Results"
+     },
+     "previous": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/EvaluationOut"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "changes": {
+      "items": {
+       "$ref": "#/components/schemas/ChangedPrediction"
+      },
+      "type": "array",
+      "title": "Changes"
      }
     },
     "type": "object",
     "required": [
      "evaluation",
-     "results"
+     "results",
+     "previous",
+     "changes"
     ],
     "title": "EvaluationDetail"
    },
@@ -2289,9 +2490,30 @@
       "type": "string",
       "title": "Suite"
      },
+     "stage": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/EvalStage"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
      "dataset_version": {
       "type": "string",
       "title": "Dataset Version"
+     },
+     "label_version": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Label Version"
      },
      "models": {
       "additionalProperties": true,
@@ -2330,7 +2552,9 @@
      "id",
      "created_at",
      "suite",
+     "stage",
      "dataset_version",
+     "label_version",
      "models",
      "prompt_versions",
      "metrics",
@@ -2509,6 +2733,104 @@
      "reason"
     ],
     "title": "ExclusionOut"
+   },
+   "Feedback": {
+    "properties": {
+     "rows": {
+      "items": {
+       "$ref": "#/components/schemas/FeedbackRow"
+      },
+      "type": "array",
+      "title": "Rows"
+     },
+     "total": {
+      "$ref": "#/components/schemas/FeedbackRow"
+     },
+     "drafts_with_problems": {
+      "$ref": "#/components/schemas/Share"
+     },
+     "edits": {
+      "items": {
+       "$ref": "#/components/schemas/DecidedDraft"
+      },
+      "type": "array",
+      "title": "Edits"
+     },
+     "rejections": {
+      "items": {
+       "$ref": "#/components/schemas/DecidedDraft"
+      },
+      "type": "array",
+      "title": "Rejections"
+     }
+    },
+    "type": "object",
+    "required": [
+     "rows",
+     "total",
+     "drafts_with_problems",
+     "edits",
+     "rejections"
+    ],
+    "title": "Feedback"
+   },
+   "FeedbackRow": {
+    "properties": {
+     "key": {
+      "type": "string",
+      "title": "Key"
+     },
+     "decided": {
+      "type": "integer",
+      "title": "Decided"
+     },
+     "approved": {
+      "$ref": "#/components/schemas/Share"
+     },
+     "rejected": {
+      "$ref": "#/components/schemas/Share"
+     },
+     "edited": {
+      "$ref": "#/components/schemas/Share"
+     },
+     "intervened": {
+      "$ref": "#/components/schemas/Share"
+     },
+     "average_edits": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Average Edits"
+     },
+     "average_hours_to_approval": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Average Hours To Approval"
+     }
+    },
+    "type": "object",
+    "required": [
+     "key",
+     "decided",
+     "approved",
+     "rejected",
+     "edited",
+     "intervened",
+     "average_edits",
+     "average_hours_to_approval"
+    ],
+    "title": "FeedbackRow"
    },
    "FindingOut": {
     "properties": {
@@ -3650,6 +3972,37 @@
     ],
     "title": "Severity"
    },
+   "Share": {
+    "properties": {
+     "count": {
+      "type": "integer",
+      "title": "Count"
+     },
+     "of": {
+      "type": "integer",
+      "title": "Of"
+     },
+     "rate": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Rate"
+     }
+    },
+    "type": "object",
+    "required": [
+     "count",
+     "of",
+     "rate"
+    ],
+    "title": "Share",
+    "description": "A rate that never travels without its counts."
+   },
    "SignIn": {
     "properties": {
      "email": {
@@ -3778,6 +4131,46 @@
     ],
     "title": "SystemStatus"
    },
+   "UnitCost": {
+    "properties": {
+     "what": {
+      "type": "string",
+      "enum": [
+       "reply",
+       "post"
+      ],
+      "title": "What"
+     },
+     "cost_usd": {
+      "type": "number",
+      "title": "Cost Usd"
+     },
+     "written": {
+      "type": "integer",
+      "title": "Written"
+     },
+     "each_usd": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Each Usd"
+     }
+    },
+    "type": "object",
+    "required": [
+     "what",
+     "cost_usd",
+     "written",
+     "each_usd"
+    ],
+    "title": "UnitCost",
+    "description": "Everything spent on a kind of text, checks and rewrites included, divided by the texts delivered."
+   },
    "Usage": {
     "properties": {
      "group_by": {
@@ -3794,6 +4187,13 @@
      "total": {
       "$ref": "#/components/schemas/UsageRow"
      },
+     "unit_costs": {
+      "items": {
+       "$ref": "#/components/schemas/UnitCost"
+      },
+      "type": "array",
+      "title": "Unit Costs"
+     },
      "prices_checked": {
       "type": "string",
       "format": "date",
@@ -3809,6 +4209,7 @@
      "group_by",
      "rows",
      "total",
+     "unit_costs",
      "prices_checked",
      "note"
     ],
@@ -3824,9 +4225,14 @@
       "type": "integer",
       "title": "Calls"
      },
-     "failures": {
-      "type": "integer",
-      "title": "Failures"
+     "failed": {
+      "$ref": "#/components/schemas/Share"
+     },
+     "retried": {
+      "$ref": "#/components/schemas/Share"
+     },
+     "rewritten": {
+      "$ref": "#/components/schemas/Share"
      },
      "input_tokens": {
       "type": "integer",
@@ -3844,6 +4250,17 @@
       "type": "number",
       "title": "Cost Usd"
      },
+     "cost_share": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Cost Share"
+     },
      "average_ms": {
       "type": "integer",
       "title": "Average Ms"
@@ -3853,11 +4270,14 @@
     "required": [
      "key",
      "calls",
-     "failures",
+     "failed",
+     "retried",
+     "rewritten",
      "input_tokens",
      "output_tokens",
      "cached_tokens",
      "cost_usd",
+     "cost_share",
      "average_ms"
     ],
     "title": "UsageRow"

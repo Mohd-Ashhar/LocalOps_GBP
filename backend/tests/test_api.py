@@ -1,12 +1,13 @@
 import json
 import uuid
+from datetime import UTC, datetime
 
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 
 from localops.api.app import app
-from localops.db.models import AuditEvent, EvalRun, PublishJob, WorkItem, WorkItemVersion
+from localops.db.models import AuditEvent, EvalResult, EvalRun, PublishJob, WorkItem, WorkItemVersion
 from localops.domain.enums import WorkItemStatus as S
 from localops.settings import ROOT
 from tests.people import ORIGIN, PASSWORD, act, item_id, sign_in
@@ -301,6 +302,34 @@ def test_evaluations_are_for_admins(world):
     rows = sign_in("admin").get("/api/v1/evaluations").json()
     assert rows[0]["suite"] == "x"
     assert sign_in("admin").get(f"/api/v1/evaluations/{rows[0]['id']}").json()["results"] == []
+
+
+def test_an_evaluation_shows_what_changed_since_the_one_before(world):
+    with world() as session:
+        for day, actual in ((1, "needs_human"), (2, "auto_approve")):
+            run = EvalRun(
+                created_at=datetime(2026, 12, day, tzinfo=UTC),
+                suite="challenge",
+                stage="regression",
+                dataset_version="v",
+                label_version=f"labels-{day}",
+                models={},
+                prompt_versions={},
+                metrics={},
+                gates=[],
+                passed=True,
+            )
+            session.add(run)
+            session.flush()
+            for item, decision in (("C-1", actual), ("C-2", "flag_fake")):
+                session.add(EvalResult(eval_run_id=run.id, item_id=item, actual=decision, detail={}))
+    admin = sign_in("admin")
+    newest, oldest = admin.get("/api/v1/evaluations").json()
+    page = admin.get(f"/api/v1/evaluations/{newest['id']}").json()
+    assert (page["evaluation"]["stage"], page["previous"]["label_version"]) == ("regression", "labels-1")
+    assert page["changes"] == [{"item_id": "C-1", "expected": None, "before": "needs_human", "after": "auto_approve"}]
+    first = admin.get(f"/api/v1/evaluations/{oldest['id']}").json()
+    assert (first["previous"], first["changes"]) == (None, [])
 
 
 def test_settings_show_rules_but_no_secrets(world):
