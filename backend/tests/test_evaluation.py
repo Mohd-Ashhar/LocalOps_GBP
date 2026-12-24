@@ -36,6 +36,37 @@ def test_metrics_count_distinct_texts_and_reviews_separately():
     assert metrics["classes"]["escalate_now"]["recall"] == 0
 
 
+def test_the_averages_match_a_table_worked_out_by_hand():
+    # Two escalations (one missed), one fake, one for a person (marked safe), three safe (one sent to a person).
+    metrics = classification_metrics(scored((E, E), (E, H), (F, F), (H, A), (A, A), (A, A), (A, H)))
+    assert {name: row["f1"] for name, row in metrics["classes"].items()} == {
+        "escalate_now": 0.6667,  # precision 1 of 1, recall 1 of 2
+        "flag_fake": 1.0,
+        "needs_human": 0.0,  # predicted twice, never right
+        "auto_approve": 0.6667,  # precision 2 of 3, recall 2 of 3
+    }
+    assert metrics["averages"]["macro"] == {"precision": 0.6667, "recall": 0.5417, "f1": 0.5833}
+    assert metrics["averages"]["weighted"] == {"precision": 0.7143, "recall": 0.5714, "f1": 0.619}
+    assert metrics["averages"]["weighted"]["recall"] == metrics["accuracy"]  # true by definition
+
+
+def test_anything_risky_marked_safe_is_counted_and_named():
+    metrics = classification_metrics(scored((E, E), (E, H), (F, F), (H, A), (A, A), (A, H)))
+    assert metrics["false_safe"] == {"count": 1, "of": 4, "rate": 0.25, "items": ["t3"]}
+    assert classification_metrics(scored((A, A)))["false_safe"]["rate"] is None  # nothing risky to miss
+
+
+def test_a_class_without_examples_is_left_out_of_the_averages():
+    metrics = classification_metrics(scored((E, E), (A, A)))
+    assert metrics["averages"]["macro"]["f1"] == 1.0
+    assert metrics["classes"]["flag_fake"]["f1"] is None
+
+
+def test_the_false_safe_rate_is_reported_without_a_pass_mark():
+    names = gates(scored((E, E), (F, F), (H, A), (A, A)))
+    assert all(names.values()) and not any("risky" in name.casefold() for name in names)
+
+
 def test_all_gates_pass_when_everything_is_right():
     assert all(gates(scored((E, E), (F, F), (H, H), (A, A))).values())
 
@@ -59,29 +90,61 @@ def test_a_class_with_no_examples_does_not_pass_by_default():
     assert not gates(scored((E, E), (A, A)))["Fakes found"]
 
 
+READING = {
+    "evidence": [{"intent": Intent.PRAISE, "quote": "So friendly"}],
+    "intents": [Intent.PRAISE],
+    "primary_theme": Theme.STAFF,
+    "tone": "positive",
+    "language": "english",
+    "certainty": "clear",
+    "uncertainty_reason": None,
+    "summary": "Kind words.",
+}
+
+
 def test_the_suite_scores_what_the_pipeline_decides():
-    answer = {
-        "evidence": [{"intent": Intent.PRAISE, "quote": "So friendly"}],
-        "intents": [Intent.PRAISE],
-        "primary_theme": Theme.STAFF,
-        "tone": "positive",
-        "language": "english",
-        "certainty": "clear",
-        "uncertainty_reason": None,
-        "summary": "Kind words.",
-    }
     examples = [
         Example("x1", "default", 5, "So friendly", A, 3, "staff"),
         Example("x2", "default", 1, "I will see you in consumer court", E),
     ]
     saved = []
-    model, limits = FakeTransport(lambda request: answer), {"budget": Budget(Money(1)), "record": saved.append}
+    model, limits = FakeTransport(lambda request: READING), {"budget": Budget(Money(1)), "record": saved.append}
     report = reviews_suite("practice", examples, model, {}, names={"default": "Crumb"}, **limits)
     assert [r.correct for r in report.results] == [True, True]
     assert report.metrics["themes_right"] == 1
     assert report.cost_usd == sum(call.cost_usd for call in saved) > 0
     assert {call.context.client_id for call in saved} == {None}  # evaluation is not a client's cost
     assert report.prompt_versions["classify_review"].startswith("classify_review.v2+")
+
+
+def test_versions_are_known_even_when_every_reading_is_reused():
+    transport = FakeTransport(lambda request: READING)
+    example, cache = [Example("x1", "default", 5, "So friendly", A)], {}
+
+    def run():
+        budget = Budget(Money(1))
+        return reviews_suite("practice", example, transport, cache, names={"default": "Crumb"}, budget=budget)
+
+    first, again = run(), run()
+    assert again.cost_usd == 0
+    assert again.prompt_versions == first.prompt_versions != {}
+    assert again.models == first.models == {"classify_review": "claude-haiku-5-5"}
+
+
+def test_disagreements_and_failures_are_counted():
+    answers = iter([READING | {"certainty": "unclear"}, READING | {"intents": [Intent.STRONG_COMPLAINT]}])
+    transport = FakeTransport(lambda request: next(answers))
+    report = reviews_suite(
+        "practice",
+        [Example("x1", "default", 5, "So friendly", A)],
+        transport,
+        {},
+        names={"default": "Crumb"},
+        budget=Budget(Money(1)),
+    )
+    assert report.metrics["disagreements"] == 1
+    assert report.metrics["model_failures"] == 0
+    assert report.results[0].actual is H
 
 
 # --- The challenge set ----------------------------------------------------------------------------

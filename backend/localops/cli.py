@@ -251,6 +251,10 @@ def _print_report(report, stage: str | None) -> None:
     for gate in report.gates:
         mark = "ok  " if gate.passed else "FAIL"
         typer.echo(f"  {mark} {gate.name}: {gate.value} (needs {gate.required})")
+    if averages := report.metrics.get("averages"):
+        risky = report.metrics["false_safe"]
+        typer.echo(f"       average F1: {averages['macro']['f1']} (macro), {averages['weighted']['f1']} (weighted)")
+        typer.echo(f"       needed attention but marked safe: {risky['count']} of {risky['of']}")
     for key in ("missed", "false_alarms", "unlabelled_differences", "reply_problems", "post_problems", "repeated"):
         for line in report.metrics.get(key, []):
             typer.echo(f"       {key.replace('_', ' ')}: {line}")

@@ -15,7 +15,7 @@ from localops.content.facts import Facts, check_post, facts_for
 from localops.content.offers import expected_special_hours, parse_offer
 from localops.content.schedule import offer_days, valid_days
 from localops.db.models import EvalLabel, EvalResult, EvalRun
-from localops.domain.enums import Decision, EvalStage, OfferKind, WorkItemType
+from localops.domain.enums import Decision, EvalStage, WorkItemType
 from localops.evaluation.metrics import Gate, Scored, classification_metrics, review_gates
 from localops.exports import build_exports, items_with_text
 from localops.ingest.snapshot import Snapshot
@@ -208,13 +208,16 @@ def reviews_suite(
                 "decided_by": r.decided_by,
                 "theme": r.primary_theme,
                 "expected_theme": e.theme,
+                "risk_level": r.risk_level,
+                "conflict": r.trace.get("conflict"),
             },
         )
         for e, r in zip(examples, readings, strict=True)
     ]
     metrics = classification_metrics(results)
     metrics["second_opinions"] = sum(r.decided_by == "second_opinion" for r in readings)
-    metrics["model_failures"] = sum(r.decided_by == "failure" for r in readings)
+    metrics["disagreements"] = sum(bool(r.trace.get("conflict")) for r in readings)
+    metrics["model_failures"] = sum(r.failure is not None for r in readings)
     if any(e.theme for e in examples):
         metrics["themes_right"] = sum(r.primary_theme == e.theme for e, r in zip(examples, readings, strict=True))
     notes = (
@@ -222,14 +225,16 @@ def reviews_suite(
         if dataset == "practice"
         else ["The same author wrote the rules and these texts. The labels were made with help from GPT."]
     )
+    # Taken from the readings themselves, so a score made from saved readings still says what produced it.
+    used = {reading["task"]: reading for r in readings for reading in r.trace.get("readings", [])}
     return Report(
         suite=dataset,
         dataset_version=version_of([(e.item_id, e.rating, e.text, e.expected.value) for e in examples]),
         metrics=metrics,
         gates=review_gates(metrics, load_config("evaluation")["reviews"], dataset),
         results=results,
-        models={task: gateway.model_for(task) for task in ("classify_review", "second_opinion")},
-        prompt_versions={r.task: r.prompt_version for r in records},
+        models={task: reading["model"] for task, reading in used.items()},
+        prompt_versions={task: reading["prompt_version"] for task, reading in used.items()},
         cost_usd=sum((r.cost_usd for r in records), Money(0)),
         notes=notes,
         label_version=version_of([(e.item_id, e.expected.value) for e in examples]),
@@ -266,8 +271,11 @@ def outputs_suite(session: Session) -> Report:
     post_problems = []
     hidden: dict[str, set[str]] = defaultdict(set)
     for row in files["post_plan.csv"]:
-        place, spec = places[row["location_id"]], specs[row["source_offer"]]
+        place, spec = places[row["location_id"]], specs.get(row["source_offer"])
         key = f"{place.location_id} {row['post_date']}"
+        if spec is None:
+            post_problems.append(f"{key}: the client has withdrawn offer {row['source_offer']}")
+            continue
         hours = special.get(place.location_id, {})
         facts: Facts = facts_for(spec, place, hours)
         texts[f"post:{place.client_id}"][f"{key} {spec.offer_id}"] = row["post_text"]
@@ -281,7 +289,8 @@ def outputs_suite(session: Session) -> Report:
         repeated += [f"{a} copies {b}" for a, b in find_repeats(items, ignore=ignore).items()]
 
     counts = Counter(row["decision"] for row in files["review_replies.csv"])
-    kinds = Counter(OfferKind(specs[row["source_offer"]].kind).value for row in files["post_plan.csv"])
+    offers = [row["source_offer"] for row in files["post_plan.csv"]]
+    kinds = Counter(specs[offer].kind.value if offer in specs else "withdrawn" for offer in offers)
     return Report(
         suite="outputs",
         dataset_version=version_of([*files["review_replies.csv"], *files["post_plan.csv"]]),

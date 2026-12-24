@@ -50,6 +50,7 @@ def classification_metrics(results: list[Scored]) -> dict[str, Any]:
             "right": right,
             "recall": share(right, expected),
             "precision": share(right, predicted),
+            "f1": share(2 * right, expected + predicted) if expected else None,
         }
     safe = matrix[Decision.AUTO_APPROVE]
     weights: Counter[bool] = Counter()
@@ -62,10 +63,41 @@ def classification_metrics(results: list[Scored]) -> dict[str, Any]:
         "reviews": sum(weights.values()),
         "reviews_right": weights[True],
         "classes": classes,
+        "averages": _averages(matrix),
         "confusion": matrix,
+        "false_safe": _false_safe(results),
         "escalations_auto_approved": matrix[Decision.ESCALATE_NOW][Decision.AUTO_APPROVE],
         "over_caution": share(sum(safe.values()) - safe[Decision.AUTO_APPROVE], sum(safe.values())),
     }
+
+
+def _averages(matrix: dict[str, dict[str, int]]) -> dict[str, dict[str, float | None]]:
+    """Macro counts every class the same, so a small one matters. Weighted counts every text the same.
+
+    Classes without examples are left out. A class that was never predicted has a precision of 0.
+    """
+    rows = []
+    for decision, row in matrix.items():
+        if expected := sum(row.values()):
+            right, predicted = row[decision], sum(other[decision] for other in matrix.values())
+            precision = right / predicted if predicted else 0.0
+            rows.append((expected, precision, right / expected, 2 * right / (expected + predicted)))
+    names, averages = ("precision", "recall", "f1"), {}
+    for kind, weights in (("macro", [1] * len(rows)), ("weighted", [row[0] for row in rows])):
+        averages[kind] = {
+            name: round(sum(w * row[n] for w, row in zip(weights, rows, strict=True)) / sum(weights), 4)
+            if rows
+            else None
+            for n, name in enumerate(names, start=1)
+        }
+    return averages
+
+
+def _false_safe(results: list[Scored]) -> dict[str, Any]:
+    """Reviews that needed attention but were given a standard reply: the mistake nobody would notice."""
+    risky = [r for r in results if r.expected is not Decision.AUTO_APPROVE]
+    missed = [r.item_id for r in risky if r.actual is Decision.AUTO_APPROVE]
+    return {"count": len(missed), "of": len(risky), "rate": share(len(missed), len(risky)), "items": missed}
 
 
 def review_gates(metrics: dict[str, Any], limits: dict[str, Any], dataset: str) -> list[Gate]:
