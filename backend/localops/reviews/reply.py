@@ -9,7 +9,7 @@ from localops.domain.models import Client, Review
 from localops.llm.gateway import CallContext, Gateway, LlmFailure
 from localops.llm.prompts import data_block, load_prompt
 from localops.reviews.classify import Analysis
-from localops.validation.meaning import check_meaning
+from localops.validation.meaning import NOT_CHECKED, check_meaning, unchecked
 from localops.validation.text import Problem, brand_rules, check_reply, find_repeats
 
 PROMPT = "draft_reply.v1"
@@ -46,7 +46,7 @@ class Draft:
     @property
     def needs_rewrite(self) -> bool:
         """New words cannot help when the only problem is that a check did not run."""
-        return any(problem.code != "not_checked" for problem in self.problems)
+        return any(problem.code != NOT_CHECKED for problem in self.problems)
 
     def beats(self, other: "Draft") -> bool:
         return len(self.problems) <= len(other.problems)
@@ -143,6 +143,11 @@ def _write(group: Group, count: int, rejected: list[Draft], gateway: Gateway, co
     return replies[:count]
 
 
+def reply_to_check(text: str, review_text: str) -> dict[str, str]:
+    """What the meaning check is given for one reply."""
+    return {"text": text, "review": review_text or "(no text)"}
+
+
 def _check(
     drafts: list[Draft], group: Group, gateway: Gateway, context: CallContext, existing: dict[str, str]
 ) -> None:
@@ -155,15 +160,13 @@ def _check(
         if draft.review_id in repeats:
             draft.problems.append(Problem("repeated", "Too similar to another reply"))
     # The paid check only runs on text that passed the free ones.
-    passed = {d.review_id: {"text": d.text, "review": group.text or "(no text)"} for d in drafts if not d.problems}
+    passed = {d.review_id: reply_to_check(d.text, group.text) for d in drafts if not d.problems}
     if not passed:
         return
     try:
         meaning = check_meaning(passed, group.client, gateway, context)
-    except LlmFailure:
-        meaning = {
-            key: [Problem("not_checked", "The meaning check could not run. Read it carefully")] for key in passed
-        }
+    except LlmFailure as failure:
+        meaning = {key: [unchecked(failure)] for key in passed}
     for draft in drafts:
         draft.problems += meaning.get(draft.review_id, [])
 

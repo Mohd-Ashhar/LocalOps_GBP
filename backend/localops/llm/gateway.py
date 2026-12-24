@@ -65,6 +65,27 @@ class CallRecord:
     request_id: str | None
 
 
+# Said to people, so each one completes the sentence "The AI could not do this: ...".
+EXPLANATIONS = {
+    "ai_disabled": "AI is switched off for this client",
+    "authentication": "the Claude API key was rejected",
+    "budget_reached": "the AI budget is used up",
+    "connection": "Claude could not be reached",
+    "cut_off": "Claude's answer was cut off",
+    "not_checked": "the AI check for meaning did not run on a draft",
+    "not_configured": "no Claude API key is set",
+    "rate_limited": "Claude is rate limited",
+    "refused": "Claude declined to answer",
+    "timeout": "Claude did not answer in time",
+}
+
+
+def explain(kind: str) -> str:
+    if kind.startswith("http_"):
+        return f"Claude returned an error ({kind.removeprefix('http_')})"
+    return EXPLANATIONS.get(kind, "Claude gave no usable answer")
+
+
 class LlmFailure(Exception):
     """No usable answer. `kind` is safe to store and show; it never contains review text."""
 
@@ -82,13 +103,15 @@ class Transport(Protocol):
 class AnthropicTransport:
     provider = "anthropic"
 
-    def __init__(self) -> None:
+    def __init__(self, timeout_seconds: float | None = None, max_retries: int = 3) -> None:
         key = get_settings().anthropic_api_key
         if key is None or not key.get_secret_value():
             raise LlmFailure("not_configured", "ANTHROPIC_API_KEY is not set in .env")
         # The SDK retries rate limits, overloads and connection errors with increasing delays.
         self._client = anthropic.Anthropic(
-            api_key=key.get_secret_value(), timeout=load_config("models")["timeout_seconds"], max_retries=3
+            api_key=key.get_secret_value(),
+            timeout=timeout_seconds or load_config("models")["timeout_seconds"],
+            max_retries=max_retries,
         )
 
     def send(self, *, model: str, effort: str, max_tokens: int, system: str, user: str, schema: dict) -> Reply:

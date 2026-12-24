@@ -759,7 +759,7 @@
      "approvals"
     ],
     "summary": "Check Item",
-    "description": "Checks a draft while someone is typing. Saves nothing.",
+    "description": "Checks a draft with code while someone is typing. Saves nothing and costs nothing.",
     "operationId": "check_item_api_v1_work_items__item_id__check_post",
     "parameters": [
      {
@@ -1768,6 +1768,8 @@
       "type": "string",
       "enum": [
        "edit",
+       "recheck",
+       "accept_unchecked",
        "approve",
        "reject",
        "ask",
@@ -2007,12 +2009,24 @@
      "blocked": {
       "type": "boolean",
       "title": "Blocked"
+     },
+     "note": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note"
      }
     },
     "type": "object",
     "required": [
      "problems",
-     "blocked"
+     "blocked",
+     "note"
     ],
     "title": "CheckOut"
    },
@@ -2583,6 +2597,16 @@
       "type": "boolean",
       "title": "Blocked"
      },
+     "accept_role": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Role"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
      "needs_confirmation": {
       "anyOf": [
        {
@@ -2638,6 +2662,7 @@
      "payload",
      "problems",
      "blocked",
+     "accept_role",
      "needs_confirmation",
      "allowed_actions",
      "versions",
@@ -2721,6 +2746,15 @@
       "type": "integer",
       "title": "Problems"
      },
+     "check": {
+      "type": "string",
+      "enum": [
+       "passed",
+       "problems",
+       "not_checked"
+      ],
+      "title": "Check"
+     },
      "bulk_ok": {
       "type": "boolean",
       "title": "Bulk Ok"
@@ -2760,6 +2794,7 @@
      "status",
      "current_version",
      "problems",
+     "check",
      "bulk_ok",
      "preview",
      "due",

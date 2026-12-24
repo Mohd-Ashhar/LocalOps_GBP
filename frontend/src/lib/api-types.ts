@@ -185,7 +185,7 @@ export interface paths {
         put?: never;
         /**
          * Check Item
-         * @description Checks a draft while someone is typing. Saves nothing.
+         * @description Checks a draft with code while someone is typing. Saves nothing and costs nothing.
          */
         post: operations["check_item_api_v1_work_items__item_id__check_post"];
         delete?: never;
@@ -452,7 +452,7 @@ export interface components {
              * Action
              * @enum {string}
              */
-            action: "edit" | "approve" | "reject" | "ask" | "answer" | "escalate" | "reopen";
+            action: "edit" | "recheck" | "accept_unchecked" | "approve" | "reject" | "ask" | "answer" | "escalate" | "reopen";
             /** Version No */
             version_no: number;
             /** Reason */
@@ -534,6 +534,8 @@ export interface components {
             problems: components["schemas"]["ProblemOut"][];
             /** Blocked */
             blocked: boolean;
+            /** Note */
+            note: string | null;
         };
         /** ChosenItem */
         ChosenItem: {
@@ -743,6 +745,7 @@ export interface components {
             problems: components["schemas"]["ProblemOut"][];
             /** Blocked */
             blocked: boolean;
+            accept_role: components["schemas"]["Role"] | null;
             /** Needs Confirmation */
             needs_confirmation: string | null;
             /** Allowed Actions */
@@ -791,6 +794,11 @@ export interface components {
             current_version: number;
             /** Problems */
             problems: number;
+            /**
+             * Check
+             * @enum {string}
+             */
+            check: "passed" | "problems" | "not_checked";
             /** Bulk Ok */
             bulk_ok: boolean;
             /** Preview */

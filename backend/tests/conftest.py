@@ -51,3 +51,31 @@ def db(database):
     with get_engine().begin() as connection:
         connection.execute(text(f"TRUNCATE {names} RESTART IDENTITY CASCADE"))
     return session_scope
+
+
+@pytest.fixture
+def claude():
+    """The scripted model that checks edits saved through the API."""
+    from localops.api.ai import transport
+    from localops.api.app import app
+    from tests.world import SensibleModel
+
+    model = SensibleModel()
+    app.dependency_overrides[transport] = lambda: model
+    yield model
+    app.dependency_overrides.clear()
+
+
+@pytest.fixture
+def world(db, claude):
+    """Two clients with a finished run each. The CSM and the viewer may only see T1."""
+    from tests.people import add_people
+    from tests.test_runs import go
+    from tests.world import load_world
+
+    load_world(db)
+    go(db)
+    go(db, client_id="T2")
+    with db() as session:
+        add_people(session)
+    return db

@@ -12,6 +12,8 @@ run_budget_usd: 0.50
 # This is a testing limit. Raise it before regular use.
 total_budget_usd: 1.00
 timeout_seconds: 60
+# Someone is waiting while an edit is checked, so it gives up sooner. The text is then marked "not checked".
+edit_check: {timeout_seconds: 20, max_retries: 1}
 concurrency: 6
 
 tasks:

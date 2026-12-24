@@ -12,7 +12,7 @@ from localops.domain.models import Client, Location, OfferSpec, PostSlot
 from localops.llm.gateway import CallContext, Gateway, LlmFailure
 from localops.llm.prompts import data_block, load_prompt
 from localops.settings import load_config
-from localops.validation.meaning import check_meaning
+from localops.validation.meaning import NOT_CHECKED, check_meaning, unchecked
 from localops.validation.text import Problem, brand_rules, find_repeats
 
 PROMPT = "write_posts.v1"
@@ -49,7 +49,7 @@ class PostDraft:
     @property
     def needs_rewrite(self) -> bool:
         """New words cannot help when the only problem is that a check did not run."""
-        return any(problem.code != "not_checked" for problem in self.problems)
+        return any(problem.code != NOT_CHECKED for problem in self.problems)
 
     def beats(self, other: "PostDraft") -> bool:
         return len(self.problems) <= len(other.problems)
@@ -166,6 +166,12 @@ def _write(
     ]
 
 
+def post_to_check(text: str, spec: OfferSpec, known: Facts) -> dict[str, str]:
+    """What the meaning check is given for one post."""
+    valid = f" Valid: {known.dates}." if known.dates else ""
+    return {"text": text, "source": f"{spec.title}. {spec.terms}{valid} Area: {known.area}"}
+
+
 def _check(
     drafts: list[PostDraft],
     client: Client,
@@ -182,20 +188,13 @@ def _check(
     for draft in drafts:
         if key(draft.slot) in repeats:
             draft.problems.append(Problem("repeated", "Too similar to another post"))
-    passed = {}
-    for draft in drafts:
-        if not draft.problems:
-            known = facts[draft.slot.location_id]
-            valid = f" Valid: {known.dates}." if known.dates else ""
-            source = f"{spec.title}. {spec.terms}{valid} Area: {known.area}"
-            passed[key(draft.slot)] = {"text": draft.text, "source": source}
+    passed = {key(d.slot): post_to_check(d.text, spec, facts[d.slot.location_id]) for d in drafts if not d.problems}
     if not passed:
         return
     try:
         meaning = check_meaning(passed, client, gateway, context)
-    except LlmFailure:
-        unchecked = Problem("not_checked", "The meaning check could not run. Read it carefully")
-        meaning = {name: [unchecked] for name in passed}
+    except LlmFailure as failure:
+        meaning = {name: [unchecked(failure)] for name in passed}
     for draft in drafts:
         draft.problems += meaning.get(key(draft.slot), [])
 

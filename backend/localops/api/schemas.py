@@ -44,6 +44,10 @@ class ProblemOut(Out):
     message: str
 
 
+# "not_checked" means the AI check for meaning did not run. It is never shown as passed.
+CheckState = Literal["passed", "problems", "not_checked"]
+
+
 class ItemSummary(Out):
     id: uuid.UUID
     type: WorkItemType
@@ -56,6 +60,7 @@ class ItemSummary(Out):
     status: WorkItemStatus
     current_version: int
     problems: int
+    check: CheckState
     bulk_ok: bool
     preview: str
     due: date | None
@@ -101,6 +106,7 @@ class ItemDetail(Out):
     payload: dict[str, Any]
     problems: list[ProblemOut]
     blocked: bool
+    accept_role: Role | None  # who may accept this text without the AI check, while that is still open
     needs_confirmation: str | None
     allowed_actions: list[str]
     versions: list[VersionOut]
@@ -110,7 +116,7 @@ class ItemDetail(Out):
 
 
 class ActionIn(BaseModel):
-    action: Literal["edit", "approve", "reject", "ask", "answer", "escalate", "reopen"]
+    action: Literal["edit", "recheck", "accept_unchecked", "approve", "reject", "ask", "answer", "escalate", "reopen"]
     version_no: int
     reason: str | None = Field(default=None, max_length=1000)
     payload: dict[str, Any] | None = None
@@ -123,6 +129,7 @@ class PayloadIn(BaseModel):
 class CheckOut(Out):
     problems: list[ProblemOut]
     blocked: bool
+    note: str | None  # what this quick check leaves out
 
 
 class VersionIn(BaseModel):

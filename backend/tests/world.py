@@ -72,11 +72,17 @@ def _sentence(number: int) -> str:
 
 
 class SensibleModel(FakeTransport):
-    """Answers every task. `failures` maps a task name to errors to raise first."""
+    """Answers every task. `failures` maps a task name to errors to raise first.
+
+    `objections` maps a phrase to the kind of problem the meaning check reports when it sees it.
+    The meaning check never answers for a text that contains `no_answer_for`.
+    """
 
     def __init__(self, failures: dict[str, list[str]] | None = None) -> None:
         super().__init__(self._reply)
         self.failures = failures or {}
+        self.objections: dict[str, str] = {}
+        self.no_answer_for: str | None = None
         self.count = 0
 
     def tasks(self) -> list[str]:
@@ -119,9 +125,9 @@ class SensibleModel(FakeTransport):
                 "summary": "A summary.",
             }
         if task == "check":
-            return {
-                "verdicts": [{"id": i["id"], "ok": True, "kind": None, "what_to_change": None} for i in data["items"]]
-            }
+            if self.no_answer_for and any(self.no_answer_for in item["text"] for item in data["items"]):
+                return LlmFailure("timeout", "scripted failure")
+            return {"verdicts": [self._verdict(item) for item in data["items"]]}
         if task == "offer":
             return {"kind": "promotion", "days": "every_day", "conditions": []}
         if task == "reply":
@@ -132,6 +138,10 @@ class SensibleModel(FakeTransport):
                 for p in data["posts"]
             ]
         }
+
+    def _verdict(self, item: dict) -> dict:
+        kind = next((kind for phrase, kind in self.objections.items() if phrase in item["text"]), None)
+        return {"id": item["id"], "ok": kind is None, "kind": kind, "what_to_change": kind and "Say it differently"}
 
     def _unique(self, text: str) -> str:
         self.count += 1

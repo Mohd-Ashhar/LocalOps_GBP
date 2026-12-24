@@ -1,11 +1,12 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
+import { DraftCheck, SavedCheck } from "@/components/check-state";
 import { Evidence } from "@/components/evidence";
 import { Button, Failed, LaneTag, Loading, ReasonDialog, StatusTag } from "@/components/ui";
-import { api, ApiError, type ItemDetail, type Problem, type Schemas } from "@/lib/api";
+import { api, ApiError, type ItemDetail, type Schemas } from "@/lib/api";
 import { plain, showDate, showTime, TYPES } from "@/lib/format";
 
 type Payload = Record<string, string>;
@@ -18,6 +19,11 @@ const REASONS: Partial<Record<Action, { title: string; label: string; confirm: s
   answer: { title: "Answer the question", label: "What did you find out?", confirm: "Save answer" },
   escalate: { title: "Escalate to an admin", label: "What should they look at?", confirm: "Escalate" },
   reopen: { title: "Reopen this item", label: "Why should it be looked at again?", confirm: "Reopen" },
+  accept_unchecked: {
+    title: "Accept without the AI check",
+    label: "What did you check yourself, and why is it safe to use?",
+    confirm: "Accept this text",
+  },
   approve: {
     title: "Confirmed with the client?",
     label: "Who confirmed it, and when?",
@@ -61,7 +67,7 @@ export function ItemView({ id, onNext, onClose }: { id: string; onNext: () => vo
     change.mutate({ path: "/actions", body: { action, version_no: item.current_version, ...extra } });
   const start = (action: Action) => {
     change.reset();
-    if (action === "approve" && !data.needs_confirmation) act(action);
+    if (action === "recheck" || (action === "approve" && !data.needs_confirmation)) act(action);
     else setAsking(action);
   };
 
@@ -106,10 +112,16 @@ export function ItemView({ id, onNext, onClose }: { id: string; onNext: () => vo
             payload={current}
             editable={can("edit")}
             edited={edited}
-            savedProblems={data.problems}
             limit={(data.context.reply_limit as number | undefined) ?? null}
             onChange={(name, value) => setDraft({ ...current, [name]: value })}
-          />
+          >
+            <SavedCheck
+              detail={data}
+              busy={change.isPending}
+              onRecheck={() => start("recheck")}
+              onAccept={() => start("accept_unchecked")}
+            />
+          </Editor>
 
           {data.needs_confirmation && item.status === "PENDING_REVIEW" && (
             <p className="mt-4 bg-pulp-soft px-3 py-2 text-pulp-ink">{data.needs_confirmation}</p>
@@ -126,7 +138,7 @@ export function ItemView({ id, onNext, onClose }: { id: string; onNext: () => vo
             {edited ? (
               <>
                 <Button look="main" disabled={change.isPending} onClick={() => act("edit", { payload: current })}>
-                  Save edit
+                  {change.isPending ? "Saving and checking" : "Save edit"}
                 </Button>
                 <Button onClick={() => setDraft(null)}>Discard edit</Button>
               </>
@@ -171,7 +183,11 @@ export function ItemView({ id, onNext, onClose }: { id: string; onNext: () => vo
             )}
           </div>
           {data.blocked && !edited && can("approve") && (
-            <p className="mt-2 text-quiet">Edit the text to fix the problems above. You can approve it after that.</p>
+            <p className="mt-2 text-quiet">
+              {item.check === "problems"
+                ? "Edit the text to fix the problems above. You can approve it after that."
+                : "You can approve this once the text has been checked or accepted."}
+            </p>
           )}
         </section>
       </div>
@@ -196,18 +212,18 @@ function Editor({
   payload,
   editable,
   edited,
-  savedProblems,
   limit,
   onChange,
+  children,
 }: {
   id: string;
   type: string;
   payload: Payload;
   editable: boolean;
   edited: boolean;
-  savedProblems: Problem[];
   limit: number | null;
   onChange: (name: string, value: string) => void;
+  children: ReactNode; // the state of the saved text, shown until something is edited
 }) {
   const [settled, setSettled] = useState(payload);
   const text = JSON.stringify(payload);
@@ -221,7 +237,6 @@ function Editor({
     enabled: edited,
     placeholderData: (previous) => previous,
   });
-  const problems = edited ? (check.data?.problems ?? []) : savedProblems;
   const isFix = type === "listing_fix";
   const isPost = type === "post" || type === "hours_post";
   const main = isFix ? "suggested_fix" : "text";
@@ -286,15 +301,14 @@ function Editor({
         </div>
       )}
       <div aria-live="polite">
-        {check.error && edited && <p className="text-alarm">{check.error.message}</p>}
-        {problems.length > 0 ? (
-          <ul className="grid gap-1 border-l-4 border-alarm bg-alarm-soft px-3 py-2">
-            {problems.map((problem) => (
-              <li key={problem.code + problem.message}>{problem.message}</li>
-            ))}
-          </ul>
-        ) : (
-          words && !check.error && <p className="text-leaf">{edited && check.isFetching ? "Checking" : "Passes every check"}</p>
+        {!edited && children}
+        {edited && check.error && <p className="text-alarm">{check.error.message}</p>}
+        {edited && !check.error && (
+          <DraftCheck
+            problems={check.data?.problems ?? []}
+            note={check.data?.note ?? null}
+            busy={!check.data || check.isFetching || JSON.stringify(settled) !== text}
+          />
         )}
       </div>
     </div>
@@ -342,6 +356,8 @@ const DID: Record<string, string> = {
   regenerated: "proposed a new version",
   superseded: "closed this",
   edit: "edited it",
+  recheck: "asked for the AI check again",
+  accept_unchecked: "accepted the text without the AI check",
   approve: "approved it",
   reject: "rejected it",
   ask: "asked a question",

@@ -34,8 +34,9 @@ test("an edited post is checked again before it can be saved and approved", asyn
   await expect(page.getByRole("article").getByRole("listitem").filter({ hasText: "50" }).first()).toBeVisible();
 
   await text.fill("Riverside, look here. Up to 30% off selected rye loaves. Valid 28 December to 10 January.");
-  await expect(page.getByText("Passes every check")).toBeVisible();
+  await expect(page.getByText("The AI check for meaning runs when you save")).toBeVisible();
   await page.getByRole("button", { name: "Save edit" }).click();
+  await expect(page.getByText("Passes every check")).toBeVisible();
   await page.getByText("History (2 events)").click();
   await expect(page.getByText("Version 2:")).toBeVisible();
   await expect(page.getByText("Version 1:")).toBeVisible();
@@ -51,6 +52,38 @@ test("a breaking edit can be saved but not approved", async ({ page }) => {
   await page.getByRole("button", { name: "Save edit" }).click();
   await expect(page.getByText("You can approve it after that")).toBeVisible();
   await expect(page.getByRole("button", { name: "Approve", exact: true })).toBeDisabled();
+});
+
+test("an edit is read by the AI check, and text it could not read is never shown as passed", async ({ page }) => {
+  await signIn(page);
+  await openItem(page, "Replies", "5-star review: Lakeside");
+  const reply = page.getByRole("textbox", { name: /^Reply/ });
+  const approve = page.getByRole("button", { name: "Approve", exact: true });
+
+  // No word rule sees this promise. The AI check does.
+  await reply.fill("Thank you. You will never feel a thing here.");
+  await page.getByRole("button", { name: "Save edit" }).click();
+  await expect(page.getByText("One problem to fix")).toBeVisible();
+  await expect(approve).toBeDisabled();
+
+  // Here the check gets no answer.
+  await reply.fill("Thank you, written in a storm.");
+  await page.getByRole("button", { name: "Save edit" }).click();
+  await expect(page.getByText("Not checked", { exact: true })).toBeVisible();
+  await expect(page.getByText("Claude did not answer in time")).toBeVisible();
+  await expect(page.getByText("Passes every check")).toBeHidden();
+  await expect(approve).toBeDisabled();
+  await page.getByRole("button", { name: "Check again" }).click();
+  await page.getByText("History (4 events)").click();
+  await expect(page.getByText("asked for the AI check again")).toBeVisible();
+  await expect(approve).toBeDisabled();
+
+  await page.getByRole("button", { name: "Accept without the check" }).click();
+  await page.getByRole("dialog").getByRole("textbox").fill("Read it twice, it only says thank you");
+  await page.getByRole("button", { name: "Accept this text" }).click();
+  await expect(page.getByText("A person read this text and accepted it as it is.")).toBeVisible();
+  await approve.click();
+  await expect(page.getByRole("article").getByText("Approved", { exact: true })).toBeVisible();
 });
 
 test("rejecting a listing fix needs a reason, which is kept", async ({ page }) => {

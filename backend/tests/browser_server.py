@@ -35,6 +35,7 @@ def main() -> None:
     from alembic import command
     from alembic.config import Config
 
+    from localops.api.ai import transport
     from localops.api.app import app
     from localops.db.session import session_scope
     from localops.domain.enums import Part
@@ -50,6 +51,9 @@ def main() -> None:
 
     load_world(session_scope)
     model = SensibleModel()
+    model.objections = {"never feel a thing": "medical"}
+    model.no_answer_for = "written in a storm"
+    app.dependency_overrides[transport] = lambda: model
     for client in ("T1", "T2"):
         with session_scope() as session:
             run_id = create_run(session, client, AS_OF, [part.value for part in Part]).id

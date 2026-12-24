@@ -7,6 +7,7 @@ from sqlalchemy import Select, and_, func, select
 from sqlalchemy.orm import Session
 
 from localops.api.access import Access, Db, Editor, Scope, record
+from localops.api.ai import Ai
 from localops.api.errors import not_found
 from localops.api.schemas import (
     ActionIn,
@@ -23,8 +24,19 @@ from localops.api.schemas import (
     VersionIn,
     VersionOut,
 )
-from localops.approvals.actions import act, allowed_actions, approve_many, blocking, lock_item, publish, why_not_bulk
-from localops.approvals.checks import validate_payload
+from localops.approvals.actions import (
+    act,
+    allowed_actions,
+    approve_many,
+    check_before_locking,
+    lock_item,
+    only_unchecked,
+    open_problems,
+    publish,
+    who_may_accept,
+    why_not_bulk,
+)
+from localops.approvals.checks import check_with_code
 from localops.approvals.publisher import build_request
 from localops.approvals.queue import current_version
 from localops.db.models import LocationRow, PublishJob, User, WorkItem, WorkItemEvent, WorkItemVersion
@@ -45,6 +57,12 @@ def with_details() -> Select[Any]:
     )
 
 
+def check_state(version: WorkItemVersion) -> str:
+    if not version.problems:
+        return "passed"
+    return "not_checked" if only_unchecked(version.problems) else "problems"
+
+
 def summary(item: WorkItem, version: WorkItemVersion, location_name: str) -> ItemSummary:
     payload = version.payload
     preview = payload.get("text") or payload.get("suggested_fix") or ""
@@ -61,6 +79,7 @@ def summary(item: WorkItem, version: WorkItemVersion, location_name: str) -> Ite
         status=item.status,
         current_version=item.current_version,
         problems=len(version.problems),
+        check=check_state(version),
         bulk_ok=why_not_bulk(item, version) is None,
         preview=preview,
         due=date.fromisoformat(due) if due else None,
@@ -123,6 +142,7 @@ def _detail(session: Session, access: Scope, item: WorkItem) -> ItemDetail:
     session.flush()
     session.refresh(item)
     version = current_version(session, item)
+    still_open = open_problems(session, item, version)
     names = dict(session.execute(select(User.id, User.name)).all())
     versions = session.scalars(
         select(WorkItemVersion)
@@ -142,9 +162,10 @@ def _detail(session: Session, access: Scope, item: WorkItem) -> ItemDetail:
         context=item.context,
         payload=version.payload,
         problems=[ProblemOut(**p) for p in version.problems],
-        blocked=bool(blocking(version.problems)),
+        blocked=bool(still_open),
+        accept_role=who_may_accept(item) if only_unchecked(still_open) else None,
         needs_confirmation=confirm,
-        allowed_actions=allowed_actions(item, access.user),
+        allowed_actions=allowed_actions(item, access.user, still_open),
         versions=[
             VersionOut(
                 version_no=v.version_no,
@@ -180,16 +201,19 @@ def read_item(session: Db, access: Access, item_id: uuid.UUID) -> ItemDetail:
 
 @router.post("/work-items/{item_id}/check")
 def check_item(session: Db, access: Editor, item_id: uuid.UUID, body: PayloadIn) -> CheckOut:
-    """Checks a draft while someone is typing. Saves nothing."""
-    _, problems = validate_payload(session, _get(session, access, item_id), body.payload)
-    found = [problem.as_dict() for problem in problems]
-    return CheckOut(problems=[ProblemOut(**p) for p in found], blocked=bool(blocking(found)))
+    """Checks a draft with code while someone is typing. Saves nothing and costs nothing."""
+    item = _get(session, access, item_id)
+    _, problems = check_with_code(session, item, body.payload)
+    note = None if item.type == WorkItemType.LISTING_FIX else "The AI check for meaning runs when you save"
+    return CheckOut(problems=[ProblemOut(**p.as_dict()) for p in problems], blocked=bool(problems), note=note)
 
 
 @router.post("/work-items/{item_id}/actions")
-def take_action(session: Db, access: Editor, item_id: uuid.UUID, body: ActionIn) -> ItemDetail:
+def take_action(session: Db, access: Editor, ai: Ai, item_id: uuid.UUID, body: ActionIn) -> ItemDetail:
+    item = _get(session, access, item_id)
+    checked = check_before_locking(session, item, access.user, body.action, body.version_no, body.payload, ai)
     item = _get(session, access, item_id, lock=True)
-    act(session, item, access.user, body.action, body.version_no, body.reason, body.payload)
+    act(session, item, access.user, body.action, body.version_no, body.reason, checked)
     return _detail(session, access, item)
 
 

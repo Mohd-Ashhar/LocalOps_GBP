@@ -1,20 +1,24 @@
 """Checks an edited proposal with the same rules that were used when it was generated."""
 
+from dataclasses import dataclass
 from datetime import date
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from localops.approvals.queue import texts_in_queue
-from localops.content.copy import shared_wording
-from localops.content.facts import check_post, check_post_date, facts_for
+from localops.content.copy import post_to_check, shared_wording
+from localops.content.facts import Facts, check_post, check_post_date, facts_for
 from localops.content.offers import expected_special_hours, parse_offer
-from localops.db.models import ClientRow, LocationRow, OfferRow, WorkItem
+from localops.db.models import ClientRow, LocationRow, OfferRow, WorkItem, WorkItemEvent, WorkItemVersion
 from localops.domain.enums import Cta, IssueType, WorkItemType
 from localops.domain.models import Client, Location, Offer, OfferSpec
 from localops.listings.normalize import phone_digits, read_hours, read_special_hours
+from localops.llm.gateway import CallContext, Gateway, LlmFailure
+from localops.reviews.reply import reply_to_check
+from localops.validation.meaning import KINDS, NOT_CHECKED, check_meaning, unchecked
 from localops.validation.text import Problem, check_reply, find_repeats
 
 POSTS = [WorkItemType.POST, WorkItemType.HOURS_POST]
@@ -47,17 +51,92 @@ PAYLOADS: dict[str, type[Payload]] = {
 }
 
 
-def validate_payload(session: Session, item: WorkItem, raw: dict[str, Any]) -> tuple[dict[str, Any], list[Problem]]:
+@dataclass(frozen=True)
+class Checked:
+    """A payload that has been through every check it needs, ready to be saved as a version."""
+
+    payload: dict[str, Any]
+    problems: list[dict[str, str]]
+
+
+def check_in_full(session: Session, item: WorkItem, raw: dict[str, Any], gateway: Gateway | None) -> Checked:
+    """Runs the free checks, then the paid reading for meaning. It can take seconds, so never hold a lock here."""
+    payload, problems = check_with_code(session, item, raw)
+    if item.type != WorkItemType.LISTING_FIX:
+        if problems:
+            problems.append(Problem(NOT_CHECKED, "The AI check for meaning runs once the other problems are fixed"))
+        else:
+            problems = _read_for_meaning(session, item, payload, gateway)
+    return Checked(payload, [problem.as_dict() for problem in problems])
+
+
+def check_with_code(
+    session: Session, item: WorkItem, raw: dict[str, Any], repeats: bool = True
+) -> tuple[dict[str, Any], list[Problem]]:
     """Returns the cleaned payload and its problems. A payload of the wrong shape raises ValidationError."""
     payload = PAYLOADS[item.type].model_validate(raw)
     client = Client.model_validate(session.get_one(ClientRow, item.client_id))
     if isinstance(payload, FixPayload):
         problems = _check_fix(payload, item)
     elif isinstance(payload, ReplyPayload):
-        problems = _check_reply(session, payload, item, client)
+        problems = check_reply(payload.text, client, item.context["theme"], item.context["decision"])
+        shared = [(item.context["author"].split() or [""])[0]]
+        types = [WorkItemType.REVIEW_REPLY]
     else:
-        problems = _check_post(session, payload, item, client)
+        facts = PostFacts(session, item)
+        problems = check_post(payload.text, client, facts.spec, facts.here)
+        problems += check_post_date(payload.post_date, facts.spec, facts.place, facts.hours)
+        shared, types = facts.shared_wording(), POSTS
+    if repeats and not isinstance(payload, FixPayload):
+        problems += _repeats(texts_in_queue(session, item.client_id, types), item.subject_key, payload.text, shared)
     return payload.model_dump(mode="json"), problems
+
+
+def _read_for_meaning(
+    session: Session, item: WorkItem, payload: dict[str, Any], gateway: Gateway | None
+) -> list[Problem]:
+    text = payload["text"]
+    if (earlier := _earlier_verdict(session, item, text)) is not None:
+        return earlier
+    if item.type == WorkItemType.REVIEW_REPLY:
+        question = reply_to_check(text, item.context["text"])
+    else:
+        facts = PostFacts(session, item)
+        question = post_to_check(text, facts.spec, facts.here)
+    client = Client.model_validate(session.get_one(ClientRow, item.client_id))
+    context = CallContext(client_id=item.client_id, location_id=item.location_id, subject_id=item.subject_key)
+    try:
+        if gateway is None:
+            raise LlmFailure("not_configured", "This process has no access to Claude")
+        return check_meaning({"text": question}, client, gateway, context)["text"]
+    except LlmFailure as failure:
+        return [unchecked(failure)]
+
+
+def _earlier_verdict(session: Session, item: WorkItem, text: str) -> list[Problem] | None:
+    """The answer from an earlier version with the same words, so the same question is not paid for twice.
+
+    Versions from before the last run do not count, because the facts behind them may have changed.
+    """
+    last_run = (
+        select(func.max(WorkItemEvent.to_version))
+        .where(WorkItemEvent.work_item_id == item.id, WorkItemEvent.user_id.is_(None))
+        .scalar_subquery()
+    )
+    versions = session.scalars(
+        select(WorkItemVersion)
+        .where(
+            WorkItemVersion.work_item_id == item.id,
+            WorkItemVersion.version_no >= last_run,
+            WorkItemVersion.payload["text"].astext == text,
+        )
+        .order_by(WorkItemVersion.version_no.desc())
+    )
+    for version in versions:
+        # Any other kind of problem means that the reading for meaning did not run.
+        if all(problem["code"] in KINDS for problem in version.problems):
+            return [Problem(**problem) for problem in version.problems]
+    return None
 
 
 def _check_fix(payload: FixPayload, item: WorkItem) -> list[Problem]:
@@ -77,29 +156,22 @@ def _check_fix(payload: FixPayload, item: WorkItem) -> list[Problem]:
     return problems
 
 
-def _check_reply(session: Session, payload: ReplyPayload, item: WorkItem, client: Client) -> list[Problem]:
-    problems = check_reply(payload.text, client, item.context["theme"], item.context["decision"])
-    others = texts_in_queue(session, item.client_id, [WorkItemType.REVIEW_REPLY])
-    name = (item.context["author"].split() or [""])[0]
-    return problems + _repeats(others, item.subject_key, payload.text, [name])
+class PostFacts:
+    """What a post may say today: its offer as planned, and the client's locations and hours as they are now."""
 
+    def __init__(self, session: Session, item: WorkItem) -> None:
+        self.spec = OfferSpec.model_validate(item.context["offer"])
+        places = session.scalars(select(LocationRow).where(LocationRow.client_id == item.client_id))
+        self.places = [Location.model_validate(row) for row in places]
+        self.place = next(place for place in self.places if place.location_id == item.location_id)
+        offers = session.scalars(select(OfferRow).where(OfferRow.client_id == item.client_id))
+        self.special = expected_special_hours([parse_offer(Offer.model_validate(row)) for row in offers])
+        self.hours = self.special.get(self.place.location_id, {})
+        self.here: Facts = facts_for(self.spec, self.place, self.hours)
 
-def _check_post(session: Session, payload: PostPayload, item: WorkItem, client: Client) -> list[Problem]:
-    spec = OfferSpec.model_validate(item.context["offer"])
-    places = [
-        Location.model_validate(row)
-        for row in session.scalars(select(LocationRow).where(LocationRow.client_id == item.client_id))
-    ]
-    place = next(p for p in places if p.location_id == item.location_id)
-    offers = session.scalars(select(OfferRow).where(OfferRow.client_id == item.client_id))
-    special = expected_special_hours([parse_offer(Offer.model_validate(row)) for row in offers])
-    hours = special.get(place.location_id, {})
-    facts = facts_for(spec, place, hours)
-    problems = check_post(payload.text, client, spec, facts)
-    problems += check_post_date(payload.post_date, spec, place, hours)
-    all_facts = [facts_for(spec, p, special.get(p.location_id, {})) for p in places]
-    others = texts_in_queue(session, item.client_id, POSTS)
-    return problems + _repeats(others, item.subject_key, payload.text, shared_wording(spec, places, all_facts))
+    def shared_wording(self) -> list[str]:
+        every = [facts_for(self.spec, place, self.special.get(place.location_id, {})) for place in self.places]
+        return shared_wording(self.spec, self.places, every)
 
 
 def _repeats(others: dict[str, str], key: str, text: str, ignore: list[str]) -> list[Problem]:
