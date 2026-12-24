@@ -134,6 +134,11 @@ def policy(intents: list[Intent]) -> Decision:
     return min((Decision(table[intent]) for intent in intents), key=lambda d: d.rank, default=Decision.NEEDS_HUMAN)
 
 
+def main_theme(intents: list[Intent], suggested: Theme) -> Theme:
+    table = load_config("review_policy")["themes"]
+    return next((Theme(theme) for intent, theme in table.items() if intent in intents), suggested)
+
+
 def _decide(
     first: Reading,
     second: Reading | None,
@@ -171,7 +176,7 @@ def _decide(
     task = "second_opinion" if second is not None else "classify_review"
     return Analysis(
         decision=decision,
-        primary_theme=final.primary_theme,
+        primary_theme=main_theme(intents, final.primary_theme),
         intents=intents,
         reason=reason,
         decided_by="second_opinion" if second is not None else "first_reading",

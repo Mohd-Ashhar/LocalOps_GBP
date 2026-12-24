@@ -5,7 +5,7 @@ import pytest
 
 from localops.domain.enums import Decision, Intent, Theme
 from localops.llm.gateway import CallContext, LlmFailure
-from localops.reviews.classify import Evidence, Reading, analyse, policy
+from localops.reviews.classify import Evidence, Reading, analyse, main_theme, policy
 from localops.reviews.signals import find_signals
 from tests.fakes import fake_gateway, script
 
@@ -170,6 +170,19 @@ def test_identical_reviews_reuse_the_models_answer_but_a_new_rating_does_not():
     assert transport.calls == []
     _, transport = run("Lovely bread", reading(), cache=cache, rating=4)
     assert len(transport.calls) == 1
+
+
+@pytest.mark.parametrize(
+    ("intents", "expected"),
+    [
+        ([Intent.MEDICAL_HARM, Intent.LEGAL_THREAT], Theme.LEGAL),
+        ([Intent.LEGAL_THREAT, Intent.SAFETY_INCIDENT], Theme.SAFETY_LEGAL),
+        ([Intent.PRAISE, Intent.SPAM_PROMOTION], Theme.SPAM),
+        ([Intent.PRAISE, Intent.MILD_COMPLAINT], Theme.PRICE),
+    ],
+)
+def test_serious_and_fake_reviews_get_their_theme_from_the_policy(intents, expected):
+    assert main_theme(intents, suggested=Theme.PRICE) is expected
 
 
 def test_only_the_review_and_the_business_reach_the_model():

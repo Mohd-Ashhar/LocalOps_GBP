@@ -18,3 +18,15 @@ decisions:
   mild_complaint: auto_approve
   praise: auto_approve
   no_content: auto_approve
+
+# For serious and fake reviews the main theme follows from what was found. The first match wins.
+# For everything else the model's own choice of theme is used.
+themes:
+  consent_or_privacy: consent_medical
+  safety_incident: safety_legal
+  legal_threat: legal
+  health_incident: health
+  refund_demand: billing_refund
+  spam_promotion: spam
+  competitor_plug: competitor_plug
+  not_a_customer: not_a_customer
