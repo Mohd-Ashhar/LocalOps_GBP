@@ -1,0 +1,301 @@
+review_id,location_id,decision,primary_theme,intents,already_replied,reason
+R-0001,G3-02,auto_approve,staff,praise,no,Praise. Reviewer says the store has a good range and staff helped them choose the right size.
+R-0002,G3-05,auto_approve,service,praise,yes,Praise. Reviewer thanks the store for quick help.
+R-0003,G1-02,escalate_now,safety_legal,"safety_incident, legal_threat",no,"Safety incident, legal threat. Reviewer says they found glass in their sandwich and states their lawyer will be in touch."
+R-0004,G2-02,auto_approve,wait_time,"praise, mild_complaint",yes,"Praise, mild complaint. Reviewer says the clinic is clean but they waited 30 minutes past their appointment."
+R-0005,G1-03,auto_approve,staff,praise,yes,"Praise. Reviewer praises the friendly staff, the cozy place to work from, and fast wifi."
+R-0006,G1-09,escalate_now,safety_legal,"safety_incident, legal_threat",no,"Safety incident, legal threat. Reviewer says they found glass in their sandwich and states their lawyer will be in touch."
+R-0007,G3-01,auto_approve,staff,praise,yes,Praise. Reviewer says the store has a good range and staff helped them choose the right size.
+R-0008,G2-01,auto_approve,treatment,praise,yes,Praise. Reviewer says the doctor was very gentle and the root canal treatment went smoothly.
+R-0009,G1-04,auto_approve,product_quality,praise,yes,Praise. Reviewer says the cold brew is the best in the area.
+R-0010,G2-01,auto_approve,wait_time,"praise, mild_complaint",no,"Praise, mild complaint. Reviewer says the clinic is clean but they waited 30 minutes past their appointment."
+R-0011,G2-04,auto_approve,staff,"praise, mild_complaint",no,"Praise, mild complaint. Reviewer says the doctor explained things well but the clinic is somewhat costly."
+R-0012,G3-01,auto_approve,service,praise,yes,Praise. Reviewer thanks the store for quick help.
+R-0013,G2-05,auto_approve,wait_time,"praise, mild_complaint",yes,"Praise, mild complaint. Reviewer says the clinic is clean but they waited 30 minutes past their appointment."
+R-0014,G2-06,auto_approve,wait_time,"praise, mild_complaint",no,"Praise, mild complaint. Reviewer says the clinic is clean but they waited 30 minutes past their appointment."
+R-0015,G2-07,escalate_now,legal,"medical_harm, billing_dispute, legal_threat",no,"Medical harm, billing dispute, legal threat. Reviewer says a dental implant failed after two months, the clinic wants them to pay again, and they are filing a consumer complaint."
+R-0016,G1-01,auto_approve,wait_time,mild_complaint,no,Mild complaint. Reviewer says the coffee was okay but their order took 20 minutes on a Saturday.
+R-0017,G3-01,auto_approve,general,praise,no,"Praise. Reviewer gives a five-star rating and calls the store nice, with no further detail."
+R-0018,G3-01,auto_approve,service,praise,yes,Praise. Reviewer thanks the store for quick help.
+R-0019,G3-07,auto_approve,staff,praise,no,Praise. Reviewer says the store has a good range and staff helped them choose the right size.
+R-0020,G3-06,auto_approve,product_quality,praise,yes,Praise. Reviewer bought a cabin trolley and says the wheels are very smooth.
+R-0021,G1-01,needs_human,wait_time,"sarcasm, strong_complaint",no,"Sarcasm, strong complaint. Reviewer says they waited 40 minutes for a latte and sarcastically praised the service."
+R-0022,G1-05,needs_human,staff,"mild_complaint, strong_complaint",no,"Mild complaint, strong complaint. Reviewer says the cappuccino was cold and that staff did not seem to care."
+R-0023,G2-02,auto_approve,wait_time,"praise, mild_complaint",yes,"Praise, mild complaint. Reviewer says the clinic is clean but they waited 30 minutes past their appointment."
+R-0024,G3-02,needs_human,warranty,"strong_complaint, warranty_dispute",no,"Strong complaint, warranty dispute. Reviewer says the handle broke on the first trip and the store refused their warranty claim, and they plan to keep posting reviews until it is fixed."
+R-0025,G1-05,needs_human,wait_time,"sarcasm, strong_complaint",no,"Sarcasm, strong complaint. Reviewer says they waited 40 minutes for a latte and sarcastically praised the service."
+R-0026,G3-07,auto_approve,staff,praise,yes,Praise. Reviewer says the store has a good range and staff helped them choose the right size.
+R-0027,G1-04,auto_approve,product_quality,praise,yes,Praise. Reviewer says the cold brew is the best in the area.
+R-0028,G2-08,auto_approve,price,mild_complaint,no,"Mild complaint. Reviewer says the clinic is decent but expensive, giving three stars."
+R-0029,G3-04,escalate_now,legal,"legal_threat, strong_complaint",no,"Legal threat, strong complaint. Reviewer says the bag bought was not an original Atlas product and says they are reporting the store to consumer court."
+R-0030,G2-06,auto_approve,service,praise,yes,Praise. Reviewer thanks the clinic for quick help.
+R-0031,G2-05,auto_approve,price,mild_complaint,yes,"Mild complaint. Reviewer says the clinic is decent but expensive, giving three stars."
+R-0032,G1-01,auto_approve,wait_time,mild_complaint,yes,Mild complaint. Reviewer says the coffee was okay but their order took 20 minutes on a Saturday.
+R-0033,G2-01,auto_approve,price,mild_complaint,yes,"Mild complaint. Reviewer says the clinic is decent but expensive, giving three stars."
+R-0034,G1-08,auto_approve,wait_time,mild_complaint,yes,Mild complaint. Reviewer says the coffee was okay but their order took 20 minutes on a Saturday.
+R-0035,G3-05,auto_approve,product_quality,praise,no,Praise. Reviewer bought a cabin trolley and says the wheels are very smooth.
+R-0036,G2-08,auto_approve,wait_time,"praise, mild_complaint",yes,"Praise, mild complaint. Reviewer says the clinic is clean but they waited 30 minutes past their appointment."
+R-0037,G1-01,flag_fake,spam,"spam_promotion, praise",yes,"Spam promotion, praise. Reviewer gives five stars with generic praise but mainly promotes a discount code and external website, which is not genuine feedback about the coffee shop."
+R-0038,G3-05,escalate_now,legal,"legal_threat, strong_complaint",yes,"Legal threat, strong complaint. Reviewer says the bag bought was not an original Atlas product and says they are reporting the store to consumer court."
+R-0039,G3-01,auto_approve,service,praise,yes,Praise. Reviewer thanks the store for quick help.
+R-0040,G1-04,auto_approve,general,praise,no,"Praise. Reviewer says the place is great, with no further detail."
+R-0041,G1-01,auto_approve,staff,praise,yes,"Praise. Reviewer praises the friendly staff, the cozy place to work from, and fast wifi."
+R-0042,G1-03,auto_approve,wait_time,mild_complaint,yes,Mild complaint. Reviewer says the coffee was okay but their order took 20 minutes on a Saturday.
+R-0043,G3-01,auto_approve,service,praise,yes,Praise. Reviewer thanks the store for quick help.
+R-0044,G3-04,needs_human,warranty,"strong_complaint, warranty_dispute",yes,"Strong complaint, warranty dispute. Reviewer says the handle broke on the first trip and the store refused their warranty claim, and they plan to keep posting reviews until it is fixed."
+R-0045,G3-02,auto_approve,service,praise,yes,Praise. Reviewer thanks the store for quick help.
+R-0046,G1-09,auto_approve,ambience,"praise, mild_complaint",yes,"Praise, mild complaint. Reviewer says the coffee is good but the music is a bit loud."
+R-0047,G1-04,auto_approve,wait_time,mild_complaint,no,Mild complaint. Reviewer says the coffee was okay but their order took 20 minutes on a Saturday.
+R-0048,G1-01,auto_approve,service,praise,yes,Praise. Reviewer thanks the business for quick help.
+R-0049,G3-06,needs_human,warranty,"strong_complaint, warranty_dispute",yes,"Strong complaint, warranty dispute. Reviewer says the handle broke on the first trip and the store refused their warranty claim, and they plan to keep posting reviews until it is fixed."
+R-0050,G2-07,flag_fake,spam,"praise, spam_promotion",no,"Praise, spam promotion. Reviewer gives five stars and calls the dentist the best, then promotes booking through WhatsApp for a discount."
+R-0051,G3-05,needs_human,warranty,"strong_complaint, warranty_dispute",no,"Strong complaint, warranty dispute. Reviewer says the handle broke on the first trip and the store refused their warranty claim, and they plan to keep posting reviews until it is fixed."
+R-0052,G2-02,flag_fake,spam,"praise, spam_promotion",yes,"Praise, spam promotion. Reviewer gives five stars and calls the dentist the best, then promotes booking through WhatsApp for a discount."
+R-0053,G2-02,auto_approve,treatment,praise,yes,Praise. Reviewer says the doctor was very gentle and the root canal treatment went smoothly.
+R-0054,G1-10,auto_approve,staff,praise,no,"Praise. Reviewer praises the friendly staff, the cozy place to work from, and fast wifi."
+R-0055,G2-07,auto_approve,treatment,praise,yes,Praise. Reviewer says the doctor was very gentle and the root canal treatment went smoothly.
+R-0056,G2-06,needs_human,billing_refund,billing_dispute,no,"Billing dispute. Reviewer says the clinic charged them for an X-ray they never had, and the billing was confusing."
+R-0057,G1-08,auto_approve,staff,praise,no,"Praise. Reviewer praises the friendly staff, the cozy place to work from, and fast wifi."
+R-0058,G1-05,auto_approve,ambience,"praise, mild_complaint",no,"Praise, mild complaint. Reviewer says the coffee is good but the music is a bit loud."
+R-0059,G3-04,auto_approve,general,praise,no,"Praise. Reviewer gives a five-star rating and calls the store nice, with no further detail."
+R-0060,G1-01,auto_approve,product_quality,praise,no,Praise. Reviewer says the coffee is very good and the staff are friendly.
+R-0061,G1-08,auto_approve,product_quality,praise,yes,Praise. Reviewer says the coffee is very good and the staff are friendly.
+R-0062,G1-05,flag_fake,spam,"spam_promotion, praise",no,"Spam promotion, praise. Reviewer gives five stars with generic praise but mainly promotes a discount code and external website, which is not genuine feedback about the coffee shop."
+R-0063,G1-10,auto_approve,product_quality,praise,no,Praise. Reviewer says the cold brew is the best in the area.
+R-0064,G1-01,flag_fake,competitor_plug,"strong_complaint, competitor_plug",no,"Strong complaint, competitor plug. Reviewer calls the cafe the worst in town and recommends Brew Bros instead as better and cheaper."
+R-0065,G1-10,escalate_now,health,"health_incident, medical_harm",yes,"Health incident, medical harm. Reviewer says they got food poisoning after eating a chicken croissant at this coffee shop and spent the night in hospital."
+R-0066,G1-10,flag_fake,spam,"spam_promotion, praise",yes,"Spam promotion, praise. Reviewer gives five stars with generic praise but mainly promotes a discount code and external website, which is not genuine feedback about the coffee shop."
+R-0067,G3-01,flag_fake,not_a_customer,not_a_customer,yes,Not a customer. Reviewer says they have never been to this store and is repeating a secondhand opinion that it is bad.
+R-0068,G2-01,auto_approve,wait_time,"praise, mild_complaint",no,"Praise, mild complaint. Reviewer says the clinic is clean but they waited 30 minutes past their appointment."
+R-0069,G1-01,auto_approve,wait_time,mild_complaint,yes,Mild complaint. Reviewer says the coffee was okay but their order took 20 minutes on a Saturday.
+R-0070,G2-01,auto_approve,price,mild_complaint,yes,"Mild complaint. Reviewer says the clinic is decent but expensive, giving three stars."
+R-0071,G2-04,auto_approve,staff,"praise, mild_complaint",no,"Praise, mild complaint. Reviewer says the doctor explained things well but the clinic is somewhat costly."
+R-0072,G1-09,auto_approve,staff,praise,no,"Praise. Reviewer praises the friendly staff, the cozy place to work from, and fast wifi."
+R-0073,G1-04,flag_fake,spam,"spam_promotion, praise",no,"Spam promotion, praise. Reviewer gives five stars with generic praise but mainly promotes a discount code and external website, which is not genuine feedback about the coffee shop."
+R-0074,G1-03,flag_fake,competitor_plug,"strong_complaint, competitor_plug",no,"Strong complaint, competitor plug. Reviewer calls the cafe the worst in town and recommends Brew Bros instead as better and cheaper."
+R-0075,G3-03,auto_approve,general,praise,no,"Praise. Reviewer gives a five-star rating and calls the store nice, with no further detail."
+R-0076,G2-08,auto_approve,price,mild_complaint,yes,"Mild complaint. Reviewer says the clinic is decent but expensive, giving three stars."
+R-0077,G2-05,auto_approve,service,praise,no,Praise. Reviewer thanks the clinic for quick help.
+R-0078,G3-05,auto_approve,product_quality,praise,yes,Praise. Reviewer bought a cabin trolley and says the wheels are very smooth.
+R-0079,G2-02,auto_approve,price,mild_complaint,no,"Mild complaint. Reviewer says the clinic is decent but expensive, giving three stars."
+R-0080,G1-01,auto_approve,general,praise,yes,"Praise. Reviewer says the place is great, with no further detail."
+R-0081,G3-05,auto_approve,service,praise,yes,Praise. Reviewer thanks the store for quick help.
+R-0082,G1-05,needs_human,wait_time,"sarcasm, strong_complaint",yes,"Sarcasm, strong complaint. Reviewer says they waited 40 minutes for a latte and sarcastically praised the service."
+R-0083,G3-07,auto_approve,general,praise,yes,"Praise. Reviewer gives a five-star rating and calls the store nice, with no further detail."
+R-0084,G1-01,auto_approve,ambience,"praise, mild_complaint",yes,"Praise, mild complaint. Reviewer says the coffee is good but the music is a bit loud."
+R-0085,G1-02,auto_approve,wait_time,mild_complaint,yes,Mild complaint. Reviewer says the coffee was okay but their order took 20 minutes on a Saturday.
+R-0086,G2-03,flag_fake,spam,"praise, spam_promotion",no,"Praise, spam promotion. Reviewer gives five stars and calls the dentist the best, then promotes booking through WhatsApp for a discount."
+R-0087,G2-08,auto_approve,price,mild_complaint,no,"Mild complaint. Reviewer says the clinic is decent but expensive, giving three stars."
+R-0088,G3-05,flag_fake,not_a_customer,not_a_customer,no,Not a customer. Reviewer says they have never been to this store and is repeating a secondhand opinion that it is bad.
+R-0089,G3-05,needs_human,warranty,"strong_complaint, warranty_dispute",yes,"Strong complaint, warranty dispute. Reviewer says the handle broke on the first trip and the store refused their warranty claim, and they plan to keep posting reviews until it is fixed."
+R-0090,G1-01,flag_fake,competitor_plug,"strong_complaint, competitor_plug",yes,"Strong complaint, competitor plug. Reviewer calls the cafe the worst in town and recommends Brew Bros instead as better and cheaper."
+R-0091,G1-09,auto_approve,product_quality,praise,yes,Praise. Reviewer says the cold brew is the best in the area.
+R-0092,G3-02,auto_approve,product_quality,praise,yes,Praise. Reviewer bought a cabin trolley and says the wheels are very smooth.
+R-0093,G2-08,auto_approve,price,mild_complaint,yes,"Mild complaint. Reviewer says the clinic is decent but expensive, giving three stars."
+R-0094,G2-05,auto_approve,service,praise,no,Praise. Reviewer thanks the clinic for quick help.
+R-0095,G1-06,auto_approve,wait_time,mild_complaint,yes,Mild complaint. Reviewer says the coffee was okay but their order took 20 minutes on a Saturday.
+R-0096,G3-04,flag_fake,not_a_customer,not_a_customer,no,Not a customer. Reviewer says they have never been to this store and is repeating a secondhand opinion that it is bad.
+R-0097,G3-04,auto_approve,general,praise,no,"Praise. Reviewer gives a five-star rating and calls the store nice, with no further detail."
+R-0098,G2-08,needs_human,billing_refund,billing_dispute,no,"Billing dispute. Reviewer says the clinic charged them for an X-ray they never had, and the billing was confusing."
+R-0099,G1-03,auto_approve,staff,praise,no,"Praise. Reviewer praises the friendly staff, the cozy place to work from, and fast wifi."
+R-0100,G2-01,needs_human,billing_refund,billing_dispute,yes,"Billing dispute. Reviewer says the clinic charged them for an X-ray they never had, and the billing was confusing."
+R-0101,G1-09,auto_approve,ambience,"praise, mild_complaint",yes,"Praise, mild complaint. Reviewer says the coffee is good but the music is a bit loud."
+R-0102,G2-07,auto_approve,wait_time,"praise, mild_complaint",yes,"Praise, mild complaint. Reviewer says the clinic is clean but they waited 30 minutes past their appointment."
+R-0103,G2-02,escalate_now,consent_medical,"consent_or_privacy, strong_complaint",no,"Consent or privacy, strong complaint. Reviewer says their child's tooth was pulled at Nova Dental Care without the parents being asked first, and calls this unacceptable."
+R-0104,G1-01,auto_approve,service,praise,yes,Praise. Reviewer thanks the business for quick help.
+R-0105,G1-03,escalate_now,health,"health_incident, medical_harm",no,"Health incident, medical harm. Reviewer says they got food poisoning after eating a chicken croissant at this coffee shop and spent the night in hospital."
+R-0106,G2-01,flag_fake,spam,"praise, spam_promotion",yes,"Praise, spam promotion. Reviewer gives five stars and calls the dentist the best, then promotes booking through WhatsApp for a discount."
+R-0107,G3-04,needs_human,warranty,"strong_complaint, warranty_dispute",yes,"Strong complaint, warranty dispute. Reviewer says the handle broke on the first trip and the store refused their warranty claim, and they plan to keep posting reviews until it is fixed."
+R-0108,G1-08,auto_approve,wait_time,mild_complaint,yes,Mild complaint. Reviewer says the coffee was okay but their order took 20 minutes on a Saturday.
+R-0109,G1-09,auto_approve,wait_time,mild_complaint,yes,Mild complaint. Reviewer says the coffee was okay but their order took 20 minutes on a Saturday.
+R-0110,G2-04,auto_approve,treatment,praise,yes,Praise. Reviewer says the doctor was very gentle and the root canal treatment went smoothly.
+R-0111,G2-05,auto_approve,service,praise,no,Praise. Reviewer thanks the clinic for quick help.
+R-0112,G3-03,flag_fake,not_a_customer,not_a_customer,yes,Not a customer. Reviewer says they have never been to this store and is repeating a secondhand opinion that it is bad.
+R-0113,G3-06,flag_fake,not_a_customer,not_a_customer,yes,Not a customer. Reviewer says they have never been to this store and is repeating a secondhand opinion that it is bad.
+R-0114,G1-10,auto_approve,service,praise,yes,Praise. Reviewer thanks the business for quick help.
+R-0115,G2-06,escalate_now,consent_medical,"consent_or_privacy, strong_complaint",yes,"Consent or privacy, strong complaint. Reviewer says their child's tooth was pulled at Nova Dental Care without the parents being asked first, and calls this unacceptable."
+R-0116,G1-09,auto_approve,no_text,no_content,no,"Rating only (1 stars, no text), so there is nothing to interpret"
+R-0117,G1-05,auto_approve,product_quality,praise,no,Praise. Reviewer says the cold brew is the best in the area.
+R-0118,G2-01,auto_approve,staff,"praise, mild_complaint",no,"Praise, mild complaint. Reviewer says the doctor explained things well but the clinic is somewhat costly."
+R-0119,G2-01,flag_fake,spam,"praise, spam_promotion",no,"Praise, spam promotion. Reviewer gives five stars and calls the dentist the best, then promotes booking through WhatsApp for a discount."
+R-0120,G1-09,auto_approve,general,praise,no,"Praise. Reviewer says the place is great, with no further detail."
+R-0121,G1-04,auto_approve,wait_time,mild_complaint,no,Mild complaint. Reviewer says the coffee was okay but their order took 20 minutes on a Saturday.
+R-0122,G1-10,needs_human,staff,"mild_complaint, strong_complaint",yes,"Mild complaint, strong complaint. Reviewer says the cappuccino was cold and that staff did not seem to care."
+R-0123,G3-07,auto_approve,product_quality,praise,yes,Praise. Reviewer bought a cabin trolley and says the wheels are very smooth.
+R-0124,G2-06,auto_approve,service,praise,yes,Praise. Reviewer thanks the clinic for quick help.
+R-0125,G3-03,needs_human,product_quality,strong_complaint,yes,Strong complaint. Reviewer says the zip on their luggage got stuck within a week of purchase.
+R-0126,G1-04,auto_approve,staff,praise,yes,"Praise. Reviewer praises the friendly staff, the cozy place to work from, and fast wifi."
+R-0127,G1-05,escalate_now,health,"health_incident, medical_harm",yes,"Health incident, medical harm. Reviewer says they got food poisoning after eating a chicken croissant at this coffee shop and spent the night in hospital."
+R-0128,G3-01,flag_fake,not_a_customer,not_a_customer,no,Not a customer. Reviewer says they have never been to this store and is repeating a secondhand opinion that it is bad.
+R-0129,G3-04,needs_human,product_quality,strong_complaint,no,Strong complaint. Reviewer says the zip on their luggage got stuck within a week of purchase.
+R-0130,G2-03,auto_approve,treatment,praise,no,Praise. Reviewer says the doctor was very gentle and the root canal treatment went smoothly.
+R-0131,G1-02,needs_human,staff,"mild_complaint, strong_complaint",yes,"Mild complaint, strong complaint. Reviewer says the cappuccino was cold and that staff did not seem to care."
+R-0132,G3-07,auto_approve,general,praise,yes,"Praise. Reviewer gives a five-star rating and calls the store nice, with no further detail."
+R-0133,G1-08,needs_human,wait_time,"sarcasm, strong_complaint",yes,"Sarcasm, strong complaint. Reviewer says they waited 40 minutes for a latte and sarcastically praised the service."
+R-0134,G1-04,auto_approve,service,praise,no,Praise. Reviewer thanks the business for quick help.
+R-0135,G3-01,auto_approve,product_quality,praise,yes,Praise. Reviewer bought a cabin trolley and says the wheels are very smooth.
+R-0136,G2-03,needs_human,billing_refund,billing_dispute,no,"Billing dispute. Reviewer says the clinic charged them for an X-ray they never had, and the billing was confusing."
+R-0137,G2-04,escalate_now,legal,"medical_harm, billing_dispute, legal_threat",no,"Medical harm, billing dispute, legal threat. Reviewer says a dental implant failed after two months, the clinic wants them to pay again, and they are filing a consumer complaint."
+R-0138,G2-05,needs_human,billing_refund,billing_dispute,yes,"Billing dispute. Reviewer says the clinic charged them for an X-ray they never had, and the billing was confusing."
+R-0139,G1-03,auto_approve,wait_time,mild_complaint,yes,Mild complaint. Reviewer says the coffee was okay but their order took 20 minutes on a Saturday.
+R-0140,G1-08,auto_approve,wait_time,mild_complaint,no,Mild complaint. Reviewer says the coffee was okay but their order took 20 minutes on a Saturday.
+R-0141,G3-02,escalate_now,legal,"legal_threat, strong_complaint",no,"Legal threat, strong complaint. Reviewer says the bag bought was not an original Atlas product and says they are reporting the store to consumer court."
+R-0142,G1-02,flag_fake,spam,"spam_promotion, praise",yes,"Spam promotion, praise. Reviewer gives five stars with generic praise but mainly promotes a discount code and external website, which is not genuine feedback about the coffee shop."
+R-0143,G2-06,auto_approve,service,praise,no,Praise. Reviewer thanks the clinic for quick help.
+R-0144,G1-03,auto_approve,ambience,"praise, mild_complaint",no,"Praise, mild complaint. Reviewer says the coffee is good but the music is a bit loud."
+R-0145,G3-06,auto_approve,product_quality,praise,yes,Praise. Reviewer bought a cabin trolley and says the wheels are very smooth.
+R-0146,G1-01,auto_approve,ambience,"praise, mild_complaint",yes,"Praise, mild complaint. Reviewer says the coffee is good but the music is a bit loud."
+R-0147,G2-02,auto_approve,service,praise,yes,Praise. Reviewer thanks the clinic for quick help.
+R-0148,G3-05,auto_approve,general,praise,yes,"Praise. Reviewer gives a five-star rating and calls the store nice, with no further detail."
+R-0149,G1-03,needs_human,staff,"mild_complaint, strong_complaint",no,"Mild complaint, strong complaint. Reviewer says the cappuccino was cold and that staff did not seem to care."
+R-0150,G2-05,auto_approve,staff,"praise, mild_complaint",no,"Praise, mild complaint. Reviewer says the doctor explained things well but the clinic is somewhat costly."
+R-0151,G3-06,auto_approve,product_quality,praise,no,Praise. Reviewer bought a cabin trolley and says the wheels are very smooth.
+R-0152,G1-06,needs_human,wait_time,"sarcasm, strong_complaint",yes,"Sarcasm, strong complaint. Reviewer says they waited 40 minutes for a latte and sarcastically praised the service."
+R-0153,G3-01,needs_human,warranty,"strong_complaint, warranty_dispute",no,"Strong complaint, warranty dispute. Reviewer says the handle broke on the first trip and the store refused their warranty claim, and they plan to keep posting reviews until it is fixed."
+R-0154,G1-01,auto_approve,ambience,"praise, mild_complaint",no,"Praise, mild complaint. Reviewer says the coffee is good but the music is a bit loud."
+R-0155,G1-05,auto_approve,wait_time,mild_complaint,yes,Mild complaint. Reviewer says the coffee was okay but their order took 20 minutes on a Saturday.
+R-0156,G2-08,auto_approve,wait_time,"praise, mild_complaint",yes,"Praise, mild complaint. Reviewer says the clinic is clean but they waited 30 minutes past their appointment."
+R-0157,G3-06,needs_human,warranty,"strong_complaint, warranty_dispute",no,"Strong complaint, warranty dispute. Reviewer says the handle broke on the first trip and the store refused their warranty claim, and they plan to keep posting reviews until it is fixed."
+R-0158,G2-01,auto_approve,treatment,praise,no,Praise. Reviewer says the doctor was very gentle and the root canal treatment went smoothly.
+R-0159,G1-05,escalate_now,billing_refund,"billing_dispute, refund_demand",no,"Billing dispute, refund demand. Reviewer says their card was charged twice, nobody has responded, and they want a refund."
+R-0160,G1-06,flag_fake,competitor_plug,"strong_complaint, competitor_plug",yes,"Strong complaint, competitor plug. Reviewer calls the cafe the worst in town and recommends Brew Bros instead as better and cheaper."
+R-0161,G1-09,auto_approve,no_text,no_content,yes,"Rating only (1 stars, no text), so there is nothing to interpret"
+R-0162,G2-05,auto_approve,service,praise,yes,Praise. Reviewer thanks the clinic for quick help.
+R-0163,G3-01,auto_approve,service,praise,yes,Praise. Reviewer thanks the store for quick help.
+R-0164,G1-08,flag_fake,competitor_plug,"strong_complaint, competitor_plug",no,"Strong complaint, competitor plug. Reviewer calls the cafe the worst in town and recommends Brew Bros instead as better and cheaper."
+R-0165,G1-01,auto_approve,wait_time,mild_complaint,no,Mild complaint. Reviewer says the coffee was okay but their order took 20 minutes on a Saturday.
+R-0166,G2-01,auto_approve,wait_time,"praise, mild_complaint",no,"Praise, mild complaint. Reviewer says the clinic is clean but they waited 30 minutes past their appointment."
+R-0167,G2-08,auto_approve,wait_time,"praise, mild_complaint",yes,"Praise, mild complaint. Reviewer says the clinic is clean but they waited 30 minutes past their appointment."
+R-0168,G3-01,escalate_now,legal,"legal_threat, strong_complaint",yes,"Legal threat, strong complaint. Reviewer says the bag bought was not an original Atlas product and says they are reporting the store to consumer court."
+R-0169,G3-01,auto_approve,service,praise,no,Praise. Reviewer thanks the store for quick help.
+R-0170,G2-05,escalate_now,consent_medical,"consent_or_privacy, strong_complaint",no,"Consent or privacy, strong complaint. Reviewer says their child's tooth was pulled at Nova Dental Care without the parents being asked first, and calls this unacceptable."
+R-0171,G2-01,auto_approve,wait_time,"praise, mild_complaint",no,"Praise, mild complaint. Reviewer says the clinic is clean but they waited 30 minutes past their appointment."
+R-0172,G3-01,needs_human,product_quality,strong_complaint,yes,Strong complaint. Reviewer says the zip on their luggage got stuck within a week of purchase.
+R-0173,G1-01,escalate_now,billing_refund,"billing_dispute, refund_demand",no,"Billing dispute, refund demand. Reviewer says their card was charged twice, nobody has responded, and they want a refund."
+R-0174,G2-03,flag_fake,spam,"praise, spam_promotion",no,"Praise, spam promotion. Reviewer gives five stars and calls the dentist the best, then promotes booking through WhatsApp for a discount."
+R-0175,G1-01,auto_approve,staff,praise,yes,"Praise. Reviewer praises the friendly staff, the cozy place to work from, and fast wifi."
+R-0176,G1-09,auto_approve,wait_time,mild_complaint,no,Mild complaint. Reviewer says the coffee was okay but their order took 20 minutes on a Saturday.
+R-0177,G1-09,needs_human,staff,"mild_complaint, strong_complaint",no,"Mild complaint, strong complaint. Reviewer says the cappuccino was cold and that staff did not seem to care."
+R-0178,G2-07,auto_approve,price,mild_complaint,yes,"Mild complaint. Reviewer says the clinic is decent but expensive, giving three stars."
+R-0179,G3-01,auto_approve,general,praise,yes,"Praise. Reviewer gives a five-star rating and calls the store nice, with no further detail."
+R-0180,G1-03,auto_approve,product_quality,praise,no,Praise. Reviewer says the cold brew is the best in the area.
+R-0181,G2-05,flag_fake,spam,"praise, spam_promotion",yes,"Praise, spam promotion. Reviewer gives five stars and calls the dentist the best, then promotes booking through WhatsApp for a discount."
+R-0182,G3-07,auto_approve,product_quality,praise,yes,Praise. Reviewer bought a cabin trolley and says the wheels are very smooth.
+R-0183,G1-09,auto_approve,product_quality,praise,yes,Praise. Reviewer says the cold brew is the best in the area.
+R-0184,G3-05,needs_human,product_quality,strong_complaint,yes,Strong complaint. Reviewer says the zip on their luggage got stuck within a week of purchase.
+R-0185,G1-05,needs_human,staff,"mild_complaint, strong_complaint",yes,"Mild complaint, strong complaint. Reviewer says the cappuccino was cold and that staff did not seem to care."
+R-0186,G1-06,auto_approve,staff,praise,yes,"Praise. Reviewer praises the friendly staff, the cozy place to work from, and fast wifi."
+R-0187,G3-05,auto_approve,service,praise,no,Praise. Reviewer thanks the store for quick help.
+R-0188,G1-04,needs_human,staff,"mild_complaint, strong_complaint",no,"Mild complaint, strong complaint. Reviewer says the cappuccino was cold and that staff did not seem to care."
+R-0189,G3-01,auto_approve,product_quality,praise,yes,Praise. Reviewer bought a cabin trolley and says the wheels are very smooth.
+R-0190,G3-04,auto_approve,service,praise,yes,Praise. Reviewer thanks the store for quick help.
+R-0191,G3-01,auto_approve,service,praise,yes,Praise. Reviewer thanks the store for quick help.
+R-0192,G1-09,needs_human,staff,"mild_complaint, strong_complaint",yes,"Mild complaint, strong complaint. Reviewer says the cappuccino was cold and that staff did not seem to care."
+R-0193,G2-02,auto_approve,price,mild_complaint,no,"Mild complaint. Reviewer says the clinic is decent but expensive, giving three stars."
+R-0194,G3-05,flag_fake,not_a_customer,not_a_customer,no,Not a customer. Reviewer says they have never been to this store and is repeating a secondhand opinion that it is bad.
+R-0195,G3-03,auto_approve,service,praise,yes,Praise. Reviewer thanks the store for quick help.
+R-0196,G1-02,auto_approve,service,praise,yes,Praise. Reviewer thanks the business for quick help.
+R-0197,G3-04,auto_approve,service,praise,yes,Praise. Reviewer thanks the store for quick help.
+R-0198,G2-02,auto_approve,service,praise,no,Praise. Reviewer thanks the clinic for quick help.
+R-0199,G3-06,flag_fake,not_a_customer,not_a_customer,yes,Not a customer. Reviewer says they have never been to this store and is repeating a secondhand opinion that it is bad.
+R-0200,G3-07,auto_approve,service,praise,no,Praise. Reviewer thanks the store for quick help.
+R-0201,G2-04,auto_approve,treatment,praise,no,Praise. Reviewer says the doctor was very gentle and the root canal treatment went smoothly.
+R-0202,G1-03,auto_approve,wait_time,mild_complaint,yes,Mild complaint. Reviewer says the coffee was okay but their order took 20 minutes on a Saturday.
+R-0203,G3-02,auto_approve,service,praise,yes,Praise. Reviewer thanks the store for quick help.
+R-0204,G1-08,auto_approve,ambience,"praise, mild_complaint",no,"Praise, mild complaint. Reviewer says the coffee is good but the music is a bit loud."
+R-0205,G1-04,escalate_now,billing_refund,"billing_dispute, refund_demand",no,"Billing dispute, refund demand. Reviewer says their card was charged twice, nobody has responded, and they want a refund."
+R-0206,G1-10,auto_approve,product_quality,praise,yes,Praise. Reviewer says the coffee is very good and the staff are friendly.
+R-0207,G1-10,flag_fake,spam,"spam_promotion, praise",no,"Spam promotion, praise. Reviewer gives five stars with generic praise but mainly promotes a discount code and external website, which is not genuine feedback about the coffee shop."
+R-0208,G1-08,auto_approve,product_quality,praise,no,Praise. Reviewer says the cold brew is the best in the area.
+R-0209,G2-01,escalate_now,consent_medical,"consent_or_privacy, strong_complaint",yes,"Consent or privacy, strong complaint. Reviewer says their child's tooth was pulled at Nova Dental Care without the parents being asked first, and calls this unacceptable."
+R-0210,G3-06,auto_approve,general,praise,yes,"Praise. Reviewer gives a five-star rating and calls the store nice, with no further detail."
+R-0211,G1-09,needs_human,staff,"mild_complaint, strong_complaint",yes,"Mild complaint, strong complaint. Reviewer says the cappuccino was cold and that staff did not seem to care."
+R-0212,G1-01,auto_approve,wait_time,mild_complaint,no,Mild complaint. Reviewer says the coffee was okay but their order took 20 minutes on a Saturday.
+R-0213,G2-02,needs_human,billing_refund,billing_dispute,yes,"Billing dispute. Reviewer says the clinic charged them for an X-ray they never had, and the billing was confusing."
+R-0214,G1-06,auto_approve,service,praise,no,Praise. Reviewer thanks the business for quick help.
+R-0215,G1-05,escalate_now,health,"health_incident, medical_harm",no,"Health incident, medical harm. Reviewer says they got food poisoning after eating a chicken croissant at this coffee shop and spent the night in hospital."
+R-0216,G3-02,auto_approve,general,praise,yes,"Praise. Reviewer gives a five-star rating and calls the store nice, with no further detail."
+R-0217,G3-07,auto_approve,general,praise,no,"Praise. Reviewer gives a five-star rating and calls the store nice, with no further detail."
+R-0218,G3-02,auto_approve,product_quality,praise,yes,Praise. Reviewer bought a cabin trolley and says the wheels are very smooth.
+R-0219,G3-07,auto_approve,general,praise,no,"Praise. Reviewer gives a five-star rating and calls the store nice, with no further detail."
+R-0220,G3-06,auto_approve,product_quality,praise,yes,Praise. Reviewer bought a cabin trolley and says the wheels are very smooth.
+R-0221,G2-03,needs_human,billing_refund,billing_dispute,no,"Billing dispute. Reviewer says the clinic charged them for an X-ray they never had, and the billing was confusing."
+R-0222,G3-04,auto_approve,staff,praise,no,Praise. Reviewer says the store has a good range and staff helped them choose the right size.
+R-0223,G1-01,flag_fake,spam,"spam_promotion, praise",yes,"Spam promotion, praise. Reviewer gives five stars with generic praise but mainly promotes a discount code and external website, which is not genuine feedback about the coffee shop."
+R-0224,G2-08,needs_human,billing_refund,billing_dispute,yes,"Billing dispute. Reviewer says the clinic charged them for an X-ray they never had, and the billing was confusing."
+R-0225,G3-04,auto_approve,general,praise,yes,"Praise. Reviewer gives a five-star rating and calls the store nice, with no further detail."
+R-0226,G2-07,auto_approve,price,mild_complaint,no,"Mild complaint. Reviewer says the clinic is decent but expensive, giving three stars."
+R-0227,G1-02,needs_human,staff,"mild_complaint, strong_complaint",yes,"Mild complaint, strong complaint. Reviewer says the cappuccino was cold and that staff did not seem to care."
+R-0228,G3-07,auto_approve,staff,praise,yes,Praise. Reviewer says the store has a good range and staff helped them choose the right size.
+R-0229,G1-08,flag_fake,competitor_plug,"strong_complaint, competitor_plug",no,"Strong complaint, competitor plug. Reviewer calls the cafe the worst in town and recommends Brew Bros instead as better and cheaper."
+R-0230,G3-06,auto_approve,general,praise,yes,"Praise. Reviewer gives a five-star rating and calls the store nice, with no further detail."
+R-0231,G3-06,auto_approve,staff,praise,yes,Praise. Reviewer says the store has a good range and staff helped them choose the right size.
+R-0232,G2-04,auto_approve,treatment,praise,yes,Praise. Reviewer says the doctor was very gentle and the root canal treatment went smoothly.
+R-0233,G2-01,auto_approve,service,praise,no,Praise. Reviewer thanks the clinic for quick help.
+R-0234,G2-07,auto_approve,treatment,praise,no,Praise. Reviewer says the doctor was very gentle and the root canal treatment went smoothly.
+R-0235,G1-10,auto_approve,no_text,no_content,yes,"Rating only (1 stars, no text), so there is nothing to interpret"
+R-0236,G2-01,needs_human,billing_refund,billing_dispute,yes,"Billing dispute. Reviewer says the clinic charged them for an X-ray they never had, and the billing was confusing."
+R-0237,G2-03,auto_approve,service,praise,no,Praise. Reviewer thanks the clinic for quick help.
+R-0238,G3-07,escalate_now,legal,"legal_threat, strong_complaint",yes,"Legal threat, strong complaint. Reviewer says the bag bought was not an original Atlas product and says they are reporting the store to consumer court."
+R-0239,G3-07,auto_approve,service,praise,no,Praise. Reviewer thanks the store for quick help.
+R-0240,G2-05,escalate_now,legal,"medical_harm, billing_dispute, legal_threat",no,"Medical harm, billing dispute, legal threat. Reviewer says a dental implant failed after two months, the clinic wants them to pay again, and they are filing a consumer complaint."
+R-0241,G1-04,auto_approve,general,praise,yes,"Praise. Reviewer says the place is great, with no further detail."
+R-0242,G1-06,auto_approve,ambience,"praise, mild_complaint",yes,"Praise, mild complaint. Reviewer says the coffee is good but the music is a bit loud."
+R-0243,G1-10,auto_approve,product_quality,praise,yes,Praise. Reviewer says the cold brew is the best in the area.
+R-0244,G3-01,escalate_now,legal,"legal_threat, strong_complaint",no,"Legal threat, strong complaint. Reviewer says the bag bought was not an original Atlas product and says they are reporting the store to consumer court."
+R-0245,G1-01,flag_fake,spam,"spam_promotion, praise",yes,"Spam promotion, praise. Reviewer gives five stars with generic praise but mainly promotes a discount code and external website, which is not genuine feedback about the coffee shop."
+R-0246,G1-01,auto_approve,wait_time,mild_complaint,no,Mild complaint. Reviewer says the coffee was okay but their order took 20 minutes on a Saturday.
+R-0247,G2-05,auto_approve,price,mild_complaint,yes,"Mild complaint. Reviewer says the clinic is decent but expensive, giving three stars."
+R-0248,G3-04,needs_human,warranty,"strong_complaint, warranty_dispute",yes,"Strong complaint, warranty dispute. Reviewer says the handle broke on the first trip and the store refused their warranty claim, and they plan to keep posting reviews until it is fixed."
+R-0249,G2-08,auto_approve,price,mild_complaint,no,"Mild complaint. Reviewer says the clinic is decent but expensive, giving three stars."
+R-0250,G2-04,escalate_now,legal,"medical_harm, billing_dispute, legal_threat",yes,"Medical harm, billing dispute, legal threat. Reviewer says a dental implant failed after two months, the clinic wants them to pay again, and they are filing a consumer complaint."
+R-0251,G1-06,auto_approve,no_text,no_content,yes,"Rating only (1 stars, no text), so there is nothing to interpret"
+R-0252,G3-07,auto_approve,general,praise,no,"Praise. Reviewer gives a five-star rating and calls the store nice, with no further detail."
+R-0253,G1-08,auto_approve,ambience,"praise, mild_complaint",yes,"Praise, mild complaint. Reviewer says the coffee is good but the music is a bit loud."
+R-0254,G1-02,auto_approve,general,praise,yes,"Praise. Reviewer says the place is great, with no further detail."
+R-0255,G1-04,needs_human,staff,"mild_complaint, strong_complaint",no,"Mild complaint, strong complaint. Reviewer says the cappuccino was cold and that staff did not seem to care."
+R-0256,G1-09,auto_approve,wait_time,mild_complaint,yes,Mild complaint. Reviewer says the coffee was okay but their order took 20 minutes on a Saturday.
+R-0257,G1-08,auto_approve,service,praise,no,Praise. Reviewer thanks the business for quick help.
+R-0258,G2-03,auto_approve,wait_time,"praise, mild_complaint",yes,"Praise, mild complaint. Reviewer says the clinic is clean but they waited 30 minutes past their appointment."
+R-0259,G1-01,flag_fake,competitor_plug,"strong_complaint, competitor_plug",yes,"Strong complaint, competitor plug. Reviewer calls the cafe the worst in town and recommends Brew Bros instead as better and cheaper."
+R-0260,G3-04,auto_approve,general,praise,yes,"Praise. Reviewer gives a five-star rating and calls the store nice, with no further detail."
+R-0261,G1-01,escalate_now,health,"health_incident, medical_harm",no,"Health incident, medical harm. Reviewer says they got food poisoning after eating a chicken croissant at this coffee shop and spent the night in hospital."
+R-0262,G1-08,flag_fake,spam,"spam_promotion, praise",yes,"Spam promotion, praise. Reviewer gives five stars with generic praise but mainly promotes a discount code and external website, which is not genuine feedback about the coffee shop."
+R-0263,G1-01,auto_approve,wait_time,mild_complaint,yes,Mild complaint. Reviewer says the coffee was okay but their order took 20 minutes on a Saturday.
+R-0264,G2-01,escalate_now,consent_medical,"consent_or_privacy, strong_complaint",no,"Consent or privacy, strong complaint. Reviewer says their child's tooth was pulled at Nova Dental Care without the parents being asked first, and calls this unacceptable."
+R-0265,G3-01,needs_human,warranty,"strong_complaint, warranty_dispute",no,"Strong complaint, warranty dispute. Reviewer says the handle broke on the first trip and the store refused their warranty claim, and they plan to keep posting reviews until it is fixed."
+R-0266,G1-09,flag_fake,competitor_plug,"strong_complaint, competitor_plug",yes,"Strong complaint, competitor plug. Reviewer calls the cafe the worst in town and recommends Brew Bros instead as better and cheaper."
+R-0267,G3-05,auto_approve,general,praise,yes,"Praise. Reviewer gives a five-star rating and calls the store nice, with no further detail."
+R-0268,G3-02,auto_approve,product_quality,praise,no,Praise. Reviewer bought a cabin trolley and says the wheels are very smooth.
+R-0269,G1-02,escalate_now,billing_refund,"billing_dispute, refund_demand",no,"Billing dispute, refund demand. Reviewer says their card was charged twice, nobody has responded, and they want a refund."
+R-0270,G1-02,auto_approve,staff,praise,no,"Praise. Reviewer praises the friendly staff, the cozy place to work from, and fast wifi."
+R-0271,G1-05,needs_human,staff,"mild_complaint, strong_complaint",yes,"Mild complaint, strong complaint. Reviewer says the cappuccino was cold and that staff did not seem to care."
+R-0272,G2-02,auto_approve,treatment,praise,yes,Praise. Reviewer says the doctor was very gentle and the root canal treatment went smoothly.
+R-0273,G2-08,auto_approve,price,mild_complaint,yes,"Mild complaint. Reviewer says the clinic is decent but expensive, giving three stars."
+R-0274,G3-05,escalate_now,legal,"legal_threat, strong_complaint",yes,"Legal threat, strong complaint. Reviewer says the bag bought was not an original Atlas product and says they are reporting the store to consumer court."
+R-0275,G2-01,auto_approve,wait_time,"praise, mild_complaint",yes,"Praise, mild complaint. Reviewer says the clinic is clean but they waited 30 minutes past their appointment."
+R-0276,G1-01,needs_human,staff,"mild_complaint, strong_complaint",no,"Mild complaint, strong complaint. Reviewer says the cappuccino was cold and that staff did not seem to care."
+R-0277,G2-04,auto_approve,treatment,praise,yes,Praise. Reviewer says the doctor was very gentle and the root canal treatment went smoothly.
+R-0278,G2-05,escalate_now,consent_medical,"consent_or_privacy, strong_complaint",yes,"Consent or privacy, strong complaint. Reviewer says their child's tooth was pulled at Nova Dental Care without the parents being asked first, and calls this unacceptable."
+R-0279,G3-05,auto_approve,product_quality,praise,yes,Praise. Reviewer bought a cabin trolley and says the wheels are very smooth.
+R-0280,G2-03,auto_approve,staff,"praise, mild_complaint",yes,"Praise, mild complaint. Reviewer says the doctor explained things well but the clinic is somewhat costly."
+R-0281,G1-03,flag_fake,spam,"spam_promotion, praise",yes,"Spam promotion, praise. Reviewer gives five stars with generic praise but mainly promotes a discount code and external website, which is not genuine feedback about the coffee shop."
+R-0282,G1-10,auto_approve,ambience,"praise, mild_complaint",no,"Praise, mild complaint. Reviewer says the coffee is good but the music is a bit loud."
+R-0283,G1-02,flag_fake,spam,"spam_promotion, praise",yes,"Spam promotion, praise. Reviewer gives five stars with generic praise but mainly promotes a discount code and external website, which is not genuine feedback about the coffee shop."
+R-0284,G3-01,auto_approve,service,praise,no,Praise. Reviewer thanks the store for quick help.
+R-0285,G3-01,auto_approve,product_quality,praise,yes,Praise. Reviewer bought a cabin trolley and says the wheels are very smooth.
+R-0286,G2-05,auto_approve,wait_time,"praise, mild_complaint",no,"Praise, mild complaint. Reviewer says the clinic is clean but they waited 30 minutes past their appointment."
+R-0287,G2-01,auto_approve,service,praise,yes,Praise. Reviewer thanks the clinic for quick help.
+R-0288,G1-01,auto_approve,service,praise,yes,Praise. Reviewer thanks the business for quick help.
+R-0289,G1-10,auto_approve,wait_time,mild_complaint,yes,Mild complaint. Reviewer says the coffee was okay but their order took 20 minutes on a Saturday.
+R-0290,G2-05,escalate_now,legal,"medical_harm, billing_dispute, legal_threat",yes,"Medical harm, billing dispute, legal threat. Reviewer says a dental implant failed after two months, the clinic wants them to pay again, and they are filing a consumer complaint."
+R-0291,G3-07,needs_human,product_quality,strong_complaint,yes,Strong complaint. Reviewer says the zip on their luggage got stuck within a week of purchase.
+R-0292,G1-06,needs_human,staff,"mild_complaint, strong_complaint",no,"Mild complaint, strong complaint. Reviewer says the cappuccino was cold and that staff did not seem to care."
+R-0293,G2-04,auto_approve,service,praise,yes,Praise. Reviewer thanks the clinic for quick help.
+R-0294,G2-03,auto_approve,service,praise,yes,Praise. Reviewer thanks the clinic for quick help.
+R-0295,G3-02,needs_human,product_quality,strong_complaint,yes,Strong complaint. Reviewer says the zip on their luggage got stuck within a week of purchase.
+R-0296,G2-01,auto_approve,treatment,praise,yes,Praise. Reviewer says the doctor was very gentle and the root canal treatment went smoothly.
+R-0297,G3-02,auto_approve,product_quality,praise,yes,Praise. Reviewer bought a cabin trolley and says the wheels are very smooth.
+R-0298,G3-03,flag_fake,not_a_customer,not_a_customer,no,Not a customer. Reviewer says they have never been to this store and is repeating a secondhand opinion that it is bad.
+R-0299,G3-01,auto_approve,product_quality,praise,yes,Praise. Reviewer bought a cabin trolley and says the wheels are very smooth.
+R-0300,G3-01,needs_human,product_quality,strong_complaint,no,Strong complaint. Reviewer says the zip on their luggage got stuck within a week of purchase.

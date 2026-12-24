@@ -1,0 +1,9 @@
+offer_id,location_id,week,reason_code,reason
+O-G1-01,G1-06,,location_closed,"Harbor Coffee – Malleshwaram is closed in the client record, although the offer includes it"
+O-G1-01,G1-07,,no_listing,Harbor Coffee – JP Nagar has no Google listing to post on. Create the listing first
+O-G1-02,G1-06,,location_closed,"Harbor Coffee – Malleshwaram is closed in the client record, although the offer includes it"
+O-G1-02,G1-07,,no_listing,Harbor Coffee – JP Nagar has no Google listing to post on. Create the listing first
+O-G1-03,G1-06,,location_closed,"Harbor Coffee – Malleshwaram is closed in the client record, although the offer includes it"
+,,1,no_offer_this_week,The calendar has nothing between 24 December 2026 and 30 December 2026. No content was invented
+O-G3-01,G3-04,,location_closed,"Atlas Luggage – Rajajinagar is closed in the client record, although the offer includes it"
+O-G3-02,G3-04,,location_closed,"Atlas Luggage – Rajajinagar is closed in the client record, although the offer includes it"

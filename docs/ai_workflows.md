@@ -6,9 +6,10 @@
 |---|---|
 | Matching, comparison, scores, counts, ratings, dates, eligibility, limits, cost | Code |
 | Finding safety, health, legal, refund, link and phone signals | Code first, then Claude |
-| Reading what a review means, including sarcasm and Hindi-English | Claude Haiku 5.5, then Sonnet 5.6 when in doubt |
+| Reading what a review means, including sarcasm and Hindi-English | Claude Haiku 5.5, with a second reading when in doubt |
 | Turning that reading into a decision | Code, from a written policy |
-| Writing replies and posts | Claude Sonnet 5.6 |
+| Writing replies | Claude Haiku 5.5 |
+| Writing posts | Claude Sonnet 5.6 |
 | Checking replies and posts | Code first, then Claude Haiku 5.5 for paraphrases |
 | The weekly summary sentence | Code |
 
@@ -17,10 +18,10 @@ Models, effort and limits are set per task in [models.yaml](../backend/config/mo
 ## Reading a review
 
 1. **Code looks for signals** in English and Hindi-English. A strong signal, such as an injury or a lawyer, sets a minimum level of risk. A review with no text stops here.
-2. **Haiku reports what the review contains:** a list of intents, the exact words behind each one, a theme, the tone, and whether the meaning is clear. It is not asked for a decision or a confidence number.
+2. **Haiku reports what the review contains.** It gets the review, the rating, and the name and type of the business, so it can tell a rival from the client. It returns a list of intents, the exact words behind each one, a theme, the tone, and whether the meaning is clear. It is not asked for a decision or a confidence number.
 3. **Code checks the report.** Every quote must really be in the review.
-4. **Sonnet reads the review again** when Haiku was unsure, a quote was not in the review, the rules saw something Haiku did not, or the stars and the tone disagree.
-5. **Code decides** from [review_policy.yaml](../backend/config/review_policy.yaml). The most urgent result wins.
+4. **Haiku reads the review again, with more effort,** when the first reading was unsure, a quote was not in the review, the rules saw something Haiku did not, or the stars and the tone disagree.
+5. **Code decides** from [review_policy.yaml](../backend/config/review_policy.yaml). The most urgent result wins. For serious and fake reviews, the theme comes from the same file, so a refund demand always counts as `billing_refund`.
 
 | Decision | When |
 |---|---|
@@ -49,14 +50,14 @@ Where there is no offer, there is no post. The gap is listed in `post_exclusions
 | Check | Example of what it catches |
 |---|---|
 | Banned phrases, in any form | "guaranteed painless" when the client bans "painless guaranteed". It does not trip on "secure" for "cure" |
-| Brand limits | Too many emojis, too long, the warranty mentioned in an unrelated reply |
+| Brand limits | Too many emojis, any emoji on a complaint that needs care, too long, the warranty mentioned in an unrelated reply |
 | Privacy | Links, phone numbers, emails, the internal contact, wording that confirms someone is a patient |
-| Claims | Admitting or denying fault, offering refunds or free items, medical promises, unknown figures |
-| Offer facts | A missing term, the wrong date, a day the location is closed |
+| Claims | Admitting or denying fault, offering refunds or free items, medical promises, unknown figures, "we've shared your feedback" when nobody has |
+| Offer facts | A missing term, the wrong date, a wrong last day, a day the location is closed |
 | Repeats | Two texts that are at least 75% alike once names and shared terms are removed |
 | Meaning | Haiku looks for the same problems in other words |
 
-A text that fails is rewritten once with the reason. If it fails again, it goes to a person with the problem shown, and it cannot be approved until it is edited.
+A text that fails is rewritten, up to twice. Claude sees the rejected drafts and the reasons. If it still fails, it goes to a person with the problem shown, and it cannot be approved until it is edited.
 
 After a person edits a text, the code checks run again. The Haiku check does not, so that editing stays instant and free.
 
@@ -67,7 +68,7 @@ Every call goes through [gateway.py](../backend/localops/llm/gateway.py), which:
 - requires an answer in a fixed structure, and treats refusals, cut-off answers and invalid answers as failures
 - tries an invalid or cut-off answer once more, while the SDK retries rate limits and network errors
 - writes each attempt to `llm_calls` with tokens, estimated cost, time, model and prompt version
-- stops new calls when the run reaches its budget ($3 for each client's run by default)
+- stops new calls when a run reaches its budget, or when the whole system reaches its total ([limits](cost_analysis.md#limits-on-spending))
 - can be switched off for one client, whose reviews then go to a person
 
 Review text is sent as JSON in a marked block of the user message, never in the instructions. The text cannot close that block. Claude has no tools here, so an instruction hidden in a review has nothing to act on.

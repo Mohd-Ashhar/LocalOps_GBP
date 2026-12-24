@@ -54,7 +54,7 @@ Start the last three in separate terminals. If the Docker web app is already run
 | Ingest cannot connect | Check that your network has IPv6, or ask for a pooler address |
 | A run is "Partial" | Open it in Operations to see which steps failed, then press Resume |
 | "A run is already in progress" | Wait for it, or cancel it in Operations. If a worker died, the next one to start takes over within two minutes |
-| The run reached its budget | Raise `run_budget_usd` in `models.yaml`, or pass `--budget`, then resume |
+| The run reached its budget | Raise `run_budget_usd` in `models.yaml`, or pass `--budget`, then resume. If the whole system reached its total, raise `total_budget_usd` instead |
 | A browser test says the browser is missing | `npx playwright install chromium` |
 
 Back up with `docker compose exec db pg_dump -U localops localops > backup.sql`. Everything except human decisions can be rebuilt from the source and a new run, so the decisions are what the backup protects.

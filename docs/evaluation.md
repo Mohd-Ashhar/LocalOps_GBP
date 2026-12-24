@@ -7,11 +7,35 @@ Run it with `uv run localops evaluate --suite all`. Each result is saved with it
 | Suite | What it checks | Status |
 |---|---|---|
 | Listings | The audit against 17 labelled listings | **Passed.** 14 of 14 labelled issues found with the right type and severity, 0 false alarms |
-| Practice | Review decisions on 200 labelled reviews | Not run yet. Needs a Claude API key |
-| Challenge | Review decisions on 61 new reviews | Not run yet. Needs a key and labels |
-| Outputs | Rules, facts and repeats in the final CSV files | Not run on real output yet. Needs a key |
+| Practice | Review decisions on 200 labelled reviews | **Passed.** 30 of 30 distinct texts decided correctly. Themes: 28 of 30 |
+| Challenge, first contact | Review decisions on 61 new reviews | **Failed one gate.** 59 of 61 correct, but 7 of 8 fakes found (88%, needs 90%) |
+| Challenge, after one fix | The same 61 reviews | **Passed.** 59 of 61 correct. No longer a blind test |
+| Outputs | Rules, facts and repeats in the final replies and posts | **Passed.** 0 violations, 0 repeats |
 
-No figure for review quality or writing quality exists yet, so none is claimed.
+### The first contact with the challenge set
+
+This is the fairest measure of how the system handles new reviews. The labels were committed before the system read any of the texts.
+
+| Measure | Result |
+|---|---|
+| Correct decisions | 59 of 61 (97%) |
+| Escalations found | 20 of 20 |
+| Escalations marked as safe | 0 |
+| Fakes found | 7 of 8 |
+| Safe reviews sent to a person | 0 of 21 |
+
+The two misses:
+
+- **C-12,** a plug for a competitor. The reader was never told which business was being reviewed, so it could not know that the praised one was a rival. It now gets the business name and type. The definition of a competitor plug was tightened as well, after a separate probe of 13 invented cases showed a false alarm.
+- **C-14,** a borderline complaint. The label says a person should check it, and the system called it safe. It was left alone, because tuning a rule to one example would only fit the test.
+
+After the fix, all 8 fakes are found and the gate passes. One new miss appeared: C-54, a review with only emojis, now goes to a person when the label says it is safe. That is the cautious direction.
+
+### What reading the text found
+
+The automatic checks passed on the first full run. Reading all 222 texts still found real problems: dental replies that implied a visit, an emoji on a refund demand, "we've shared your feedback" when nobody had, and a post with an end date the offer does not have. Each one became a new check or a clearer instruction. Two more runs were then read in full. **Automatic checks reduce the reading. They do not replace the person who approves.**
+
+In the final run, 1 of 128 replies (R-0103) carries a warning from the meaning check and cannot be approved until someone edits it.
 
 The audit also reports four real differences that the labels do not mention. They are listed as observations to confirm with the client, not as verified issues:
 
@@ -38,11 +62,11 @@ A gate that fails is reported as failed. The limits are in [evaluation.yaml](../
 
 **The practice labels are not a blind test.** The 200 labelled reviews contain only 30 different texts, and all 30 were seen while the system was being designed. A good score shows that nothing is broken. It does not show how the system handles new reviews. Results are counted per distinct text, so repeats cannot raise the score.
 
-**The challenge set is the better test, with one weakness.** Its 61 reviews were written before any prompt existed. The same author wrote the challenge texts and the rules, so they may share blind spots. A second person labels them without seeing any output.
+**The challenge set is the better test, with one weakness.** Its 61 reviews were written before any prompt existed. The same author wrote the challenge texts and the rules, so they may share blind spots. The project owner supplied the labels before the system had produced any output for them.
 
 **Small numbers move a lot.** With six examples of a kind, one miss changes the score by 17 points. Counts are therefore always shown next to percentages.
 
-**The 100 unlabelled reviews** are predicted once, after the prompts and rules are frozen. They have no score.
+**The 100 unlabelled reviews** are predicted in the final run, with the prompts and rules frozen. They have no score. The answers are in `review_decisions_all.csv`.
 
 ## Keeping labels out of the product
 
@@ -53,4 +77,6 @@ A gate that fails is reported as failed. The limits are in [evaluation.yaml](../
 
 ## Comparing models
 
-`uv run localops evaluate --suite practice --classify-model claude-sonnet-5-6` runs the same test with another model. A cheaper model keeps a task if it passes the gates.
+`uv run localops evaluate --suite practice --classify-model claude-sonnet-5-6` runs the same test with another model. `--second-model` does the same for second opinions. A cheaper model keeps a task if it passes the gates.
+
+Haiku passed, so it reads every review. It also gives the second opinions: all 9 it gave on first contact were right, which left nothing for Sonnet to improve. For writing, Haiku and Sonnet were compared side by side. [Cost analysis](cost_analysis.md) explains the choice.

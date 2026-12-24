@@ -25,6 +25,8 @@ uv run localops export --out outputs
 uv run localops evaluate --suite all
 ```
 
+A full run costs about $0.22. No call is made once total spending reaches `total_budget_usd` in [models.yaml](backend/config/models.yaml), which is $1.00 for testing, so raise it before regular use.
+
 `--as-of` is the date to treat as today. It is always explicit, so the same data gives the same audit on any day.
 
 | File | Part | Contents |

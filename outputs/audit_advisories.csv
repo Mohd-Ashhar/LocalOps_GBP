@@ -1,3 +1,8 @@
 listing_id,location_id,topic,observation,question_for_client
 L-G1-06,G1-06,closed location still active,"The client record says closed, but reviews are still arriving (latest 11 December 2026).","Is this location permanently closed, and since when?"
+,all G1 locations,holiday hours not supplied,No special hours are given for Christmas Day (25 December 2026).,"Are the locations open as normal on these days? If not, what are the hours?"
+,G2-01,event on a closed day,"'Free dental check-up camp' runs on Sunday 10 January 2027, when this location is closed.","Will it open that day? If so, special hours are needed on the listing."
+,G2-03,event on a closed day,"'Free dental check-up camp' runs on Sunday 10 January 2027, when this location is closed.","Will it open that day? If so, special hours are needed on the listing."
+,all G2 locations,holiday hours not supplied,No special hours are given for Christmas Day (25 December 2026) or New Year's Day (1 January 2027).,"Are the locations open as normal on these days? If not, what are the hours?"
 L-G3-04,G3-04,closed location still active,"The client record says closed, but reviews are still arriving (latest 19 December 2026).","Is this location permanently closed, and since when?"
+,all G3 locations,holiday hours not supplied,No special hours are given for Christmas Day (25 December 2026) or New Year's Day (1 January 2027).,"Are the locations open as normal on these days? If not, what are the hours?"
