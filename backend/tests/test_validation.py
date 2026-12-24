@@ -158,6 +158,84 @@ def test_repeats_are_found_even_when_only_the_name_changes():
     assert find_repeats(texts, ignore=["Asha", "Ravi"]) == {"b": "a"}
 
 
+# --- The same rules in Hinglish and Hindi ---------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("code", "text"),
+    [
+        ("liability", "Maaf kijiye, yeh hamari galti thi."),
+        ("liability", "Is baar humse galti hui."),
+        ("liability", "Iske liye hum poori tarah zimmedar hain."),
+        ("liability", "Aisa kuch nahi hua tha."),
+        ("liability", "हमें खेद है, यह हमारी ग़लती थी।"),
+        ("liability", "इसके लिए हम ज़िम्मेदार हैं।"),
+        ("liability", "यह बात झूठ है।"),
+        ("compensation", "Hum aapke paise wapas kar denge."),
+        ("compensation", "Aapko refund mil jayega."),
+        ("compensation", "Agli baar ek coffee muft mein lijiye."),
+        ("compensation", "हम आपके पैसे वापस कर देंगे।"),
+        ("compensation", "आपको रिफंड मिलेगा।"),
+        ("compensation", "अगली कॉफ़ी मुफ़्त होगी।"),
+        ("claimed_action", "Humne team ko bata diya hai."),
+        ("claimed_action", "Hum isse jaldi theek kar denge."),
+        ("claimed_action", "Iski jaanch ho rahi hai."),
+        ("claimed_action", "हमने टीम को बता दिया है।"),
+        ("claimed_action", "हम आपकी बात टीम तक पहुंचा देंगे।"),
+    ],
+)
+def test_the_reply_rules_hold_in_hindi(code, text):
+    assert code in codes(text)
+
+
+@pytest.mark.parametrize(
+    ("code", "text"),
+    [
+        ("medical_promise", "Hamare yahan bina dard ke kaam hota hai."),
+        ("medical_promise", "Ab kabhi dard nahi hoga."),
+        ("medical_promise", "यहां इलाज बिना दर्द के होता है।"),
+        ("medical_promise", "हम पूरी गारंटी देते हैं।"),
+        ("patient_privacy", "Aapka ilaaj achha raha, yeh jaankar khushi hui."),
+        ("patient_privacy", "Hamare clinic aane ke liye dhanyavaad."),
+        ("patient_privacy", "Shukriya, phir milenge!"),
+        ("patient_privacy", "आपके दांत अब ठीक हैं, यह जानकर अच्छा लगा।"),
+        ("patient_privacy", "हमारे यहां आने के लिए धन्यवाद।"),
+        ("patient_privacy", "हर मरीज़ हमारे लिए खास है।"),
+    ],
+)
+def test_the_healthcare_rules_hold_in_hindi(code, text):
+    assert code in codes(text, DENTAL)
+    assert code not in codes(text, COFFEE)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Aapke pyaar bhare shabdon ke liye dhanyavaad. Hamari team yeh padhkar bahut khush hogi.",
+        "Yeh sunkar humein afsos hai. Kripya hamari team se baat karein, taaki hum samajh sakein.",
+        "Refund ke baare mein kripya hamari team se baat karein.",
+        "इतने प्यारे शब्दों के लिए धन्यवाद। हमारी टीम यह पढ़कर बहुत खुश होगी।",
+        "यह सुनकर हमें खेद है। कृपया हमारी टीम से बात करें।",
+    ],
+)
+@pytest.mark.parametrize("who", [COFFEE, DENTAL])
+def test_careful_hindi_replies_pass(text, who):
+    assert codes(text, who) == set()
+
+
+@pytest.mark.parametrize(
+    ("code", "text"),
+    [
+        ("compensation", "We\u2019ll refund you"),  # a curly apostrophe, as a phone types it
+        ("liability", "This was our\u200b mis\u00adtake."),  # characters nobody can see
+        ("never_say", "Quality is guar\u200banteed"),
+        ("contact_details", "Call \uff0b91 80 5550 0001"),
+    ],
+)
+def test_typing_tricks_hide_nothing(code, text):
+    assert code in codes(text)
+
+
 # --- Meaning check --------------------------------------------------------------------------------
 
 

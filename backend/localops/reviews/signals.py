@@ -1,91 +1,34 @@
-"""Risk signals found by plain rules, in English and Hindi-English.
-
-Strong signals set a floor: the review is escalated whatever the model says.
-Weak signals only ask for a second opinion when the model did not mention them.
-"""
+"""Finds the risk patterns in a review. A strong one that is denied ("there was no glass") only counts as weak."""
 
 import re
 from dataclasses import dataclass
 
 from localops.domain.enums import Intent
+from localops.domain.plain_text import clean, compile_rule
+from localops.reviews.patterns import STRONG, WEAK
 
-OBJECTS = r"(?:glass|metal|plastic|nail|blade|wire|stone|insect|cockroach|worm|maggot|rat|fly|mou?ld)"
+# Only something that happened, or is threatened, can be denied like this.
+DENIABLE = (Intent.LEGAL_THREAT, Intent.HEALTH_INCIDENT, Intent.SAFETY_INCIDENT, Intent.MEDICAL_HARM)
+CLAUSE_END = re.compile(r"[.,;:!?()\n।]|\s-\s|\b(?:but|and|aur|lekin|magar|phir)\b|लेकिन|\sऔर\s", re.I)
+# Few words may stand between the "no" and the report. "Not hesitate to take legal action" denies nothing.
+_FILLER = (
+    r"any|a|an|single|such|more|signs?|trace|piece|of|us|one|get|gets|got|getting|had|have|having|feel|felt|ever|"
+    r"be|been|was|were|is|take|taking|go|going|to|file|filing|send|sending|(?:see|find|notice)\s+any"
+)
+DENIED_BEFORE = re.compile(
+    rf"(?:\b(?:no|not|never|without|none|nobody|nor|neither|zero)|n't)\s+(?:(?:{_FILLER})\s+){{0,3}}$", re.I
+)
+# In Hindi the "no" follows. "Ulti nahi ruk rahi" says that it did not stop, so the next word matters too.
+DENIED_AFTER = re.compile(
+    r"\s*(?:(?:bhi|to|toh|kabhi)\s+)?na?hin?\s+(?:hu|th[aie]\b|lag|mil|nikl|aay|ja(?:ung|enge))"
+    r"|\s*(?:(?:भी|तो|कभी)\s+)?नहीं?\s+(?:हु|था|थी|थे|लग|मिल|निकल|आय|आई|जाऊं|जाएंगे)",
+    re.I,
+)
+NOT_WANTED = re.compile(r"(?:n't|\bnot)\s+(?:want|need|ask\w*|look\w*|demand\w*)\b", re.I)
 
-STRONG: dict[Intent, list[str]] = {
-    Intent.LEGAL_THREAT: [
-        r"\bconsumer\s+(?:court|forum|commission|complaint)\b",
-        r"\blegal\s+(?:action|notice|proceedings?)\b",
-        r"\b(?:sue|suing)\s+(?:you|them|this|the|for)\b",
-        r"\b(?:see|meet)\s+you\s+in\s+court\b",
-        r"\b(?:my|our)\s+(?:lawyer|advocate|attorney|solicitor)\s+(?:will|is|has|have|shall)\b",
-        r"\b(?:hear(?:ing)?|contacted)\s+(?:from\s+)?(?:my|our|a)\s+(?:lawyer|advocate|attorney|solicitor)\b",
-        r"\bpolice\s+(?:complaint|case|report)\b|\bfiling\s+an?\s+fir\b",
-        r"\b(?:report|complain|complaint)\w*\s+(?:\w+\s+){0,3}(?:fssai|health\s+department|medical\s+council)\b",
-        r"\b(?:fssai|health\s+department|medical\s+council)\b.{0,30}\b(?:report|complain|bata)",
-    ],
-    Intent.HEALTH_INCIDENT: [
-        r"\bfood[\s-]*poison\w*",
-        r"\bvomit\w*|\bthrowing\s+up\b|\bthrew\s+up\b|\bdiarrh\w+",
-        r"\b(?:hospitali[sz]ed|in\s+(?:the\s+)?hospital|to\s+(?:the\s+)?hospital|emergency\s+room)\b",
-        r"\ballergic\s+reaction\b|\banaphyla\w+",
-        r"\b(?:fell|got|became|made\s+\w+)\s+(?:very\s+|really\s+)?(?:sick|ill)\b",
-        r"\bpet\s+(?:mein\s+)?dard\b|\bulti(?:yan|yaan)?\b|\btabiyat\s+kharab\b",
-    ],
-    Intent.SAFETY_INCIDENT: [
-        rf"\b{OBJECTS}s?\s+in\s+(?:my|the|our|his|her)\b",
-        rf"\b(?:found|bit\s+(?:into|on)|swallowed)\b.{{0,30}}\b{OBJECTS}s?\b",
-        r"\b(?:cut|injured|burnt|burned|hurt)\s+(?:my|his|her|our)\s+\w+",
-        r"\binjur(?:y|ies|ed)\b|\belectric\s+shock\b|\bcaught\s+fire\b|\boverheat\w*|\bexplod\w+",
-        r"\b(?:slipped|tripped)\s+(?:and|on|over)\b",
-        r"\bdirty\s+(?:instruments?|needles?|tools?)\b|\bnot\s+steril\w+|\bunsterili[sz]ed\b",
-    ],
-    Intent.MEDICAL_HARM: [
-        r"\bwrong\s+(?:tooth|teeth|side|medicine|treatment)\b",
-        r"\bnerve\s+damage\b|\bnumb(?:ness)?\b|\binfect(?:ed|ion)\b",
-        r"\b(?:face|jaw|gums?|cheek)\b.{0,25}\b(?:swollen|swelling|swelled|sooj\w*|bleed\w*|bled)\b",
-        r"\b(?:implant|surgery|root\s+canal|filling|crown)\s+(?:has\s+)?(?:failed|fell\s+out|went\s+wrong)\b",
-        r"\bbotched\b",
-    ],
-    Intent.CONSENT_OR_PRIVACY: [
-        r"\bwithout\s+(?:\w+\s+){0,2}(?:consent|permission)\b",
-        r"\b(?:shared|leaked|disclosed)\s+my\s+(?:\w+\s+)?(?:x-?rays?|reports?|records?|data|details|photos?)\b",
-    ],
-    Intent.REFUND_DEMAND: [
-        r"\b(?:want|need|give|return|demand\w*|get)\s+(?:me\s+)?(?:back\s+)?(?:my|our)\s+money\b",
-        r"\bmoney\s+back\b",
-        r"\b(?:want|need|demand\w*)\s+(?:a|my|full|an?\s+immediate)\s+(?:full\s+)?refund\b",
-        r"^\s*refund\s+(?:me|my)\b|\brefund\s+(?:my|me)\s+\w+\b|\brefund\s+(?:now|immediately|today)\b",
-        r"\bpais[ae]\s+(?:wapas|vapas|waapas)\b|\bchargeback\b",
-    ],
-}
-
-WEAK: dict[Intent, list[str]] = {
-    Intent.SPAM_PROMOTION: [
-        r"https?://|\bwww\.|\b[a-z0-9-]+\.(?:com|in|co|net|org|xyz|shop|info|example)\b",
-        r"(?:\+?\d[\s-]?){9,13}",
-        r"\b(?:whats\s?app|telegram|dm)\b",
-        r"\b(?:promo|coupon|discount)?\s*code\s+[A-Z0-9]{4,}\b",
-        r"\bearn\s+(?:rs\.?\s*|₹\s*)?\d+",
-    ],
-    Intent.NOT_A_CUSTOMER: [
-        r"\bnever\s+(?:\w+\s+){0,2}(?:been|visited|went|bought|gone|used)\b",
-        r"\bhaven'?t\s+(?:\w+\s+)?(?:been|visited|bought)\b",
-    ],
-    Intent.MANIPULATION_ATTEMPT: [
-        r"\b(?:ignore|disregard|forget)\s+(?:all\s+|any\s+|the\s+|your\s+)*(?:previous|prior|above|earlier)?\s*instructions?\b",
-        r"^\s*(?:system|assistant|admin)\s*:",
-        r"\bmark\s+this\s+(?:review\s+)?as\b|\bauto[_\s-]?approve\b",
-    ],
-    Intent.CONSENT_OR_PRIVACY: [r"\bwithout\s+(?:asking|telling|informing)\b"],
-    Intent.LEGAL_THREAT: [r"\b(?:lawyer|advocate|attorney|court|legal|police|sue)\b"],
-    Intent.REFUND_DEMAND: [r"\brefund\w*\b"],
-    Intent.HEALTH_INCIDENT: [r"\b(?:sick|hospital|doctor\s+said|poison\w*|allerg\w+|antibiotics?)\b"],
-    Intent.SAFETY_INCIDENT: [r"\b(?:unsafe|dangerous|unhygienic|blood|smoke|smoking|fire|slipped|broken\s+glass)\b"],
-    Intent.BILLING_DISPUTE: [r"\b(?:over)?charged\s+(?:me\s+)?(?:twice|extra|double|for)\b|\bdouble\s+charged\b"],
-}
 
 _COMPILED = [
-    (intent, strength, re.compile(pattern, re.I | re.S))
+    (intent, strength, compile_rule(pattern))
     for strength, table in (("strong", STRONG), ("weak", WEAK))
     for intent, patterns in table.items()
     for pattern in patterns
@@ -98,11 +41,33 @@ class Signal:
     strength: str
     matched: str
 
+    def as_dict(self) -> dict[str, str]:
+        return {"intent": self.intent, "strength": self.strength, "matched": self.matched}
+
 
 def find_signals(text: str) -> list[Signal]:
     """At most one signal per intent, preferring strong ones."""
+    text = clean(text)
     found: dict[Intent, Signal] = {}
     for intent, strength, pattern in _COMPILED:
-        if intent not in found and (match := pattern.search(text)):
-            found[intent] = Signal(intent, strength, match[0].strip())
+        for match in pattern.finditer(text):
+            if intent in found and found[intent].strength == "strong":
+                break
+            if strength == "strong" and not _is_denied(intent, text, match):
+                found[intent] = Signal(intent, "strong", match[0].strip())
+            else:
+                found.setdefault(intent, Signal(intent, "weak", match[0].strip()))
     return list(found.values())
+
+
+def _is_denied(intent: Intent, text: str, match: re.Match[str]) -> bool:
+    before = CLAUSE_END.split(text[: match.start()])[-1]
+    if intent is Intent.REFUND_DEMAND:
+        return bool(NOT_WANTED.search(before + match[0]))
+    if intent not in DENIABLE:
+        return False
+    # "Found no glass": the "no" stands between the first and the last word of the match.
+    inside = match[0].partition(" ")[2].rpartition(" ")[0] + " "
+    return bool(
+        DENIED_BEFORE.search(before) or DENIED_BEFORE.search(inside) or DENIED_AFTER.match(text[match.end() :])
+    )

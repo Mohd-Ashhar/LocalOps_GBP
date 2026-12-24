@@ -8,7 +8,9 @@ from typing import Any
 
 from localops.domain.enums import Decision
 from localops.domain.models import Client
+from localops.domain.plain_text import clean
 from localops.settings import load_config
+from localops.validation.patterns import CLAIMED_ACTION, COMPENSATION, LIABILITY, MEDICAL_PROMISE, PATIENT
 
 _PICTURE = (
     "[\U0001f300-\U0001f3fa\U0001f400-\U0001faff\U00002600-\U000027bf\U00002b00-\U00002bff\U0000231a-\U000023ff]"
@@ -20,41 +22,6 @@ EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.\w+")
 LINK = re.compile(r"https?://\S+|\bwww\.\S+|\b[a-z0-9-]+\.(?:com|in|co|net|org|shop|info|xyz|example)\b\S*", re.I)
 PHONE = re.compile(r"(?:\+?\d[\s().-]?){7,}")
 NUMBER = re.compile(r"\d[\d,.:%-]*(?:-?[a-z]+)?", re.I)
-
-LIABILITY = [
-    r"\b(?:our|my)\s+(?:fault|mistake|error|negligence)\b",
-    r"\bwe\s+(?:are|were)\s+(?:\w+\s+)?(?:responsible|liable|negligent|at\s+fault|to\s+blame)\b",
-    r"\bwe\s+(?:admit|accept\s+(?:full\s+)?(?:responsibility|liability|blame))\b",
-    r"\bwe\s+(?:deny|dispute|reject)\b|\b(?:did\s+not|didn't|never)\s+happen\b",
-]
-COMPENSATION = [
-    r"\b(?:we(?:'ll| will| can)|happy to|glad to)\s+(?:\w+\s+){0,3}(?:refund|reimburse|compensate|replace)\b",
-    r"\b(?:full|partial|immediate)\s+refund\b|\bmoney\s+back\b|\bcompensation\b",
-    r"\b(?:on\s+the\s+house|free\s+(?:coffee|drink|visit|replacement|treatment|repair|check-?up))\b",
-]
-MEDICAL_PROMISE = [
-    r"\bpain[\s-]*(?:free|less)\w*\b|\brisk[\s-]*free\b|\bcompletely\s+safe\b|\bno\s+(?:pain|risk|side\s+effects?)\b",
-    r"\bguarant\w+|\bpermanent(?:ly)?\b|\binstant(?:ly)?\b|\b(?:heal|cure)s?\s+you\w*\b|\b100\s*%",
-]
-# A public reply must not confirm that the reviewer is a patient.
-PATIENT = [
-    r"\bpatients?\b",
-    r"\b(?:your|the|his|her)\s+(?:\w+\s+)?(?:visit|treatment|procedure|appointment|surgery|implants?|extraction|"
-    r"x-?rays?|scans?|records?|reports?|results?|diagnosis|consultation|dentist|doctor)\b",
-    r"\b(?:visiting|visited|choosing|chose)\s+(?:us|our)\b|\b(?:treat|treated|treating|seeing|saw|see)\s+you\b",
-    r"\b(?:when|while|since|after)\s+you\s+(?:were|came|visited)\b|\bsee\s+you\s+(?:again|soon)\b",
-    r"\btrust(?:ing)?\s+us\s+with\b|\bcaring\s+for\s+you\b|\btaking\s+care\s+of\s+you\b",
-    # Accepting a detail as true says they were there: the wait, how it went, what was explained.
-    r"\b(?:the|your|this|that)\s+(?:\w+\s+)?(?:wait|delay)\b|\byou\s+(?:waited|noticed)\b|\bwent\s+(?:so\s+)?(?:well|smoothly)\b",
-    r"\b(?:explained|explaining\s+\w+)\s+to\s+you\b|\bsamjh(?:aya|aye|ayi|ane|ana)\b|\bsamajh\s+(?:aaya|aya|mein\s+aaya)\b",
-    r"\byour\s+(?:\w+\s+)?experience\s+(?:with\s+us|here|at)\b",
-]
-# Says something has been done or will change. Nobody has done it when the reply is drafted.
-CLAIMED_ACTION = [
-    r"\bwe(?:'ve|\s+have)\s+(?:\w+\s+)?(?:passed|shared|forwarded|told|spoken|raised|addressed|fixed|changed|improved|updated)\b",
-    r"\b(?:we(?:'ll|\s+will)|happily)\s+(?:\w+\s+)?(?:pass|share|forward|fix|change|improve|update|make\s+sure)\b",
-    r"\b(?:being|been)\s+(?:looked\s+(?:at|into)|investigated|reviewed)\b",
-]
 
 
 @dataclass(frozen=True)
@@ -110,9 +77,9 @@ def contains_banned(text: str, phrase: str, window: int = 5) -> bool:
 # --- Shared checks --------------------------------------------------------------------------------
 
 
-def _any(patterns: Iterable[str], text: str) -> str | None:
+def _any(patterns: Iterable[re.Pattern[str]], text: str) -> str | None:
     for pattern in patterns:
-        if match := re.search(pattern, text, re.I):
+        if match := pattern.search(text):
             return match[0]
     return None
 
@@ -124,11 +91,13 @@ def common_problems(text: str, client: Client, max_characters: int) -> list[Prob
         return [Problem("empty", "The text is empty")]
     if len(text) > max_characters:
         problems.append(Problem("too_long", f"{len(text)} characters; the limit is {max_characters}"))
+    emojis = len(EMOJI.findall(text))
+    text = clean(text)  # after counting emojis, because hidden characters hold joined pictures together
     for phrase in client.never_say:
         if contains_banned(text, phrase):
             problems.append(Problem("never_say", f"Uses '{phrase}', which this client never says"))
-    if (count := len(EMOJI.findall(text))) > rules["max_emojis"]:
-        problems.append(Problem("emoji", f"{count} emojis; this client allows {rules['max_emojis']}"))
+    if emojis > rules["max_emojis"]:
+        problems.append(Problem("emoji", f"{emojis} emojis; this client allows {rules['max_emojis']}"))
     if EMAIL.search(text) or LINK.search(text) or PHONE.search(text):
         problems.append(Problem("contact_details", "Contains a link, email address or phone number"))
     if client.escalation_contact.casefold() in text.casefold():
@@ -143,6 +112,7 @@ def common_problems(text: str, client: Client, max_characters: int) -> list[Prob
 def check_reply(text: str, client: Client, theme: str, decision: str) -> list[Problem]:
     rules = brand_rules(client.client_id)
     problems = common_problems(text, client, rules["reply_max_characters"])
+    text = clean(text)
     if found := _any(LIABILITY, text):
         problems.append(Problem("liability", f"'{found}' admits or denies fault"))
     if found := _any(COMPENSATION, text):
