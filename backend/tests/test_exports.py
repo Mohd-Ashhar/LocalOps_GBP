@@ -1,7 +1,9 @@
 import csv
 
 import pytest
+from sqlalchemy import select
 
+from localops.db.models import AdvisoryRow, WorkflowRun
 from localops.domain.contracts import CONTRACTS, SOW_CONTRACTS
 from localops.evaluation.suites import NotReady, listings_suite, outputs_suite
 from localops.exports import build_exports, save_exports
@@ -54,6 +56,25 @@ def test_only_the_newest_run_is_exported(db):
     go(db, parts=["listings"])
     go(db, parts=["listings"])
     assert len(export(db)["listing_audit.csv"]) == 2
+
+
+def test_questions_are_not_repeated_after_a_listings_only_run(db):
+    load_world(db)
+    go(db)
+    go(db, parts=["listings"])
+    shared = {"client_id": "T1", "topic": "test", "question": "?"}
+    with db() as session:
+        full, listings_only = session.scalars(select(WorkflowRun.id).order_by(WorkflowRun.created_at))
+        session.add_all(
+            [
+                AdvisoryRow(run_id=full, listing_id="ggl-7f3a", observation="old", **shared),
+                AdvisoryRow(run_id=full, observation="content", **shared),
+                AdvisoryRow(run_id=listings_only, listing_id="ggl-7f3a", observation="new", **shared),
+            ]
+        )
+        session.commit()
+    rows = [r["observation"] for r in export(db)["audit_advisories.csv"] if r["topic"] == "test"]
+    assert rows == ["new", "content"]
 
 
 def test_one_client_never_sees_another(db):

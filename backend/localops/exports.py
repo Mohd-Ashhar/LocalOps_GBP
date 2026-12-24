@@ -78,12 +78,16 @@ def build_exports(session: Session, client_ids: list[str]) -> dict[str, Rows]:
         files |= _review_files(session, runs, client_ids)
     if runs := latest_runs(session, Part.CONTENT, client_ids):
         files |= _content_files(session, runs, client_ids)
-    advisory_runs = {
-        *latest_runs(session, Part.LISTINGS, client_ids),
-        *latest_runs(session, Part.CONTENT, client_ids),
-    }
-    if advisory_runs:
-        rows = _rows_of(session, AdvisoryRow, list(advisory_runs), AdvisoryRow.client_id, AdvisoryRow.id)
+    listing_runs = latest_runs(session, Part.LISTINGS, client_ids)
+    content_runs = latest_runs(session, Part.CONTENT, client_ids)
+    if listing_runs or content_runs:
+        # The newest listings run may not be the newest content run. Each kind of question comes from its own.
+        rows = [
+            a
+            for a in _rows_of(session, AdvisoryRow, [*listing_runs, *content_runs], AdvisoryRow.id)
+            if a.run_id in (listing_runs if a.listing_id else content_runs)
+        ]
+        rows.sort(key=lambda a: (a.client_id, a.listing_id is None))
         files["audit_advisories.csv"] = [
             {
                 "listing_id": a.listing_id,
