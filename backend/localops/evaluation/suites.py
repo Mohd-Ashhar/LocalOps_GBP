@@ -243,7 +243,7 @@ def reviews_suite(
     notes = (
         ["These texts were visible during development, so this is a check for regressions, not a blind test."]
         if dataset == "practice"
-        else ["The same author wrote the rules and these texts. A person labelled them without seeing any output."]
+        else ["The same author wrote the rules and these texts. The labels were made with help from GPT."]
     )
     return Report(
         suite=dataset,

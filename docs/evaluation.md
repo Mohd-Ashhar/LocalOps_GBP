@@ -62,7 +62,7 @@ A gate that fails is reported as failed. The limits are in [evaluation.yaml](../
 
 **The practice labels are not a blind test.** The 200 labelled reviews contain only 30 different texts, and all 30 were seen while the system was being designed. A good score shows that nothing is broken. It does not show how the system handles new reviews. Results are counted per distinct text, so repeats cannot raise the score.
 
-**The challenge set is the better test, with one weakness.** Its 61 reviews were written before any prompt existed. The same author wrote the challenge texts and the rules, so they may share blind spots. The project owner supplied the labels before the system had produced any output for them.
+**The challenge set is the better test, with one weakness.** Its 61 reviews were written before any prompt existed. The same author wrote the challenge texts and the rules, so they may share blind spots. The project owner supplied the labels, with help from GPT, before the system had produced any output for them. They are therefore not a purely human judgement, and the score partly shows how far two AI models agree.
 
 **Small numbers move a lot.** With six examples of a kind, one miss changes the score by 17 points. Counts are therefore always shown next to percentages.
 
