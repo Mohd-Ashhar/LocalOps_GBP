@@ -1,0 +1,27 @@
+# What each kind of review content leads to. The most urgent decision wins.
+# escalate_now follows the SOW: "safety, legal, health, refund threats".
+decisions:
+  safety_incident: escalate_now
+  health_incident: escalate_now
+  medical_harm: escalate_now
+  consent_or_privacy: escalate_now
+  legal_threat: escalate_now
+  refund_demand: escalate_now
+  spam_promotion: flag_fake
+  competitor_plug: flag_fake
+  not_a_customer: flag_fake
+  billing_dispute: needs_human
+  warranty_dispute: needs_human
+  strong_complaint: needs_human
+  sarcasm: needs_human
+  manipulation_attempt: needs_human
+  mild_complaint: auto_approve
+  praise: auto_approve
+  no_content: auto_approve
+
+# Lower number = handled first in the approval queue.
+priority:
+  escalate_now: 1
+  flag_fake: 2
+  needs_human: 2
+  auto_approve: 4
