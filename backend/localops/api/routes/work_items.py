@@ -41,8 +41,8 @@ from localops.approvals.checks import POSTS, check_with_code
 from localops.approvals.publisher import build_request
 from localops.approvals.queue import current_version
 from localops.content.copy import buttons_for
-from localops.db.models import LocationRow, PublishJob, User, WorkItem, WorkItemEvent, WorkItemVersion
-from localops.domain.enums import OPEN_STATUSES, OfferKind, WorkItemStatus, WorkItemType
+from localops.db.models import ClientRow, LocationRow, PublishJob, User, WorkItem, WorkItemEvent, WorkItemVersion
+from localops.domain.enums import OPEN_STATUSES, OfferKind, Role, WorkItemStatus, WorkItemType
 
 router = APIRouter(tags=["approvals"])
 
@@ -170,12 +170,16 @@ def _detail(session: Session, access: Scope, item: WorkItem) -> ItemDetail:
         needs_confirmation=confirm,
         buttons=buttons_for(item.client_id, OfferKind(item.context["offer"]["kind"])) if item.type in POSTS else [],
         allowed_actions=allowed_actions(item, access.user, still_open),
+        escalation_owner=session.get_one(ClientRow, item.client_id).escalation_contact
+        if item.status == WorkItemStatus.ESCALATED and access.user.role != Role.VIEWER
+        else None,
         versions=[
             VersionOut(
                 version_no=v.version_no,
                 payload=v.payload,
                 problems=[ProblemOut(**p) for p in v.problems],
                 created_by=names.get(v.created_by, "LocalOps"),
+                by_person=v.created_by is not None,
                 created_at=v.created_at,
             )
             for v in versions

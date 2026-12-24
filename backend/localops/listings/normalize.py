@@ -40,6 +40,9 @@ class Address:
     city: tuple[str, ...]
     pin_code: str
 
+    def __str__(self) -> str:
+        return ", ".join(filter(None, (*(" ".join(p) for p in (self.street, self.area, self.city)), self.pin_code)))
+
 
 def parse_address(value: str) -> Address:
     """Reads 'number street, area, city PIN'. Extra middle parts are kept with the area."""

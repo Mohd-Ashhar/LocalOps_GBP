@@ -3,10 +3,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 
+import { PeopleAndDrafts } from "@/components/feedback";
 import { Download, Section, TableBox, Tabs } from "@/components/parts";
 import { Button, Empty, Failed, Loading, PageHead, StatusTag } from "@/components/ui";
 import { api, query, type Run, type Schemas } from "@/lib/api";
-import { count, plain, showCost, showDate, showTime } from "@/lib/format";
+import { capital, count, plain, showCost, showDate, showShare, showTime } from "@/lib/format";
 import { useFilters, useSession } from "@/lib/session";
 
 const ACTIVE = ["queued", "running"];
@@ -75,6 +76,7 @@ export default function OperationsPage() {
                     <td>{run.parts.map(plain).join(", ")}</td>
                     <td>
                       <StatusTag status={run.status} />
+                      {run.error && <span className="mt-1 block max-w-80 text-quiet">{run.error}</span>}
                     </td>
                     <td className="num">
                       {run.steps_done} of {run.steps_total}
@@ -96,6 +98,7 @@ export default function OperationsPage() {
       </Section>
       {chosen && <RunSteps id={chosen} />}
       <Cost client={client} />
+      <PeopleAndDrafts client={client} />
 
       <Section title="Downloads">
         <ul className="panel grid gap-x-10 gap-y-2 md:grid-cols-2">
@@ -260,7 +263,7 @@ function RunSteps({ id }: { id: string }) {
         <ul className="mt-3 grid gap-1">
           {failed.slice(0, 20).map((step) => (
             <li key={step.step_key}>
-              <strong>{step.step_key}</strong> <span className="text-quiet">{step.error}</span>
+              <strong>{step.step_key}</strong> <span className="text-quiet">{capital((step.error ?? "").replaceAll("_", " "))}</span>
             </li>
           ))}
         </ul>
@@ -281,7 +284,7 @@ const STEPS: Record<string, string> = {
 };
 
 function Cost({ client }: { client: string | null }) {
-  const [group, setGroup] = useState("task");
+  const [group, setGroup] = useState("workflow");
   const { data, error } = useQuery({
     queryKey: ["usage", group, client],
     queryFn: () => api.get<Schemas["Usage"]>(`/usage${query({ group_by: group, client_id: client })}`),
@@ -296,21 +299,23 @@ function Cost({ client }: { client: string | null }) {
   };
   return (
     <Section title="AI cost, last 30 days">
+      {data && data.total.calls > 0 && <CostFigures usage={data} />}
       <Tabs
         label="Group cost by"
         value={group}
-        choices={["task", "model", "client", "day"].map((key) => ({ key, label: `By ${key}` }))}
+        choices={["workflow", "task", "model", "client", "day"].map((key) => ({ key, label: `By ${key}` }))}
         onChange={setGroup}
       />
       {error && <Failed error={error} />}
       {data && data.rows.length === 0 && <Empty title="No AI calls yet">The listing audit uses code only, so it costs nothing.</Empty>}
       {data && data.rows.length > 0 && (
         <TableBox>
-          <table className="grid-table min-w-200">
+          <table className="grid-table min-w-240">
             <thead>
               <tr>
                 <th>{plain(group)}</th>
-                <th className="w-[32%]">Estimated cost</th>
+                <th className="w-[26%]">Estimated cost</th>
+                <th className="num">Share</th>
                 <th className="num">Calls</th>
                 <th className="num">Failed</th>
                 <th className="num">Tokens in</th>
@@ -354,11 +359,37 @@ function Cost({ client }: { client: string | null }) {
   );
 }
 
+/** Fractions of a cent matter here, so these costs are given per hundred texts. */
+function CostFigures({ usage }: { usage: Schemas["Usage"] }) {
+  const { total } = usage;
+  const figures: [string, string][] = [
+    ...usage.unit_costs.map((unit): [string, string] => [
+      `100 ${unit.what === "reply" ? "replies" : "posts"} cost`,
+      unit.each_usd === null ? "None written yet" : `${showCost(100 * unit.each_usd)} (${showCost(unit.cost_usd)} for ${unit.written})`,
+    ]),
+    ["Calls that failed", showShare(total.failed)],
+    ["Calls tried again", showShare(total.retried)],
+    ["Texts written again after a check", showShare(total.rewritten)],
+    ["Average answer time", `${(total.average_ms / 1000).toFixed(1)} seconds`],
+  ];
+  return (
+    <dl className="panel mb-6 grid gap-x-10 gap-y-3 sm:grid-cols-2 xl:grid-cols-3">
+      {figures.map(([name, value]) => (
+        <div key={name}>
+          <dt className="text-quiet">{name}</dt>
+          <dd className="font-semibold">{value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
 const number = new Intl.NumberFormat("en-IN");
 
 function UsageCells({ row }: { row: Schemas["UsageRow"] }) {
   return (
     <>
+      <td className="num">{row.cost_share === null ? "" : `${Math.round(100 * row.cost_share)}%`}</td>
       <td className="num">{number.format(row.calls)}</td>
       <td className="num">{row.failed.count}</td>
       <td className="num">{number.format(row.input_tokens)}</td>

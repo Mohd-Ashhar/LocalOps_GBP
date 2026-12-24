@@ -1,89 +1,11 @@
-import { Fragment, type ReactNode } from "react";
-
+import { Facts } from "@/components/facts";
+import { HowDecided, ReviewEvidence, type Decided } from "@/components/review-evidence";
 import type { ItemDetail } from "@/lib/api";
-import { plain, showDate } from "@/lib/format";
-
-/** Finds each phrase in the text, ignoring case and spacing, and joins overlapping ranges. */
-export function findRanges(text: string, phrases: string[]): [number, number][] {
-  const found: [number, number][] = [];
-  for (const phrase of phrases) {
-    const words = phrase.trim().split(/\s+/).filter(Boolean);
-    if (!words.length) continue;
-    const pattern = words.map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("\\s+");
-    const match = new RegExp(pattern, "i").exec(text);
-    if (match) found.push([match.index, match.index + match[0].length]);
-  }
-  found.sort((a, b) => a[0] - b[0]);
-  const joined: [number, number][] = [];
-  for (const [start, end] of found) {
-    const last = joined.at(-1);
-    if (last && start <= last[1]) last[1] = Math.max(last[1], end);
-    else joined.push([start, end]);
-  }
-  return joined;
-}
-
-export function Highlighted({ text, phrases }: { text: string; phrases: string[] }) {
-  const parts: ReactNode[] = [];
-  let at = 0;
-  for (const [start, end] of findRanges(text, phrases)) {
-    parts.push(<Fragment key={at}>{text.slice(at, start)}</Fragment>);
-    parts.push(
-      <mark key={`m${start}`} className="marked">
-        {text.slice(start, end)}
-      </mark>,
-    );
-    at = end;
-  }
-  return (
-    <>
-      {parts}
-      {text.slice(at)}
-    </>
-  );
-}
-
-export const Stars = ({ rating }: { rating: number }) => (
-  <span role="img" aria-label={`${rating} out of 5 stars`} className="tracking-wider whitespace-nowrap">
-    <span className="text-ink">{"★".repeat(rating)}</span>
-    <span className="text-line">{"★".repeat(5 - rating)}</span>
-  </span>
-);
-
-function Facts({ rows }: { rows: [string, ReactNode][] }) {
-  return (
-    <dl className="mt-4 grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4 gap-y-1.5">
-      {rows.map(([name, value]) => (
-        <Fragment key={name}>
-          <dt className="text-quiet">{name}</dt>
-          <dd>{value}</dd>
-        </Fragment>
-      ))}
-    </dl>
-  );
-}
-
-const DECIDED_BY: Record<string, string> = {
-  rules: "Code rules, without AI",
-  first_reading: "First AI reading",
-  second_opinion: "A stronger model, as a second opinion",
-  failure: "The AI could not read it, so a person decides",
-};
-
-type ReviewContext = {
-  rating: number;
-  text: string;
-  author: string;
-  posted_at: string;
-  reason: string;
-  theme: string;
-  decided_by: string;
-  evidence: { quote: string }[];
-  signals: { matched: string }[];
-};
+import { capital, plain, showDate } from "@/lib/format";
 
 type FixContext = {
   issue_type: string;
+  evidence: Record<string, unknown>;
   current_value: string;
   correct_value: string;
   listing_id: string | null;
@@ -97,35 +19,47 @@ type PostContext = {
 };
 
 export function Evidence({ detail }: { detail: ItemDetail }) {
-  if (detail.item.type === "review_reply") return <ReviewEvidence of={detail.context as ReviewContext} />;
   if (detail.item.type === "listing_fix") return <FixEvidence of={detail.context as FixContext} />;
-  return <PostEvidence of={detail.context as PostContext} />;
-}
-
-function ReviewEvidence({ of }: { of: ReviewContext }) {
-  const phrases = [...of.evidence.map((item) => item.quote), ...of.signals.map((item) => item.matched)];
+  if (detail.item.type !== "review_reply") return <PostEvidence of={detail.context as PostContext} />;
+  const review = detail.context as Decided;
   return (
     <>
-      <p className="flex flex-wrap items-baseline gap-x-3 text-quiet">
-        <Stars rating={of.rating} />
-        {of.author}, {showDate(of.posted_at)}
-      </p>
-      <blockquote className="mt-2 text-lg leading-relaxed">
-        {of.text ? (
-          <Highlighted text={of.text} phrases={phrases} />
-        ) : (
-          <span className="text-quiet">Rating only, no text</span>
-        )}
-      </blockquote>
-      <Facts
-        rows={[
-          ["Why", of.reason],
-          ["Theme", plain(of.theme)],
-          ["Decided by", DECIDED_BY[of.decided_by] ?? of.decided_by],
-        ]}
-      />
+      <ReviewEvidence of={review} />
+      <details className="mt-5 border-t border-line pt-3">
+        <summary className="font-semibold">How this was decided</summary>
+        <div className="mt-3">
+          <HowDecided of={review} />
+        </div>
+      </details>
     </>
   );
+}
+
+const PROOF: Record<string, string> = {
+  official_name: "Client record, name",
+  official_address: "Client record, address",
+  official_status: "Client record, status",
+  signs_of_activity: "Still active because",
+  agreeing: "Same as the main listing",
+  disagreeing: "Not the same",
+  primary: "Listing to keep",
+  other_faults: "Other faults on this copy",
+  reviews_to_keep: "Reviews on this copy",
+  photo_count: "Photos",
+  last_photo_date: "Last photo",
+};
+
+/** The facts a finding rests on, as the audit saved them. */
+export function proofOf(evidence: Record<string, unknown>): [string, string][] {
+  return Object.entries(evidence)
+    .filter(([name]) => !["verdict", "reason"].includes(name)) // "How we know" already says both
+    .filter(([, value]) => value !== null && String(value) !== "")
+    .map(([name, value]) => [PROOF[name] ?? plain(name), sayValue(name, value)]);
+}
+
+function sayValue(name: string, value: unknown): string {
+  if (name.endsWith("_date")) return showDate(String(value));
+  return capital(Array.isArray(value) ? value.join("; ") : String(value));
 }
 
 function FixEvidence({ of }: { of: FixContext }) {
@@ -147,6 +81,7 @@ function FixEvidence({ of }: { of: FixContext }) {
         rows={[
           ["How we know", of.method],
           ["Listing", of.listing_id ?? "None found"],
+          ...proofOf(of.evidence ?? {}),
         ]}
       />
     </>

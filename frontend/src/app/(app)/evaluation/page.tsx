@@ -10,6 +10,9 @@ import { useFilters } from "@/lib/session";
 
 type Gate = { name: string; passed: boolean; value: string; required: string };
 type Matrix = Record<string, Record<string, number>>;
+type Scores = { precision: number | null; recall: number | null; f1: number | null };
+type PerClass = Scores & { right: number; expected: number; predicted: number };
+type FalseSafe = { count: number; of: number; rate: number | null; items: string[] };
 
 const SUITES: Record<string, string> = {
   listings: "Listing audit against the 17 labelled listings",
@@ -63,10 +66,13 @@ export default function EvaluationPage() {
 }
 
 function Result({ detail }: { detail: Schemas["EvaluationDetail"] }) {
-  const { evaluation, results } = detail;
+  const { evaluation, results, previous, changes } = detail;
   const metrics = evaluation.metrics as {
     notes?: string[];
     confusion?: Matrix;
+    classes?: Record<string, PerClass>;
+    averages?: { macro: Scores; weighted: Scores };
+    false_safe?: FalseSafe;
     texts?: number;
     texts_right?: number;
     unlabelled_differences?: string[];
@@ -75,14 +81,18 @@ function Result({ detail }: { detail: Schemas["EvaluationDetail"] }) {
   const models = Object.entries(evaluation.models);
   return (
     <>
+      {evaluation.stage && <Stage stage={evaluation.stage} suite={evaluation.suite} />}
       <div className="panel">
         <p className="flex flex-wrap items-center gap-3 text-lg font-semibold">
           {SUITES[evaluation.suite] ?? plain(evaluation.suite)}
           <Tag tone={evaluation.passed ? "leaf" : "alarm"}>{evaluation.passed ? "Passed" : "Not passed"}</Tag>
         </p>
         <p className="mt-1 text-quiet">
-          Dataset {evaluation.dataset_version}. Estimated cost {showCost(evaluation.cost_usd)}.
+          Dataset {evaluation.dataset_version}
+          {evaluation.label_version && `, labels ${evaluation.label_version}`}. Estimated cost {showCost(evaluation.cost_usd)}.
           {models.length > 0 && ` Models: ${models.map(([task, model]) => `${plain(task)}, ${model}`).join("; ")}.`}
+          {Object.keys(evaluation.prompt_versions).length > 0 &&
+            ` Prompts: ${[...new Set(Object.values(evaluation.prompt_versions))].join(", ")}.`}
         </p>
         <table className="grid-table mt-5">
           <thead>
@@ -116,6 +126,29 @@ function Result({ detail }: { detail: Schemas["EvaluationDetail"] }) {
       {metrics.confusion && (
         <Section title={`Decisions: ${metrics.texts_right} of ${count(metrics.texts ?? 0, "distinct text")} right`}>
           <Confusion matrix={metrics.confusion} />
+        </Section>
+      )}
+      {metrics.false_safe && <RiskMarkedSafe of={metrics.false_safe} results={results} />}
+      {metrics.classes && metrics.averages && <PerDecision classes={metrics.classes} averages={metrics.averages} />}
+      {previous && results.length > 0 && (
+        <Section title={`Since the run before, on ${showTime(previous.created_at)}`}>
+          {changes.length === 0 ? (
+            <p className="text-quiet">Every text that is in both runs got the same decision.</p>
+          ) : (
+            <ul className="panel grid gap-2">
+              {changes.map((change) => (
+                <li key={change.item_id} className="flex flex-wrap items-center gap-2">
+                  <strong>{change.item_id}</strong>
+                  <LaneTag lane={change.before} /> became <LaneTag lane={change.after} />
+                  {change.expected && (
+                    <span className="text-quiet">
+                      {change.after === change.expected ? "Now right" : change.before === change.expected ? "Now wrong" : "Wrong both times"}
+                    </span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
         </Section>
       )}
 
@@ -165,6 +198,94 @@ function Result({ detail }: { detail: Schemas["EvaluationDetail"] }) {
         </Section>
       )}
     </>
+  );
+}
+
+/** A set can only be seen for the first time once. Every later score is a check for damage, not a new test. */
+function Stage({ stage, suite }: { stage: string; suite: string }) {
+  if (stage === "first_contact") {
+    return (
+      <p className="mb-4 border-l-4 border-leaf bg-leaf-soft px-4 py-3">
+        <strong>First contact.</strong> The system had never seen these texts. This is the only score that says something about
+        new reviews, and it is kept as it was.
+      </p>
+    );
+  }
+  return (
+    <p className="mb-4 border-l-4 border-pulp bg-pulp-soft px-4 py-3 text-pulp-ink">
+      <strong>Regression run.</strong>{" "}
+      {suite === "practice" ? "These texts were known while the system was designed." : "These texts have been scored before."} The
+      result shows whether a change broke something. It does not show how the system handles new reviews.
+    </p>
+  );
+}
+
+function RiskMarkedSafe({ of, results }: { of: FalseSafe; results: Schemas["EvaluationResult"][] }) {
+  const missed = results.filter((row) => of.items.includes(row.item_id));
+  return (
+    <Section title={`Risky reviews marked as safe: ${of.count} of ${of.of}`}>
+      <p className="max-w-prose text-quiet">
+        Reviews that needed a person, and were given a standard reply instead. This is the most serious kind of mistake, and
+        overall accuracy can hide it. There is no pass mark, because the results were known before one could be chosen.
+      </p>
+      {missed.length > 0 && (
+        <ul className="mt-3 grid gap-2">
+          {missed.map((row) => (
+            <li key={row.item_id} className="border-l-4 border-alarm bg-white px-4 py-2">
+              {String(row.detail.text ?? row.item_id)}
+            </li>
+          ))}
+        </ul>
+      )}
+    </Section>
+  );
+}
+
+const score = (value: number | null) => (value === null ? "Nothing to measure" : `${Math.round(value * 100)}%`);
+
+function PerDecision({ classes, averages }: { classes: Record<string, PerClass>; averages: Record<string, Scores> }) {
+  return (
+    <Section title="Each decision on its own">
+      <TableBox>
+        <table className="grid-table min-w-160">
+          <thead>
+            <tr>
+              <th>Decision</th>
+              <th className="num">Precision: right when it said so</th>
+              <th className="num">Recall: found of those there</th>
+              <th className="num">F1</th>
+            </tr>
+          </thead>
+          <tbody>
+            {DECISIONS.filter((name) => classes[name]).map((name) => {
+              const row = classes[name]!;
+              return (
+                <tr key={name}>
+                  <td>{LANES[name]}</td>
+                  <td className="num">
+                    {score(row.precision)} <span className="text-quiet">{`${row.right} of ${row.predicted}`}</span>
+                  </td>
+                  <td className="num">
+                    {score(row.recall)} <span className="text-quiet">{`${row.right} of ${row.expected}`}</span>
+                  </td>
+                  <td className="num">{score(row.f1)}</td>
+                </tr>
+              );
+            })}
+            {Object.entries({ macro: "Average, each decision counts the same", weighted: "Average, by number of texts" }).map(
+              ([key, label]) => (
+                <tr key={key} className="font-semibold">
+                  <td>{label}</td>
+                  <td className="num">{score(averages[key]?.precision ?? null)}</td>
+                  <td className="num">{score(averages[key]?.recall ?? null)}</td>
+                  <td className="num">{score(averages[key]?.f1 ?? null)}</td>
+                </tr>
+              ),
+            )}
+          </tbody>
+        </table>
+      </TableBox>
+    </Section>
   );
 }
 

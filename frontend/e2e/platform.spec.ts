@@ -16,6 +16,7 @@ async function run(page: Page, parts: string[]) {
   for (const part of ["Listings", "Reviews", "Content"]) {
     await form.getByLabel(part, { exact: true }).setChecked(parts.includes(part));
   }
+  await expect(card(page, "Runs").getByRole("row").nth(1)).toBeVisible(); // the list has loaded
   const before = await card(page, "Runs").getByRole("row").count();
   await form.getByRole("button", { name: "Start run" }).click();
   await expect(card(page, "Runs").getByRole("row")).toHaveCount(before + 1);
@@ -67,10 +68,13 @@ test("generate posts and see them on the calendar", async ({ page }) => {
   await expect(card(page, "Left out, and why")).toContainText("No content was invented");
 });
 
-test("see what the AI cost, by task and by model", async ({ page }) => {
+test("see what the AI cost, by workflow, by task and by model", async ({ page }) => {
   await signIn(page);
   await go(page, "Operations");
   const cost = card(page, "AI cost, last 30 days");
+  await expect(cost.getByText("100 replies cost")).toBeVisible();
+  await expect(cost.getByRole("row", { name: /^Replies/ })).toContainText("$0.");
+  await cost.getByRole("button", { name: "By task" }).click();
   await expect(cost.getByRole("row", { name: /Draft reply/ })).toContainText("$0.");
   await expect(cost.getByRole("row", { name: /^Total/ })).toContainText("$0.");
   await expect(cost).toContainText("Estimated from token counts");
@@ -97,5 +101,5 @@ test("admin screens stay hidden from a CSM", async ({ page }) => {
   await go(page, "Settings");
   await expect(page.getByText("Test viewer")).toBeVisible();
   await go(page, "Evaluation");
-  await expect(page.getByText("Nothing measured yet")).toBeVisible();
+  await expect(page.getByLabel("Evaluation")).toBeVisible();
 });

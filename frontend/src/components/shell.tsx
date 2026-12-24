@@ -3,7 +3,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 
 import { Mark } from "@/components/mark";
 import { api } from "@/lib/api";
@@ -28,6 +28,10 @@ export function Shell({ children }: { children: ReactNode }) {
   const queries = useQueryClient();
   const filters = useFilters();
   const client = filters.get("client");
+  const current = useRef<HTMLAnchorElement>(null);
+  useEffect(() => {
+    current.current?.scrollIntoView({ block: "nearest", inline: "nearest" }); // the menu scrolls sideways on a phone
+  }, [path]);
   const signOut = useMutation({
     mutationFn: () => api.post("/auth/logout"),
     onSettled: () => {
@@ -66,6 +70,7 @@ export function Shell({ children }: { children: ReactNode }) {
             return (
               <Link
                 key={page.href}
+                ref={here ? current : undefined}
                 href={client ? `${page.href}?client=${client}` : page.href}
                 aria-current={here ? "page" : undefined}
                 className={`rounded-md px-2.5 py-1.5 whitespace-nowrap ${
@@ -78,10 +83,11 @@ export function Shell({ children }: { children: ReactNode }) {
           })}
         </nav>
         <div className="flex items-center justify-between gap-3 px-2 lg:mt-auto lg:block">
-          <p>
+          <Link href="/account" className="block rounded-md underline-offset-3 hover:underline">
+            <span className="sr-only">Your account: </span>
             {me.name}
             <span className="block text-[13px] text-white/70">{me.email}</span>
-          </p>
+          </Link>
           <button type="button" onClick={() => signOut.mutate()} className="underline underline-offset-3 lg:mt-2">
             Sign out
           </button>

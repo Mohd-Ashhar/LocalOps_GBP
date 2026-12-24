@@ -63,6 +63,7 @@ def test_every_route_refuses_the_wrong_client(world):
     other_item = item_id(world, "r-other")
     other_run = admin.get("/api/v1/runs?client_id=T2").json()[0]["id"]
     ids = {"item_id": other_item, "run_id": other_run, "client_id": "T2", "filename": "listing_audit.csv"}
+    ids["review_id"] = "r-other"
     bodies = {
         "/work-items/{item_id}/actions": {"action": "approve", "version_no": 1},
         "/work-items/{item_id}/check": {"payload": {"text": "Hi"}},
@@ -310,6 +311,25 @@ def test_an_evaluation_shows_what_changed_since_the_one_before(world):
     assert page["changes"] == [{"item_id": "C-1", "expected": None, "before": "needs_human", "after": "auto_approve"}]
     first = admin.get(f"/api/v1/evaluations/{oldest['id']}").json()
     assert (first["previous"], first["changes"]) == (None, [])
+
+
+def test_an_old_evaluation_shows_the_newer_figures_from_its_own_predictions(world):
+    saved = {"confusion": {}, "notes": ["Kept"]}
+    with world() as session:
+        run = EvalRun(suite="challenge", dataset_version="v", models={}, prompt_versions={}, gates=[], passed=False)
+        run.metrics = saved
+        session.add(run)
+        session.flush()
+        for item, actual in (("C-1", "auto_approve"), ("C-2", "needs_human")):
+            session.add(
+                EvalResult(eval_run_id=run.id, item_id=item, expected="needs_human", actual=actual, detail={})
+            )
+        run_id = run.id
+    metrics = sign_in("admin").get(f"/api/v1/evaluations/{run_id}").json()["evaluation"]["metrics"]
+    assert metrics["false_safe"] == {"count": 1, "of": 2, "rate": 0.5, "items": ["C-1"]}
+    assert (metrics["texts_right"], metrics["notes"]) == (1, ["Kept"])
+    with world() as session:
+        assert session.get(EvalRun, run_id).metrics == saved
 
 
 def test_settings_show_rules_but_no_secrets(world):

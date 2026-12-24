@@ -180,6 +180,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/reviews/{review_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Review
+         * @description Everything behind one decision, also for reviews that already have a reply.
+         */
+        get: operations["read_review_api_v1_reviews__review_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/content": {
         parameters: {
             query?: never;
@@ -665,6 +685,12 @@ export interface components {
             escalated: number;
             /** With Problems */
             with_problems: number;
+            /** Not Checked */
+            not_checked: number;
+            /** Open Fixes */
+            open_fixes: number;
+            /** Serious Fixes */
+            serious_fixes: number;
             /** Average Score */
             average_score: number | null;
             last_run: components["schemas"]["LastRun"] | null;
@@ -859,6 +885,38 @@ export interface components {
             /** Average Hours To Approval */
             average_hours_to_approval: number | null;
         };
+        /**
+         * FieldComparison
+         * @description One listing field against the official record, with the reason for the verdict.
+         */
+        FieldComparison: {
+            /** Field */
+            field: string;
+            /**
+             * Verdict
+             * @enum {string}
+             */
+            verdict: "same" | "equivalent" | "different" | "missing" | "not_applicable";
+            /** Listing Value */
+            listing_value: string;
+            /** Official Value */
+            official_value: string;
+            /**
+             * Reason
+             * @default
+             */
+            reason: string;
+            /**
+             * Listing Plain
+             * @default
+             */
+            listing_plain: string;
+            /**
+             * Official Plain
+             * @default
+             */
+            official_plain: string;
+        };
         /** FindingOut */
         FindingOut: {
             /** Work Item Id */
@@ -876,6 +934,10 @@ export interface components {
             suggested_fix: string;
             /** Method */
             method: string;
+            /** Evidence */
+            evidence: {
+                [key: string]: unknown;
+            };
             /** Confirm With Client */
             confirm_with_client: boolean;
         };
@@ -906,6 +968,8 @@ export interface components {
             buttons: components["schemas"]["Cta"][];
             /** Allowed Actions */
             allowed_actions: string[];
+            /** Escalation Owner */
+            escalation_owner: string | null;
             /** Versions */
             versions: components["schemas"]["VersionOut"][];
             /** Events */
@@ -975,6 +1039,8 @@ export interface components {
              */
             id: string;
             status: components["schemas"]["RunStatus"];
+            /** Error */
+            error: string | null;
             /**
              * As Of
              * Format: date
@@ -1009,9 +1075,7 @@ export interface components {
                 [key: string]: number | null;
             };
             /** Comparison */
-            comparison: {
-                [key: string]: unknown;
-            }[];
+            comparison: components["schemas"]["FieldComparison"][];
             /** Findings */
             findings: components["schemas"]["FindingOut"][];
         };
@@ -1103,6 +1167,8 @@ export interface components {
             clients: components["schemas"]["ClientOverview"][];
             /** Attention */
             attention: components["schemas"]["ItemSummary"][];
+            /** Decisions */
+            decisions: components["schemas"]["RecentDecision"][];
             /** Waiting By Type */
             waiting_by_type: {
                 [key: string]: number;
@@ -1132,6 +1198,59 @@ export interface components {
             /** Message */
             message: string;
         };
+        /** QuoteOut */
+        QuoteOut: {
+            /** Intent */
+            intent: string;
+            /** Quote */
+            quote: string;
+        };
+        /**
+         * ReadingOut
+         * @description What the model reported in one reading. The decision beside it was worked out by code.
+         */
+        ReadingOut: {
+            /** Task */
+            task: string;
+            /** Model */
+            model: string;
+            /** Prompt Version */
+            prompt_version: string;
+            decision: components["schemas"]["Decision"] | null;
+            /** Intents */
+            intents: string[];
+            /** Certainty */
+            certainty: string;
+            /** Uncertainty Reason */
+            uncertainty_reason: string | null;
+            /** Summary */
+            summary: string;
+            /** Evidence */
+            evidence: components["schemas"]["QuoteOut"][];
+        };
+        /** RecentDecision */
+        RecentDecision: {
+            /**
+             * Item Id
+             * Format: uuid
+             */
+            item_id: string;
+            /** Client Id */
+            client_id: string;
+            /** Title */
+            title: string;
+            /** Action */
+            action: string;
+            /** User */
+            user: string;
+            /** Reason */
+            reason: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
         /** RequestPreview */
         RequestPreview: {
             /**
@@ -1151,6 +1270,62 @@ export interface components {
             steps: string[];
             /** Notes */
             notes: string[];
+        };
+        /** ReviewDetail */
+        ReviewDetail: {
+            /** Review Id */
+            review_id: string;
+            /** Client Id */
+            client_id: string;
+            /** Location Id */
+            location_id: string;
+            /** Location Name */
+            location_name: string;
+            /** Rating */
+            rating: number;
+            /** Text */
+            text: string;
+            /** Author */
+            author: string;
+            /**
+             * Posted At
+             * Format: date-time
+             */
+            posted_at: string;
+            /** Replied */
+            replied: boolean;
+            decision: components["schemas"]["Decision"];
+            /** Theme */
+            theme: string;
+            /** Intents */
+            intents: string[];
+            /** Reason */
+            reason: string;
+            /** Decided By */
+            decided_by: string;
+            /** Work Item Id */
+            work_item_id: string | null;
+            work_item_status: components["schemas"]["WorkItemStatus"] | null;
+            risk_level: components["schemas"]["RiskLevel"] | null;
+            /** Language */
+            language: string;
+            /** Evidence */
+            evidence: components["schemas"]["QuoteOut"][];
+            /** Signals */
+            signals: components["schemas"]["SignalOut"][];
+            trace: components["schemas"]["TraceOut"];
+            /** Model */
+            model: string | null;
+            /** Prompt Version */
+            prompt_version: string | null;
+            /** Reused */
+            reused: boolean;
+            /**
+             * As Of
+             * Format: date
+             */
+            as_of: string;
+            reply: components["schemas"]["SavedReply"] | null;
         };
         /** ReviewOut */
         ReviewOut: {
@@ -1199,6 +1374,12 @@ export interface components {
                 [key: string]: number;
             };
         };
+        /**
+         * RiskLevel
+         * @description How serious the event behind a review is. Separate from the decision, which is what to do about it.
+         * @enum {string}
+         */
+        RiskLevel: "high" | "medium" | "low";
         /**
          * Role
          * @enum {string}
@@ -1268,6 +1449,18 @@ export interface components {
          * @enum {string}
          */
         RunStatus: "queued" | "running" | "succeeded" | "partial" | "failed" | "cancelled";
+        /** SavedReply */
+        SavedReply: {
+            /** Text */
+            text: string;
+            /**
+             * Check
+             * @enum {string}
+             */
+            check: "passed" | "problems" | "not_checked";
+            /** Problems */
+            problems: components["schemas"]["ProblemOut"][];
+        };
         /** SessionsEnded */
         SessionsEnded: {
             /** Ended */
@@ -1308,6 +1501,18 @@ export interface components {
             /** Password */
             password: string;
         };
+        /** SignalOut */
+        SignalOut: {
+            /** Intent */
+            intent: string;
+            /**
+             * Strength
+             * @enum {string}
+             */
+            strength: "strong" | "weak";
+            /** Matched */
+            matched: string;
+        };
         /** StepOut */
         StepOut: {
             /** Step Key */
@@ -1341,6 +1546,24 @@ export interface components {
             ai_configured: boolean;
             /** Exports */
             exports: string[];
+        };
+        /**
+         * TraceOut
+         * @description How a decision was reached. Empty for reviews that were read before this was recorded.
+         */
+        TraceOut: {
+            /**
+             * Readings
+             * @default []
+             */
+            readings: components["schemas"]["ReadingOut"][];
+            /**
+             * Doubts
+             * @default []
+             */
+            doubts: string[];
+            /** Conflict */
+            conflict?: string | null;
         };
         /**
          * UnitCost
@@ -1445,6 +1668,8 @@ export interface components {
             problems: components["schemas"]["ProblemOut"][];
             /** Created By */
             created_by: string;
+            /** By Person */
+            by_person: boolean;
             /**
              * Created At
              * Format: date-time
@@ -1726,6 +1951,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReviewsPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_review_api_v1_reviews__review_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                review_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewDetail"];
                 };
             };
             /** @description Validation Error */

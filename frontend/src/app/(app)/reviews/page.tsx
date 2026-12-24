@@ -3,8 +3,9 @@
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 
-import { Stars } from "@/components/evidence";
+import { Stars } from "@/components/facts";
 import { Download, TableBox, Tabs } from "@/components/parts";
+import { ReviewPanel } from "@/components/review-panel";
 import { Button, Empty, Failed, LaneTag, Loading, PageHead } from "@/components/ui";
 import { api, query, type Schemas } from "@/lib/api";
 import { LANES, plain, showDate, STATUSES } from "@/lib/format";
@@ -89,7 +90,12 @@ export default function ReviewsPage() {
                       <LaneTag lane={review.decision} />
                       <span className="mt-1 block text-quiet">{plain(review.theme)}</span>
                     </td>
-                    <td>{review.reason}</td>
+                    <td>
+                      {review.reason}
+                      <Button look="link" className="block py-0!" onClick={() => set({ review: review.review_id })}>
+                        See the evidence
+                      </Button>
+                    </td>
                     <td>
                       {review.work_item_id ? (
                         <Link
@@ -120,6 +126,7 @@ export default function ReviewsPage() {
           </div>
         </>
       )}
+      <ReviewPanel id={get("review")} client={client} onClose={() => set({ review: null })} />
     </>
   );
 }

@@ -7,7 +7,8 @@ import { DraftCheck, SavedCheck } from "@/components/check-state";
 import { Evidence } from "@/components/evidence";
 import { Button, Failed, LaneTag, Loading, ReasonDialog, StatusTag } from "@/components/ui";
 import { api, ApiError, type ItemDetail, type Schemas } from "@/lib/api";
-import { plain, showDate, showTime, TYPES } from "@/lib/format";
+import { compareWords } from "@/lib/diff";
+import { DID, plain, showDate, showTime, TYPES } from "@/lib/format";
 
 type Payload = Record<string, string>;
 type Action = Schemas["ActionIn"]["action"];
@@ -59,6 +60,7 @@ export function ItemView({ id, onNext, onClose }: { id: string; onNext: () => vo
 
   const { item } = data;
   const can = (action: string) => data.allowed_actions.includes(action);
+  const rejection = data.events.find((event) => event.action === "reject");
   const saved = data.payload as Payload;
   const current = draft ?? saved;
   const edited = draft !== null && Object.keys(draft).some((name) => draft[name] !== saved[name]);
@@ -126,10 +128,16 @@ export function ItemView({ id, onNext, onClose }: { id: string; onNext: () => vo
           {data.needs_confirmation && item.status === "PENDING_REVIEW" && (
             <p className="mt-4 bg-pulp-soft px-3 py-2 text-pulp-ink">{data.needs_confirmation}</p>
           )}
-          {item.lane === "escalate_now" && item.status === "ESCALATED" && (
+          {item.status === "ESCALATED" && (
             <p className="mt-4 bg-alarm-soft px-3 py-2 text-alarm">
-              Hold this reply until the escalation owner has cleared it.
+              Hold this until {data.escalation_owner ? <strong>{data.escalation_owner}</strong> : "the escalation owner"} has
+              cleared it.
               {!can("approve") && " Only an admin can approve or reject it."}
+            </p>
+          )}
+          {item.status === "REJECTED" && rejection && (
+            <p className="mt-4 bg-paper px-3 py-2">
+              {rejection.user} rejected this: &ldquo;{rejection.reason}&rdquo;
             </p>
           )}
           {change.error && <Failed error={change.error} />}
@@ -192,6 +200,7 @@ export function ItemView({ id, onNext, onClose }: { id: string; onNext: () => vo
         </section>
       </div>
 
+      <Changed detail={data} />
       <GoogleRequest detail={data} />
       <History detail={data} />
 
@@ -317,6 +326,30 @@ function Editor({
   );
 }
 
+const TEXT_OF = (payload: Record<string, unknown>) => String(payload.text ?? payload.suggested_fix ?? "");
+
+/** What a person made of the AI's text. The first version is kept, whatever happens to the item. */
+function Changed({ detail }: { detail: ItemDetail }) {
+  const now = detail.versions[0];
+  const before = detail.versions.find((version) => !version.by_person);
+  if (!now?.by_person || !before || TEXT_OF(now.payload) === TEXT_OF(before.payload)) return null;
+  return (
+    <details className="border-t border-line px-5 py-4">
+      <summary className="font-display text-lg font-semibold">What {now.created_by} changed</summary>
+      <p className="mt-2 max-w-prose leading-relaxed">
+        {compareWords(TEXT_OF(before.payload), TEXT_OF(now.payload)).map((piece, index) => (
+          <span key={index}>
+            {piece.change === "removed" && <del className="text-alarm">{piece.words}</del>}
+            {piece.change === "added" && <ins className="bg-leaf-soft font-medium text-leaf">{piece.words}</ins>}
+            {piece.change === "same" && piece.words}{" "}
+          </span>
+        ))}
+      </p>
+      <p className="mt-2 text-quiet">Crossed out: only in the first version. Underlined: written by a person.</p>
+    </details>
+  );
+}
+
 function GoogleRequest({ detail }: { detail: ItemDetail }) {
   const { request, published_at: published } = detail;
   const decided = ["APPROVED", "PUBLISHED_SIMULATED"].includes(detail.item.status);
@@ -352,22 +385,6 @@ function GoogleRequest({ detail }: { detail: ItemDetail }) {
     </details>
   );
 }
-
-const DID: Record<string, string> = {
-  created: "proposed this",
-  regenerated: "proposed a new version",
-  superseded: "closed this",
-  edit: "edited it",
-  recheck: "asked for the AI check again",
-  accept_unchecked: "accepted the text without the AI check",
-  approve: "approved it",
-  reject: "rejected it",
-  ask: "asked a question",
-  answer: "answered",
-  escalate: "escalated it",
-  reopen: "reopened it",
-  publish: "published it (simulated)",
-};
 
 function History({ detail }: { detail: ItemDetail }) {
   return (

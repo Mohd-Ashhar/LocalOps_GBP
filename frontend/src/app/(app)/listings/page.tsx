@@ -3,6 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 
+import { proofOf } from "@/components/evidence";
 import { Download, Meter } from "@/components/parts";
 import { Questions } from "@/components/questions";
 import { Empty, Failed, LaneTag, Loading, PageHead, Tag } from "@/components/ui";
@@ -11,7 +12,6 @@ import { count, plain } from "@/lib/format";
 import { useFilters } from "@/lib/session";
 
 type Listing = Schemas["ListingOut"];
-type Compared = { field: string; listing_value: string; official_value: string; verdict: string; reason: string };
 type Formula = {
   graded: Record<string, number>;
   pass_fail: Record<string, number>;
@@ -99,8 +99,12 @@ export default function ListingsPage() {
   );
 }
 
+/** The form that was really compared, once spelling, abbreviations and number formats are taken out. */
+const ComparedAs = ({ line, plain }: { line: Listing["comparison"][number]; plain?: string }) =>
+  plain && line.verdict !== "same" ? <span className="block text-[13px] text-quiet">Compared as {plain}</span> : null;
+
 function ListingDetail({ row, formula, client }: { row: Listing; formula: Formula; client: string | null }) {
-  const compared = row.comparison as Compared[];
+  const compared = row.comparison;
   const worth = { ...formula.graded, ...formula.pass_fail };
   return (
     <article className="panel min-w-0" aria-label={row.location_name}>
@@ -120,6 +124,11 @@ function ListingDetail({ row, formula, client }: { row: Listing; formula: Formul
               </p>
               <p className="mt-1 max-w-prose">{finding.suggested_fix}</p>
               <p className="text-quiet">{finding.method}</p>
+              {proofOf(finding.evidence).map(([name, value]) => (
+                <p key={name} className="text-quiet">
+                  {name}: {value}
+                </p>
+              ))}
               {finding.work_item_id && (
                 <Link
                   href={`/approvals${query({ client, type: "fixes", item: finding.work_item_id })}`}
@@ -152,8 +161,12 @@ function ListingDetail({ row, formula, client }: { row: Listing; formula: Formul
                     <td className="text-quiet">{FIELDS[line.field] ?? plain(line.field)}</td>
                     <td className="max-w-64 break-words">
                       {off && line.listing_value ? <mark className="marked">{line.listing_value}</mark> : line.listing_value || "Empty"}
+                      <ComparedAs line={line} plain={line.listing_plain} />
                     </td>
-                    <td className="max-w-64 break-words">{line.official_value || "Empty"}</td>
+                    <td className="max-w-64 break-words">
+                      {line.official_value || "Empty"}
+                      <ComparedAs line={line} plain={line.official_plain} />
+                    </td>
                     <td>
                       <span className={off ? "font-semibold" : "text-quiet"}>{VERDICTS[line.verdict] ?? plain(line.verdict)}</span>
                       {line.reason && <span className="block text-quiet">{line.reason}</span>}

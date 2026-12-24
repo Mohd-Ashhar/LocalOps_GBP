@@ -1,13 +1,14 @@
 """What the engines found: listings, reviews and planned content."""
 
-from typing import Annotated
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Query
-from sqlalchemy import func, select
+from sqlalchemy import Select, func, select
 from sqlalchemy.orm import Session
 
 from localops.api.access import Access, Db
-from localops.api.routes.work_items import with_details
+from localops.api.errors import not_found
+from localops.api.routes.work_items import check_state, with_details
 from localops.api.schemas import (
     AdvisoryOut,
     CalendarPost,
@@ -17,9 +18,13 @@ from localops.api.schemas import (
     ListingOut,
     ListingsPage,
     OfferOut,
+    ProblemOut,
+    ReviewDetail,
     ReviewOut,
     ReviewsPage,
+    SavedReply,
 )
+from localops.approvals.queue import current_version
 from localops.content.offers import parse_offer
 from localops.db.models import (
     AdvisoryRow,
@@ -32,7 +37,9 @@ from localops.db.models import (
     PostExclusion,
     ReviewAnalysis,
     ReviewRow,
+    WorkflowRun,
     WorkItem,
+    WorkItemVersion,
 )
 from localops.domain.enums import Decision, Part, WorkItemStatus, WorkItemType
 from localops.domain.models import Offer
@@ -113,18 +120,7 @@ def reviews(
     limit: Annotated[int, Query(ge=1, le=500)] = 100,
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> ReviewsPage:
-    ids = access.narrow(client_id)
-    runs = latest_runs(session, Part.REVIEWS, ids)
-    query = (
-        select(ReviewAnalysis, ReviewRow, LocationRow.name, WorkItem)
-        .join(ReviewRow, ReviewRow.review_id == ReviewAnalysis.review_id)
-        .join(LocationRow, LocationRow.location_id == ReviewAnalysis.location_id)
-        .outerjoin(
-            WorkItem,
-            (WorkItem.subject_key == ReviewAnalysis.review_id) & (WorkItem.type == WorkItemType.REVIEW_REPLY),
-        )
-        .where(ReviewAnalysis.run_id.in_(runs))
-    )
+    query = _latest_analyses(session, access.narrow(client_id))
     if location_id:
         query = query.where(ReviewAnalysis.location_id == location_id)
     if replied is not None:
@@ -143,29 +139,65 @@ def reviews(
         query.order_by(ReviewRow.posted_at.desc(), ReviewRow.review_id).limit(limit).offset(offset)
     )
     return ReviewsPage(
-        reviews=[
-            ReviewOut(
-                review_id=review.review_id,
-                client_id=analysis.client_id,
-                location_id=analysis.location_id,
-                location_name=name,
-                rating=review.rating,
-                text=review.text,
-                author=review.author,
-                posted_at=review.posted_at,
-                replied=review.replied,
-                decision=analysis.decision,
-                theme=analysis.primary_theme,
-                intents=analysis.intents,
-                reason=analysis.reason,
-                decided_by=analysis.decided_by,
-                work_item_id=item.id if item else None,
-                work_item_status=item.status if item else None,
-            )
-            for analysis, review, name, item in rows
-        ],
+        reviews=[ReviewOut(**_review(*row)) for row in rows],
         total=total,
         counts=counts,
+    )
+
+
+def _latest_analyses(session: Session, client_ids: list[str]) -> Select[Any]:
+    """Each review with its newest analysis, its location, and its reply if one was proposed."""
+    is_reply = (WorkItem.subject_key == ReviewAnalysis.review_id) & (WorkItem.type == WorkItemType.REVIEW_REPLY)
+    return (
+        select(ReviewAnalysis, ReviewRow, LocationRow.name, WorkItem)
+        .join(ReviewRow, ReviewRow.review_id == ReviewAnalysis.review_id)
+        .join(LocationRow, LocationRow.location_id == ReviewAnalysis.location_id)
+        .outerjoin(WorkItem, is_reply)
+        .where(ReviewAnalysis.run_id.in_(latest_runs(session, Part.REVIEWS, client_ids)))
+    )
+
+
+def _review(analysis: ReviewAnalysis, review: ReviewRow, location_name: str, item: WorkItem | None) -> dict[str, Any]:
+    from_review = ("review_id", "rating", "text", "author", "posted_at", "replied")
+    from_analysis = ("client_id", "location_id", "decision", "intents", "reason", "decided_by")
+    return {
+        **{column: getattr(review, column) for column in from_review},
+        **{column: getattr(analysis, column) for column in from_analysis},
+        "location_name": location_name,
+        "theme": analysis.primary_theme,
+        "work_item_id": item.id if item else None,
+        "work_item_status": item.status if item else None,
+    }
+
+
+@router.get("/reviews/{review_id}")
+def read_review(session: Db, access: Access, review_id: str) -> ReviewDetail:
+    """Everything behind one decision, also for reviews that already have a reply."""
+    owner = session.scalar(select(ReviewAnalysis.client_id).where(ReviewAnalysis.review_id == review_id).limit(1))
+    if owner is None:
+        raise not_found("This review")
+    access.require(owner, "This review")
+    row = session.execute(
+        _latest_analyses(session, [owner]).where(ReviewAnalysis.review_id == review_id)
+    ).one_or_none()
+    if row is None:
+        raise not_found("This review")
+    analysis, _, _, item = row
+    same = ("risk_level", "language", "evidence", "trace", "model", "prompt_version", "reused")
+    return ReviewDetail(
+        **_review(*row),
+        **{column: getattr(analysis, column) for column in same},
+        signals=analysis.rule_signals,
+        as_of=session.get_one(WorkflowRun, analysis.run_id).as_of,
+        reply=_saved_reply(current_version(session, item)) if item else None,
+    )
+
+
+def _saved_reply(version: WorkItemVersion) -> SavedReply:
+    return SavedReply(
+        text=version.payload["text"],
+        check=check_state(version),
+        problems=[ProblemOut(**problem) for problem in version.problems],
     )
 
 

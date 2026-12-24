@@ -97,8 +97,9 @@ test("rejecting a listing fix needs a reason, which is kept", async ({ page }) =
   await dialog.getByRole("textbox").fill("The client is changing this number next week");
   await dialog.getByRole("button", { name: "Reject" }).click();
   await expect(page.getByRole("article").getByText("Rejected", { exact: true })).toBeVisible();
+  await expect(page.getByText("Test csm rejected this: “The client is changing this number next week”")).toBeVisible();
   await page.getByText("History (2 events)").click();
-  await expect(page.getByText("The client is changing this number next week")).toBeVisible();
+  await expect(page.getByRole("article").getByRole("listitem").filter({ hasText: "next week" })).toBeVisible();
 });
 
 test("only an admin can clear an escalated review", async ({ page }) => {

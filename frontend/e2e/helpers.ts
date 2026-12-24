@@ -1,9 +1,9 @@
 import { expect, type Page } from "@playwright/test";
 
-export async function signIn(page: Page, role: "admin" | "csm" | "viewer" = "csm") {
+export async function signIn(page: Page, role: "admin" | "csm" | "viewer" | "leaver" = "csm", password = "browser-test-only") {
   await page.goto("/login");
   await page.getByLabel("Email").fill(`${role}@example.test`);
-  await page.getByLabel("Password").fill("browser-test-only");
+  await page.getByLabel("Password").fill(password);
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
 }

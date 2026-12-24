@@ -3,7 +3,7 @@
 import { useEffect, useRef, type ButtonHTMLAttributes, type ReactNode } from "react";
 
 import { ApiError } from "@/lib/api";
-import { LANES, plain, STATUSES } from "@/lib/format";
+import { CHECKS, LANES, plain, STATUSES } from "@/lib/format";
 
 type Tone = "quiet" | "pulp" | "leaf" | "alarm" | "rind";
 
@@ -49,6 +49,12 @@ const STATUS_TONES: Record<string, Tone> = {
 
 export const StatusTag = ({ status }: { status: string }) => (
   <Tag tone={STATUS_TONES[status] ?? "quiet"}>{STATUSES[status] ?? plain(status)}</Tag>
+);
+
+const CHECK_TONES: Record<string, Tone> = { passed: "leaf", problems: "alarm", not_checked: "pulp" };
+
+export const CheckTag = ({ check }: { check: string }) => (
+  <Tag tone={CHECK_TONES[check] ?? "quiet"}>{CHECKS[check] ?? plain(check)}</Tag>
 );
 
 const BUTTONS = {
@@ -106,6 +112,46 @@ export function Empty({ title, children }: { title: string; children?: ReactNode
       <p className="font-display text-xl font-medium">{title}</p>
       {children && <div className="mt-1 text-quiet">{children}</div>}
     </div>
+  );
+}
+
+/** Opens over the page, from the side. Escape, the button and a click outside all close it. */
+export function SidePanel({
+  open,
+  title,
+  onClose,
+  children,
+}: {
+  open: boolean;
+  title: string;
+  onClose: () => void;
+  children: ReactNode;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    if (open) dialog.current?.showModal();
+    else dialog.current?.close();
+  }, [open]);
+  return (
+    <dialog
+      ref={dialog}
+      onClose={onClose}
+      onClick={(event) => event.target === dialog.current && onClose()}
+      aria-labelledby="panel-title"
+      className="m-0 ml-auto h-dvh max-h-none w-[min(42rem,100vw)] max-w-none bg-white p-0 text-ink"
+    >
+      {open && (
+        <div className="min-h-dvh px-5 pt-5 pb-10 md:px-7">
+          <header className="mb-4 flex items-start justify-between gap-4">
+            <h2 id="panel-title" className="text-xl font-semibold">
+              {title}
+            </h2>
+            <Button onClick={onClose}>Close</Button>
+          </header>
+          {children}
+        </div>
+      )}
+    </dialog>
   );
 }
 

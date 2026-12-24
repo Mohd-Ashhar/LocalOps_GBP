@@ -11,6 +11,7 @@ from localops.domain.enums import (
     Decision,
     EvalStage,
     Part,
+    RiskLevel,
     Role,
     RunStatus,
     Severity,
@@ -18,6 +19,7 @@ from localops.domain.enums import (
     WorkItemStatus,
     WorkItemType,
 )
+from localops.domain.models import FieldComparison
 
 
 class Out(BaseModel):
@@ -89,6 +91,7 @@ class VersionOut(Out):
     payload: dict[str, Any]
     problems: list[ProblemOut]
     created_by: str
+    by_person: bool
     created_at: datetime
 
 
@@ -121,6 +124,7 @@ class ItemDetail(Out):
     needs_confirmation: str | None
     buttons: list[Cta]  # the ones that suit this post's offer
     allowed_actions: list[str]
+    escalation_owner: str | None  # who has to clear an escalated item. Never shown to viewers
     versions: list[VersionOut]
     events: list[EventOut]
     request: RequestPreview
@@ -207,6 +211,7 @@ class RunDetail(Out):
 class LastRun(Out):
     id: uuid.UUID
     status: RunStatus
+    error: str | None
     as_of: date
     created_at: datetime
 
@@ -218,14 +223,28 @@ class ClientOverview(Out):
     waiting: int
     escalated: int
     with_problems: int
+    not_checked: int
+    open_fixes: int
+    serious_fixes: int
     average_score: int | None
     last_run: LastRun | None
     ai_cost_usd: float
 
 
+class RecentDecision(Out):
+    item_id: uuid.UUID
+    client_id: str
+    title: str
+    action: str
+    user: str
+    reason: str | None
+    created_at: datetime
+
+
 class Overview(Out):
     clients: list[ClientOverview]
     attention: list[ItemSummary]
+    decisions: list[RecentDecision]
     waiting_by_type: dict[str, int]
     approved: int
     published: int
@@ -263,6 +282,7 @@ class FindingOut(Out):
     correct_value: str
     suggested_fix: str
     method: str
+    evidence: dict[str, Any]
     confirm_with_client: bool
 
 
@@ -276,7 +296,7 @@ class ListingOut(Out):
     match_reason: str
     score: int | None
     components: dict[str, float | None]
-    comparison: list[dict[str, Any]]
+    comparison: list[FieldComparison]
     findings: list[FindingOut]
 
 
@@ -312,6 +332,58 @@ class ReviewOut(Out):
     decided_by: str
     work_item_id: uuid.UUID | None
     work_item_status: WorkItemStatus | None
+
+
+class QuoteOut(Out):
+    intent: str
+    quote: str
+
+
+class SignalOut(Out):
+    intent: str
+    strength: Literal["strong", "weak"]
+    matched: str
+
+
+class ReadingOut(Out):
+    """What the model reported in one reading. The decision beside it was worked out by code."""
+
+    task: str
+    model: str
+    prompt_version: str
+    decision: Decision | None
+    intents: list[str]
+    certainty: str
+    uncertainty_reason: str | None
+    summary: str
+    evidence: list[QuoteOut]
+
+
+class TraceOut(Out):
+    """How a decision was reached. Empty for reviews that were read before this was recorded."""
+
+    readings: list[ReadingOut] = []
+    doubts: list[str] = []
+    conflict: str | None = None
+
+
+class SavedReply(Out):
+    text: str
+    check: CheckState
+    problems: list[ProblemOut]
+
+
+class ReviewDetail(ReviewOut):
+    risk_level: RiskLevel | None
+    language: str
+    evidence: list[QuoteOut]
+    signals: list[SignalOut]
+    trace: TraceOut
+    model: str | None
+    prompt_version: str | None
+    reused: bool
+    as_of: date
+    reply: SavedReply | None
 
 
 class ReviewsPage(Out):

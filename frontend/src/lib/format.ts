@@ -20,10 +20,16 @@ export function showCost(dollars: number): string {
   return `$${dollars.toFixed(dollars < 0.01 ? 4 : 2)}`;
 }
 
+export const capital = (words: string) => words.charAt(0).toUpperCase() + words.slice(1);
+
 /** "needs_human" becomes "Needs human". */
-export function plain(value: string): string {
-  const words = value.replaceAll("_", " ").toLowerCase();
-  return words.charAt(0).toUpperCase() + words.slice(1);
+export const plain = (value: string) => capital(value.replaceAll("_", " ").toLowerCase());
+
+/** A rate never travels without its counts: "12% (3 of 25)". */
+export function showShare({ count, of, rate }: { count: number; of: number; rate: number | null }): string {
+  if (rate === null) return "Nothing to measure yet";
+  const percent = 100 * rate;
+  return `${percent > 0 && percent < 1 ? percent.toFixed(1) : Math.round(percent)}% (${count} of ${of})`;
 }
 
 export const LANES: Record<string, string> = {
@@ -36,6 +42,29 @@ export const LANES: Record<string, string> = {
   low: "Low",
   confirm: "Confirm first",
   ready: "Ready to review",
+};
+
+export const CHECKS: Record<string, string> = {
+  passed: "Passed every check",
+  problems: "Needs editing",
+  not_checked: "Not checked by AI",
+};
+
+/** What a person or the system did to an item, as the end of a sentence that starts with a name. */
+export const DID: Record<string, string> = {
+  created: "proposed this",
+  regenerated: "proposed a new version",
+  superseded: "closed this",
+  edit: "edited it",
+  recheck: "asked for the AI check again",
+  accept_unchecked: "accepted the text without the AI check",
+  approve: "approved it",
+  reject: "rejected it",
+  ask: "asked a question",
+  answer: "answered",
+  escalate: "escalated it",
+  reopen: "reopened it",
+  publish: "published it (simulated)",
 };
 
 export const TYPES: Record<string, string> = {

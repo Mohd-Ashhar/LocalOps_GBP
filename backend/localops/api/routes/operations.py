@@ -28,7 +28,8 @@ from localops.api.schemas import (
 )
 from localops.db.models import EvalResult, EvalRun, LlmCall, User, UserClient, WorkflowRun, WorkflowStep
 from localops.domain.contracts import CONTRACTS
-from localops.domain.enums import Part, StepStatus
+from localops.domain.enums import Decision, Part, StepStatus
+from localops.evaluation.metrics import Scored, classification_metrics
 from localops.exports import build_exports
 from localops.settings import load_config
 from localops.workflows.runner import ai_is_ready, create_run, request_cancel, resume
@@ -149,11 +150,17 @@ def read_evaluation(session: Db, access: Admin, evaluation_id: uuid.UUID) -> Eva
         select(EvalResult)
         .where(EvalResult.eval_run_id == evaluation_id)
         .order_by(EvalResult.correct, EvalResult.item_id)
-    )
+    ).all()
+    evaluation = EvaluationOut.model_validate(row)
+    if results and "confusion" in row.metrics:
+        # Runs from before a figure existed still show it: it is counted again from their saved predictions.
+        evaluation.metrics = row.metrics | classification_metrics(
+            [Scored(r.item_id, Decision(r.expected), Decision(r.actual), r.weight) for r in results]
+        )
     earlier = select(EvalRun).where(EvalRun.suite == row.suite, EvalRun.created_at < row.created_at)
     previous = session.scalar(earlier.order_by(EvalRun.created_at.desc()).limit(1))
     return EvaluationDetail(
-        evaluation=EvaluationOut.model_validate(row),
+        evaluation=evaluation,
         results=[EvaluationResult.model_validate(r) for r in results],
         previous=EvaluationOut.model_validate(previous) if previous else None,
         changes=_changed_predictions(session, previous, row) if previous else [],

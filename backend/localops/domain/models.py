@@ -132,6 +132,9 @@ class FieldComparison(BaseModel):
     listing_value: str
     official_value: str
     reason: str = ""
+    # What was really compared, once spelling, abbreviations and number formats are taken out.
+    listing_plain: str = ""
+    official_plain: str = ""
 
     @property
     def is_problem(self) -> bool:

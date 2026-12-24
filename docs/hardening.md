@@ -19,9 +19,9 @@ Severity: **C** critical, **H** high, **M** medium, **L** low.
 
 | # | Issue | Where | Sev | Why it matters | Fix | Accepted when | Status |
 |---|---|---|---|---|---|---|---|
-| 7 | When two readings disagree, the second silently wins | `reviews/classify.py` | H | Uncertainty is hidden from the CSM | Take the more cautious decision, at least "Needs a person". Store and show both readings | A conflict is visible and never a standard reply | Done. The screen follows with 25 |
+| 7 | When two readings disagree, the second silently wins | `reviews/classify.py` | H | Uncertainty is hidden from the CSM | Take the more cautious decision, at least "Needs a person". Store and show both readings | A conflict is visible and never a standard reply | Done |
 | 8 | Missing evidence passes: an empty list of quotes counts as valid | `reviews/classify.py` | H | A decision may have no support in the text | No quotes, or a serious intent without its own quote, triggers a second opinion | A test for both cases | Done |
-| 9 | There is no risk level | `review_policy.yaml` | M | Decision and risk are mixed together | A fixed table from intent to high, medium or low | Shown separately and set by code only | Done. The screen follows with 25 |
+| 9 | There is no risk level | `review_policy.yaml` | M | Decision and risk are mixed together | A fixed table from intent to high, medium or low | Shown separately and set by code only | Done |
 | 10 | Rules miss Hindi script, spelling variants, hidden characters and negation | `reviews/signals.py` | H | "There was no glass" can escalate, and a threat in Hindi script relies on the model alone | Clean the text first and add patterns. A negated strong match becomes weak, never ignored | Multilingual tests pass | Done |
 | 11 | No F1, averages or false-safe rate. Prompt version is blank when readings are reused | `evaluation/` | H | High accuracy could hide a missed risk | Add them, and take versions from each result | Every number has a count beside it | Done |
 
@@ -34,16 +34,16 @@ Found while working on these, and fixed:
 
 | # | Issue | Where | Sev | Why it matters | Fix | Accepted when | Status |
 |---|---|---|---|---|---|---|---|
-| 12 | Retries inside the SDK, rewrites and the workflow are not recorded | `llm/gateway.py` | M | No true retry rate, and no cost per reply | Three new columns on the existing table | Dashboard totals equal the table | Done. The screen follows with 25 |
-| 13 | No figures about human decisions | `approvals/analytics.py` | M | Nobody can see if the drafts are useful | SQL over the versions and events that already exist | Rates match a hand-counted example | Done. The screen follows with 25 |
-| 14 | Evaluation spend is missing from the cost screen | `routes/operations.py` | L | Total spend looks lower than it is | Show it to admins as its own workflow | Totals match all calls | Done. The screen follows with 25 |
+| 12 | Retries inside the SDK, rewrites and the workflow are not recorded | `llm/gateway.py` | M | No true retry rate, and no cost per reply | Three new columns on the existing table | Dashboard totals equal the table | Done |
+| 13 | No figures about human decisions | `approvals/analytics.py` | M | Nobody can see if the drafts are useful | SQL over the versions and events that already exist | Rates match a hand-counted example | Done |
+| 14 | Evaluation spend is missing from the cost screen | `routes/operations.py` | L | Total spend looks lower than it is | Show it to admins as its own workflow | Totals match all calls | Done |
 
 ## Security
 
 | # | Issue | Where | Sev | Why it matters | Fix | Accepted when | Status |
 |---|---|---|---|---|---|---|---|
 | 15 | Five wrong passwords locked an email for everyone | `api/accounts.py` | H | Anyone could lock out a colleague | Separate limits per email and network, per network, per email, and per recognised browser | An attacker is limited while the real user still signs in | Done |
-| 16 | Sessions could not be revoked and had no idle limit. A password reset left old ones open | `api/accounts.py` | H | A stolen session lasted 12 hours | Revoked and last-seen times, an idle limit, sign out everywhere, change password | Expired and revoked sessions are refused | Done. The screen follows with 25 |
+| 16 | Sessions could not be revoked and had no idle limit. A password reset left old ones open | `api/accounts.py` | H | A stolen session lasted 12 hours | Revoked and last-seen times, an idle limit, sign out everywhere, change password | Expired and revoked sessions are refused | Done |
 | 17 | Sign-outs and refused access were not in the audit trail. History was protected only by convention | `api/audit.py`, migration `0007` | M | Weak evidence after an incident | Both are recorded. Database triggers refuse changes to history | A direct UPDATE fails | Done |
 | 18 | Unsafe settings were possible in production | `settings.py`, `app.py`, `proxy.ts` | M | A deployment mistake exposed sessions | The API refuses to start with an HTTPS origin and an insecure cookie. API docs are off by default. Pages have a content security policy | A test of each | Done |
 
@@ -72,7 +72,7 @@ Found while working on these, and fixed:
 | # | Issue | Where | Sev | Why it matters | Fix | Accepted when | Status |
 |---|---|---|---|---|---|---|---|
 | 24 | On an edit, the button, the location and later changes to the offer are not checked. Offers with missing details are not handled | `content/`, `approvals/checks.py` | H | A post can promote an offer that has changed | Check all three on edit and again on approval. An incomplete offer becomes a question for the client | A test for each case | Done |
-| 25 | Evidence is stored but only partly shown | `api/`, `frontend/` | M | A CSM cannot see why | Show the full evidence on the screens | Every decision traces to its source | Planned |
+| 25 | Evidence is stored but only partly shown | `api/`, `frontend/` | M | A CSM cannot see why | Show the full evidence on the screens | Every decision traces to its source | Done |
 | 26 | No automated checks on GitHub | `.github/workflows/checks.yml` | M | A broken change can be merged | One workflow that runs the existing scripts, without secrets | Green on a push | Written. It runs for the first time when this branch is pushed |
 | 27 | No documents on API integration, data retention or feature status | `docs/` | M | A handover would rely on guesses | Write them | Every feature has a status | Planned |
 
@@ -80,3 +80,12 @@ Found while working on 24, and fixed:
 
 - Publishing did not look at the facts again, so an offer could change between approval and publishing.
 - An offer that the client removed from its calendar stayed in our copy as if it still ran. It is now marked as withdrawn.
+
+Found while working on 25, and fixed:
+
+- A rerun could replace a clean draft with one that needs editing, for example because the new text was too similar to
+  another. The clean draft now stays while its facts are the same. The remaining new texts must also differ from it.
+- An evaluation saved before a figure existed did not show that figure. It is now counted again from the saved
+  predictions of that run. For all 16 earlier runs the recount equals the figures that were saved.
+- Two tests depended on the order in which threads finished. The scripted model now gives the same words for the same
+  request.

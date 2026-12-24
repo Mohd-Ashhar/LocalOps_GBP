@@ -15,7 +15,9 @@ from localops.listings.normalize import (
 )
 
 
-def _result(field: str, listing: str, official: str, problem: str | None, equivalent: str) -> FieldComparison:
+def _result(
+    field: str, listing: str, official: str, problem: str | None, equivalent: str, plain: tuple[str, str] = ("", "")
+) -> FieldComparison:
     if not listing.strip():
         return FieldComparison(
             field=field, verdict="missing", listing_value="", official_value=official, reason="Not set"
@@ -27,7 +29,13 @@ def _result(field: str, listing: str, official: str, problem: str | None, equiva
     else:
         verdict, reason = "equivalent", equivalent
     return FieldComparison(
-        field=field, verdict=verdict, listing_value=listing, official_value=official, reason=reason
+        field=field,
+        verdict=verdict,
+        listing_value=listing,
+        official_value=official,
+        reason=reason,
+        listing_plain=plain[0],
+        official_plain=plain[1],
     )
 
 
@@ -40,7 +48,8 @@ def compare_name(listing: Listing, location: Location) -> FieldComparison:
     if added:
         notes.append(f"added: {' '.join(added)}")
     same = "Same words. Only punctuation or an accepted spelling differs"
-    return _result("name", listing.name, location.name, "; ".join(notes) or None, same)
+    plain = (" ".join(words(listing.name)), " ".join(words(location.name)))
+    return _result("name", listing.name, location.name, "; ".join(notes) or None, same, plain)
 
 
 def compare_address(listing: Listing, location: Location) -> FieldComparison:
@@ -48,14 +57,17 @@ def compare_address(listing: Listing, location: Location) -> FieldComparison:
     parts = {"street": "street", "area": "area", "city": "city", "pin_code": "PIN code"}
     wrong = [label for part, label in parts.items() if getattr(shown, part) != getattr(official, part)]
     problem = f"different {', '.join(wrong)}" if wrong else None
-    return _result("address", listing.address, location.address, problem, "Same address, abbreviated differently")
+    plain = (str(shown), str(official))
+    return _result(
+        "address", listing.address, location.address, problem, "Same address, abbreviated differently", plain
+    )
 
 
 def compare_phone(listing: Listing, location: Location) -> FieldComparison:
     """Exact digits only. A number that is 'close' reaches the wrong person."""
-    same = phone_digits(listing.phone) == phone_digits(location.phone)
-    problem = None if same else "different number"
-    return _result("phone", listing.phone, location.phone, problem, "Same number, formatted differently")
+    plain = (phone_digits(listing.phone), phone_digits(location.phone))
+    problem = None if plain[0] == plain[1] else "different number"
+    return _result("phone", listing.phone, location.phone, problem, "Same number, formatted differently", plain)
 
 
 def compare_website(listing: Listing, location: Location) -> FieldComparison:
@@ -65,7 +77,8 @@ def compare_website(listing: Listing, location: Location) -> FieldComparison:
         problem = f"different domain: {shown_host}"
     elif shown_path != path:
         problem = "same domain, different page"
-    return _result("website", listing.website, location.website, problem, "Same page, written differently")
+    plain = (shown_host + shown_path, host + path)
+    return _result("website", listing.website, location.website, problem, "Same page, written differently", plain)
 
 
 def compare_hours(listing: Listing, location: Location) -> FieldComparison:

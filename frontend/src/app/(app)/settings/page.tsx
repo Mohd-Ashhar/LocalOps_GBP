@@ -1,11 +1,11 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { Section, TableBox } from "@/components/parts";
-import { Failed, Loading, PageHead } from "@/components/ui";
+import { Button, Failed, Loading, PageHead } from "@/components/ui";
 import { api, type Schemas } from "@/lib/api";
-import { plain } from "@/lib/format";
+import { count, plain } from "@/lib/format";
 import { useSession } from "@/lib/session";
 
 type Task = { model: string; effort: string; max_tokens: number };
@@ -22,7 +22,12 @@ const RULES: Record<string, string> = {
 };
 
 export default function SettingsPage() {
-  const { clientName } = useSession();
+  const { clientName, email } = useSession();
+  const queries = useQueryClient();
+  const end = useMutation({
+    mutationFn: (id: string) => api.post<Schemas["SessionsEnded"]>(`/users/${id}/revoke-sessions`),
+    onSuccess: () => queries.invalidateQueries({ queryKey: ["settings"] }),
+  });
   const { data, error } = useQuery({
     queryKey: ["settings"],
     queryFn: () => api.get<Schemas["SettingsOut"]>("/settings"),
@@ -34,18 +39,21 @@ export default function SettingsPage() {
     <>
       <PageHead title="Settings" />
       <p className="-mt-2 max-w-prose text-quiet">
-        Read only. The rules live in files in the repository, so every change is reviewed and recorded.
+        The rules live in files in the repository, so every change is reviewed and recorded. Here you can only read them.
       </p>
 
       <Section title="People">
+        {end.error && <Failed error={end.error} />}
         <TableBox>
-          <table className="grid-table min-w-140">
+          <table className="grid-table min-w-180">
             <thead>
               <tr>
                 <th>Name</th>
                 <th>Email</th>
                 <th>Role</th>
                 <th>Clients</th>
+                <th className="num">Signed in</th>
+                <th></th>
               </tr>
             </thead>
             <tbody>
@@ -55,6 +63,20 @@ export default function SettingsPage() {
                   <td>{user.email}</td>
                   <td>{user.role === "csm" ? "CSM" : plain(user.role)}</td>
                   <td>{user.clients.map(clientName).join(", ")}</td>
+                  <td className="num">{user.open_sessions ? count(user.open_sessions, "browser") : "No"}</td>
+                  <td>
+                    {user.open_sessions > 0 && user.email !== email && (
+                      <Button
+                        look="link"
+                        className="py-0!"
+                        aria-label={`Sign out everywhere: ${user.name}`}
+                        disabled={end.isPending}
+                        onClick={() => end.mutate(user.id)}
+                      >
+                        Sign out everywhere
+                      </Button>
+                    )}
+                  </td>
                 </tr>
               ))}
             </tbody>

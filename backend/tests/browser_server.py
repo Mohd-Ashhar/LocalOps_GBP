@@ -19,15 +19,47 @@ os.environ["SOURCE_DATABASE_URL"] = ""
 os.environ["ALLOWED_ORIGINS"] = '["http://localhost:3100"]'
 
 
+PEOPLE = [  # one test changes the password of "leaver", so no other test signs in with it
+    ("admin", "admin", []),
+    ("csm", "csm", ["T1", "T2"]),
+    ("viewer", "viewer", ["T1"]),
+    ("leaver", "viewer", ["T1"]),
+]
+
+
 def add_people(session) -> None:
     from localops.api.accounts import hasher
     from localops.db.models import User, UserClient
 
-    for role, clients in {"admin": [], "csm": ["T1", "T2"], "viewer": ["T1"]}.items():
-        user = User(email=f"{role}@example.test", name=f"Test {role}", role=role, password_hash=hasher.hash(PASSWORD))
+    for name, role, clients in PEOPLE:
+        user = User(email=f"{name}@example.test", name=f"Test {name}", role=role, password_hash=hasher.hash(PASSWORD))
         session.add(user)
         session.flush()
         session.add_all(UserClient(user_id=user.id, client_id=client) for client in clients)
+
+
+def add_evaluations(session_scope) -> None:
+    """Two invented results: the first contact, with a fake marked as safe, and a later run that finds it."""
+    from localops.domain.enums import Decision
+    from localops.evaluation.metrics import Scored, classification_metrics, review_gates
+    from localops.evaluation.suites import Report, save_report
+    from localops.settings import load_config
+
+    examples = [
+        ("X-1", Decision.ESCALATE_NOW, "The shelf fell on my foot."),
+        ("X-2", Decision.FLAG_FAKE, "Best prices at my own shop, call me."),
+        ("X-3", Decision.NEEDS_HUMAN, "Why was I charged twice?"),
+        ("X-4", Decision.AUTO_APPROVE, "Lovely bread."),
+    ]
+    for missed in ("X-2", None):
+        results = [
+            Scored(name, right, Decision.AUTO_APPROVE if name == missed else right, detail={"text": text})
+            for name, right, text in examples
+        ]
+        metrics = classification_metrics(results)
+        gates = review_gates(metrics, load_config("evaluation")["reviews"], "challenge")
+        with session_scope() as session:
+            save_report(session, Report("challenge", "invented", metrics, gates, results, label_version="invented"))
 
 
 def main() -> None:
@@ -60,6 +92,7 @@ def main() -> None:
         execute(mine, model)
     with session_scope() as session:
         add_people(session)
+    add_evaluations(session_scope)
     threading.Thread(target=work_forever, args=(model, 0.2), daemon=True).start()
     uvicorn.run(app, host="127.0.0.1", port=PORT, log_level="warning")
 

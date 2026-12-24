@@ -44,5 +44,5 @@ export function useFilters() {
     },
     [params, path, router],
   );
-  return { get: (key: string) => params.get(key), set };
+  return { get: (key: string) => params.get(key) || null, set };
 }

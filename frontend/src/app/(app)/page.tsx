@@ -4,9 +4,9 @@ import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 
 import { Meter, Section, TableBox } from "@/components/parts";
-import { Empty, Failed, LaneTag, Loading, StatusTag, Tag } from "@/components/ui";
+import { CheckTag, Empty, Failed, LaneTag, Loading, StatusTag } from "@/components/ui";
 import { api, query, type Schemas } from "@/lib/api";
-import { count, showCost, showDate, TYPES } from "@/lib/format";
+import { count, DID, plain, showCost, showDate, showTime, TYPES } from "@/lib/format";
 import { useFilters } from "@/lib/session";
 
 export default function TodayPage() {
@@ -20,8 +20,10 @@ export default function TodayPage() {
 
   const clients = data.clients.filter((row) => !client || row.client_id === client);
   const attention = data.attention.filter((item) => !client || item.client_id === client);
-  const sum = (field: "waiting" | "escalated" | "with_problems") =>
+  const sum = (field: "waiting" | "escalated" | "with_problems" | "not_checked" | "open_fixes" | "serious_fixes" | "ai_cost_usd") =>
     clients.reduce((total, row) => total + row[field], 0);
+  const decisions = data.decisions.filter((one) => !client || one.client_id === client);
+  const unfinished = clients.filter((row) => row.last_run && row.last_run.status !== "succeeded");
   const waiting = sum("waiting");
 
   return (
@@ -33,11 +35,35 @@ export default function TodayPage() {
         {[
           sum("escalated") && `${sum("escalated")} escalated.`,
           sum("with_problems") && `${sum("with_problems")} must be edited before approval.`,
+          sum("not_checked") && `${sum("not_checked")} not checked by AI.`,
+          sum("open_fixes") && `${count(sum("open_fixes"), "listing fault")} open, ${sum("serious_fixes")} serious.`,
           !client && data.approved && `${data.approved} approved and ready to publish.`,
         ]
           .filter(Boolean)
           .join(" ")}
       </p>
+
+      {unfinished.length > 0 && (
+        <Section title="Runs that need a look">
+          <ul className="panel grid gap-3">
+            {unfinished.map(({ client_id, client_name, last_run }) => (
+              <li key={client_id}>
+                <p className="flex flex-wrap items-center gap-2">
+                  <strong>{client_name}</strong>
+                  <StatusTag status={last_run!.status} />
+                  <Link
+                    href={`/operations${query({ client: client_id, run: last_run!.id })}`}
+                    className="text-rind underline underline-offset-3"
+                  >
+                    Open the run
+                  </Link>
+                </p>
+                {last_run!.error && <p className="text-quiet">{last_run!.error}</p>}
+              </li>
+            ))}
+          </ul>
+        </Section>
+      )}
 
       <Section
         title="Look at these first"
@@ -57,7 +83,7 @@ export default function TodayPage() {
                   <span className="flex flex-wrap items-center gap-2">
                     <span className="font-semibold">{item.title}</span>
                     <LaneTag lane={item.lane} />
-                    {item.problems > 0 && <Tag tone="alarm">Needs editing</Tag>}
+                    {item.check !== "passed" && <CheckTag check={item.check} />}
                   </span>
                   <span className="mt-1 line-clamp-2 text-quiet">
                     {TYPES[item.type]}: {item.preview || "no draft yet"}
@@ -71,13 +97,14 @@ export default function TodayPage() {
 
       <Section title="Clients">
         <TableBox>
-          <table className="grid-table min-w-180">
+          <table className="grid-table min-w-200">
             <thead>
               <tr>
                 <th>Client</th>
                 <th className="num">Locations</th>
                 <th className="num">Waiting</th>
                 <th className="num">Escalated</th>
+                <th className="num">Listing faults</th>
                 <th className="w-52">Average listing score</th>
                 <th>Last run</th>
                 <th className="num">AI cost, 30 days</th>
@@ -98,6 +125,12 @@ export default function TodayPage() {
                     </Link>
                   </td>
                   <td className="num">{row.escalated}</td>
+                  <td className="num">
+                    <Link href={`/listings?client=${row.client_id}`} className="underline underline-offset-3">
+                      {row.open_fixes}
+                    </Link>
+                    {row.serious_fixes > 0 && <span className="block text-quiet">{row.serious_fixes} serious</span>}
+                  </td>
                   <td>
                     {row.average_score === null ? (
                       <span className="text-quiet">Not audited yet</span>
@@ -120,10 +153,37 @@ export default function TodayPage() {
                   <td className="num">{showCost(row.ai_cost_usd)}</td>
                 </tr>
               ))}
+              {clients.length > 1 && (
+                <tr className="font-semibold">
+                  <td colSpan={7}>All clients</td>
+                  <td className="num">{showCost(sum("ai_cost_usd"))}</td>
+                </tr>
+              )}
             </tbody>
           </table>
         </TableBox>
-        <p className="mt-2 text-quiet">AI cost is our estimate from token counts, not a bill.</p>
+        <p className="mt-2 text-quiet">AI cost is our estimate from token counts, not a bill. It leaves out evaluation runs, which belong to no client.</p>
+      </Section>
+
+      <Section title="Latest decisions">
+        {decisions.length === 0 ? (
+          <Empty title="No decisions yet">What people approve, edit and reject appears here.</Empty>
+        ) : (
+          <ul className="panel grid gap-2.5">
+            {decisions.map((one) => (
+              <li key={one.created_at + one.item_id}>
+                <Link href={`/approvals${query({ client, item: one.item_id })}`} className="font-semibold underline-offset-3 hover:underline">
+                  {one.title}
+                </Link>
+                : {one.user} {DID[one.action] ?? plain(one.action)}{" "}
+                <time dateTime={one.created_at} className="text-quiet">
+                  {showTime(one.created_at)}
+                </time>
+                {one.reason && <span className="block text-quiet">&ldquo;{one.reason}&rdquo;</span>}
+              </li>
+            ))}
+          </ul>
+        )}
       </Section>
     </>
   );
