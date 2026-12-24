@@ -51,6 +51,13 @@ def test_top_themes_leave_out_fakes_and_break_ties_by_name():
     )
     themes = [(row[f"theme_{n}"], row[f"theme_{n}_count"]) for n in (1, 2, 3)]
     assert themes == [("ambience", 2), ("staff", 2), ("price", 1)]
+    assert "3 suspected fakes left out of the themes, but still in the rating" in row["summary"]
+
+
+def test_a_week_with_only_a_fake_says_why_there_are_no_themes():
+    row = summary(make([1], rating=1, theme=Theme.SPAM, decision=Decision.FLAG_FAKE))
+    assert row["theme_1"] is None
+    assert "1 suspected fake left out of the themes" in row["summary"]
 
 
 def test_a_location_without_reviews_still_gets_a_row():
