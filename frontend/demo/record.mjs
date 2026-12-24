@@ -27,8 +27,9 @@ async function say(text) {
   await pause(1.2 + text.length / 22);
 }
 
-/** Outlines what is about to be used, because a recording has no visible mouse. */
+/** Clears the caption, then outlines what is about to be used, because a recording has no visible mouse. */
 async function press(target) {
+  await page.evaluate(() => document.querySelector("#demo-caption")?.remove());
   await target.scrollIntoViewIfNeeded();
   await target.evaluate((node) => {
     node.style.outline = "4px solid #ffc72e";
@@ -56,12 +57,12 @@ await say("A CSM signs in and sees what needs attention, the most serious first.
 await press(link("Approvals"));
 await press(tab("Replies"));
 await page.getByLabel("Priority").selectOption({ label: "Escalate now" });
-await press(inQueue(/review/));
+await press(inQueue(/review.*Escalate now/s));
 await say("Serious reviews are escalated. The highlighted words show why.");
 await say("The draft is a holding reply. A CSM cannot approve it. Only an admin can.");
 
 await page.getByLabel("Priority").selectOption({ label: "Standard reply" });
-await press(inQueue(/review/));
+await press(inQueue(/review.*Standard reply/s));
 await say("Most reviews are simple: evidence on the left, the proposed reply on the right.");
 await press(button("Approve"));
 await say("Approved. Nothing has been sent. This is the exact request Google would receive.");

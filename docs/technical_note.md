@@ -2,9 +2,7 @@
 
 ## Approach
 
-LocalOps audits the listings, triages the reviews and plans the posts. Everything goes to one approval page, where a CSM can approve, edit or reject it. Nothing is published automatically. After approval, the page shows the exact request Google would receive, and publishing is a separate simulated step.
-
-I kept the system small: one Python application, one PostgreSQL database and one web app. There is no agent framework and no message queue, because the steps are fixed and the data is small.
+LocalOps audits the listings, triages the reviews and plans the posts. Everything goes to one approval page, where a CSM can approve, edit or reject it. Nothing is published automatically. After approval, the page shows the exact request Google would receive, and publishing is a separate simulated step. The system is one Python application, one PostgreSQL database and one web app.
 
 ## Where I used the LLM and where I used code
 
@@ -16,9 +14,9 @@ I kept the system small: one Python application, one PostgreSQL database and one
 
 Haiku reads every review first. Sonnet gives a second opinion only when there is a reason to doubt Haiku. Sonnet writes the replies and posts. Claude can raise the risk of a review, but it cannot lower a level set by a strong rule.
 
-**"Rd" and "Road":** I treat them as the same, and also "Harbour" and "Harbor", because a customer still reaches the right place. A missing word such as "Outlet" is an issue, because it changes the name. Every accepted difference is listed in `accepted_differences.csv` with the reason.
+**"Rd" and "Road":** I treat them as the same, and also "Harbour" and "Harbor", because a customer still reaches the right place. A missing word such as "Outlet" is an issue, because it changes the name. Each one is listed in `accepted_differences.csv`.
 
-**Completeness score:** points earned divided by points that apply, times 100. Address, phone and hours carry 15 points each. Name, website, categories and verification carry 10. Photo count, recent photos and holiday hours carry 5. A detail that is present but wrong gets half.
+**Completeness score:** points earned divided by points that apply, times 100. Address, phone and hours carry 15 each. Name, website, categories and verification carry 10. Photo count, recent photos and holiday hours carry 5. A wrong detail gets half.
 
 ## Results
 
@@ -33,10 +31,9 @@ Haiku reads every review first. Sonnet gives a second opinion only when there is
 ## What broke
 
 - The source database only accepts IPv6, so the data copy runs on my machine and not inside Docker.
-- Two closed locations still receive reviews. The fix says to confirm with the client before closing them.
+- Two closed locations still receive reviews, so the fix says to confirm with the client first.
 - The labelled reviews hold only 30 different texts. A high score on them proves little, so I wrote 61 new reviews before writing any prompt.
-- Google ignores the button on offer posts. Promotions go out as standard posts to keep it.
-- Resuming a run after a failed review step skipped the replies for those reviews. A test found it, and the run now plans the replies again.
+- A resumed run skipped replies for reviews that had failed the first time. A test found it and it is fixed.
 
 ## What I would do next
 

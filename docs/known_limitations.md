@@ -20,6 +20,7 @@ This is a working system for an assignment. It is not ready for production witho
 - G1-07 has no Google listing, so it gets no posts. `include_locations_without_listing` in `content.yaml` changes that.
 - Nova Dental has no offer before 1 January, so its first week has no posts.
 - New Year's Day hours are known for Harbor Coffee only. For the others we ask, and we do not count an issue.
+- Google ignores the button on offer posts, so promotions are prepared as standard posts, which keep it.
 - The dental camp also runs on a Sunday, when both clinics are closed. The post names Saturday only and has to be confirmed.
 
 ## Not built

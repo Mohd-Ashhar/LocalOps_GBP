@@ -1,0 +1,6 @@
+listing_id,field,listing_value,official_value,why_accepted
+L-G1-01b,name,Harbour Coffee Indiranagar,Harbor Coffee – Indiranagar,Same words. Only punctuation or an accepted spelling differs
+L-G1-01b,address,"13 CMH Rd, Indiranagar, Bengaluru 560011","13 CMH Road, Indiranagar, Bengaluru 560011","Same address, abbreviated differently"
+L-G1-04,name,Harbor Coffee - Jayanagar,Harbor Coffee – Jayanagar,Same words. Only punctuation or an accepted spelling differs
+L-G1-05,address,"25 100 Feet Rd, Whitefield, Bengaluru 560015","25 100 Feet Road, Whitefield, Bengaluru 560015","Same address, abbreviated differently"
+L-G2-05,phone,080-4200-1015,+91 80 4200 1015,"Same number, formatted differently"
