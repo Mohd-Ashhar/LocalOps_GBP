@@ -1,0 +1,23 @@
+# What must hold before we trust the output. A gate that fails is reported, never hidden.
+listings:
+  as_of: 2026-12-24             # the labels describe the data on this date
+  labelled_issues_found: 1.0    # right listing, right issue type, right severity
+  false_alarms: 0               # on listings labelled as clean, and on listings with no label at all
+  # Real differences the labels do not mention. We report them, so they are not false alarms.
+  # They are observations to confirm with the client, not verified labels.
+  known_unlabelled:
+    L-G1-06: closed_still_listed
+    L-G2-04: address_mismatch
+    L-G2-06: name_mismatch
+    L-G3-02: hours_mismatch
+
+reviews:
+  escalate_recall: 1.0
+  escalations_auto_approved: 0
+  fake_recall: {practice: 1.0, challenge: 0.9}
+  max_over_caution: 0.25        # share of safe reviews sent to a person for no reason
+
+outputs:
+  reply_violations: 0
+  post_violations: 0
+  repeated_texts: 0

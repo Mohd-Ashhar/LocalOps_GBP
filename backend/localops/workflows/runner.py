@@ -71,8 +71,10 @@ def claim_next(session: Session) -> uuid.UUID | None:
         .limit(1)
         .with_for_update(skip_locked=True)
     ).one_or_none()
-    if run is None:
-        return None
+    return claim(run) if run else None
+
+
+def claim(run: WorkflowRun) -> uuid.UUID:
     run.status = RunStatus.RUNNING
     run.lease_until = now() + LEASE
     run.started_at = run.started_at or now()

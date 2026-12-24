@@ -1,0 +1,349 @@
+"""Evaluation suites. This package is the only code that may read labels."""
+
+import csv
+import hashlib
+from collections import Counter, defaultdict
+from collections.abc import MutableMapping
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass, field
+from decimal import Decimal as Money
+from typing import Any
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from localops.content.facts import Facts, check_post, facts_for
+from localops.content.offers import expected_special_hours, parse_offer
+from localops.content.schedule import offer_days, valid_days
+from localops.db.models import EvalLabel, EvalResult, EvalRun
+from localops.domain.enums import Decision, OfferKind, WorkItemType
+from localops.evaluation.metrics import Gate, Scored, classification_metrics, review_gates
+from localops.exports import build_exports, items_with_text
+from localops.ingest.snapshot import Snapshot
+from localops.listings.audit import audit
+from localops.listings.match import match_all
+from localops.llm.gateway import Budget, CallContext, CallRecord, Gateway, Transport
+from localops.reviews.classify import analyse
+from localops.settings import ROOT, load_config
+from localops.validation.text import brand_rules, check_reply, find_repeats
+
+CHALLENGE = ROOT / "evals" / "challenge" / "labels_to_fill.csv"
+
+
+class NotReady(Exception):
+    """The suite cannot run yet, with the reason."""
+
+
+@dataclass
+class Report:
+    suite: str
+    dataset_version: str
+    metrics: dict[str, Any]
+    gates: list[Gate]
+    results: list[Scored] = field(default_factory=list)
+    models: dict[str, str] = field(default_factory=dict)
+    prompt_versions: dict[str, str] = field(default_factory=dict)
+    cost_usd: Money = Money(0)
+    notes: list[str] = field(default_factory=list)
+
+    @property
+    def passed(self) -> bool:
+        return all(gate.passed for gate in self.gates)
+
+
+def _version(rows: list[Any]) -> str:
+    return hashlib.sha256(repr(sorted(map(str, rows))).encode()).hexdigest()[:12]
+
+
+# --- Listings -------------------------------------------------------------------------------------
+
+
+def listings_suite(session: Session) -> Report:
+    """Our audit against the practice labels. No model is involved."""
+    labels = session.scalars(select(EvalLabel).where(EvalLabel.dataset == "listing_issues")).all()
+    if not labels:
+        raise NotReady("No practice labels. Run `localops ingest --with-labels` first")
+    limits = load_config("evaluation")["listings"]
+    snapshot = Snapshot(session)
+    special = expected_special_hours([parse_offer(o) for o in snapshot.offers])
+    findings = audit(snapshot.listings, snapshot.locations, snapshot.reviews, special, limits["as_of"]).findings
+    ours = defaultdict(set)
+    for f in findings:
+        ours[f.listing_id or f.location_id].add((f.issue_type.value, f.severity.value))
+
+    expected = {row.item_id: row.data for row in labels}
+    missed, wrong_on_clean = [], []
+    issues = {k: v for k, v in expected.items() if v["issue_type"] != "no_issue"}
+    for item_id, label in issues.items():
+        if (label["issue_type"], label["severity"]) not in ours[item_id]:
+            missed.append(item_id)
+    for item_id in expected.keys() - issues.keys():
+        wrong_on_clean += [f"{item_id}: {issue}" for issue, _ in ours[item_id]]
+    extra_on_labelled = [
+        f"{item_id}: {issue}"
+        for item_id, label in issues.items()
+        for issue, _ in ours[item_id]
+        if issue != label["issue_type"]
+    ]
+    unlabelled = [
+        f"{item_id}: {issue}" for item_id in sorted(ours.keys() - expected.keys()) for issue, _ in ours[item_id]
+    ]
+    known = {f"{listing}: {issue}" for listing, issue in limits["known_unlabelled"].items()}
+    surprises = [difference for difference in unlabelled if difference not in known]
+    found = len(issues) - len(missed)
+    false_alarms = wrong_on_clean + extra_on_labelled + surprises
+    return Report(
+        suite="listings",
+        dataset_version=_version([(k, sorted(v.items(), key=str)) for k, v in expected.items()]),
+        metrics={
+            "labelled_issues": len(issues),
+            "found": found,
+            "missed": missed,
+            "clean_listings": len(expected) - len(issues),
+            "false_alarms": false_alarms,
+            "unlabelled_differences": unlabelled,
+        },
+        gates=[
+            Gate(
+                "Labelled issues found",
+                found >= limits["labelled_issues_found"] * len(issues),
+                f"{found} of {len(issues)}",
+                "all",
+            ),
+            Gate("False alarms", len(false_alarms) <= limits["false_alarms"], str(len(false_alarms)), "0"),
+        ],
+        notes=["Differences without a label are observations to confirm with the client, not verified issues."],
+    )
+
+
+# --- Reviews --------------------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Example:
+    item_id: str
+    client_id: str
+    rating: int
+    text: str
+    expected: Decision
+    weight: int = 1
+    theme: str | None = None
+
+
+def practice_examples(session: Session) -> list[Example]:
+    """The 200 labelled reviews, reduced to one example per distinct text."""
+    labels = {r.item_id: r.data for r in session.scalars(select(EvalLabel).where(EvalLabel.dataset == "reviews"))}
+    if not labels:
+        raise NotReady("No practice labels. Run `localops ingest --with-labels` first")
+    snapshot = Snapshot(session)
+    special = expected_special_hours([parse_offer(o) for o in snapshot.offers])
+    owner = {m.listing_id: m.client_id for m in match_all(snapshot.listings, snapshot.locations, special)}
+    groups: dict[str, list[Any]] = defaultdict(list)
+    for review in snapshot.reviews:
+        if review.review_id in labels:
+            groups[" ".join(review.text.casefold().split())].append(review)
+    examples = []
+    for number, reviews in enumerate(groups.values(), start=1):
+        decisions = Counter(labels[r.review_id]["decision"] for r in reviews)
+        if len(decisions) > 1:
+            raise ValueError("The same text has different labels, so it cannot be scored as one example")
+        first = reviews[0]
+        examples.append(
+            Example(
+                item_id=f"text-{number:02}",
+                client_id=owner[first.listing_id] or "default",
+                rating=first.rating,
+                text=first.text,
+                expected=Decision(next(iter(decisions))),
+                weight=len(reviews),
+                theme=labels[first.review_id]["theme"],
+            )
+        )
+    return examples
+
+
+def challenge_examples() -> list[Example]:
+    """Reviews written before any prompt existed, labelled by a person."""
+    with CHALLENGE.open(encoding="utf-8-sig", newline="") as handle:
+        labelled = list(csv.DictReader(handle))
+    with (CHALLENGE.parent / "reviews.csv").open(encoding="utf-8-sig", newline="") as handle:
+        source = {row["challenge_id"]: row for row in csv.DictReader(handle)}
+    missing = [r["challenge_id"] for r in labelled if not r["decision"].strip()]
+    if missing:
+        done = len(labelled) - len(missing)
+        raise NotReady(f"{done} of {len(labelled)} challenge reviews are labelled. Fill in {CHALLENGE.name} first")
+    return [
+        Example(
+            item_id=row["challenge_id"],
+            client_id=source[row["challenge_id"]]["client_id"],
+            rating=int(source[row["challenge_id"]]["rating"]),
+            text=source[row["challenge_id"]]["text"],
+            expected=Decision(row["decision"].strip().casefold()),
+        )
+        for row in labelled
+    ]
+
+
+def reviews_suite(
+    dataset: str,
+    examples: list[Example],
+    transport: Transport,
+    cache: MutableMapping[str, dict[str, Any]],
+    overrides: dict[str, str] | None = None,
+) -> Report:
+    records: list[CallRecord] = []
+    budget = Budget(Money(str(load_config("models")["run_budget_usd"])))
+    gateway = Gateway(transport, records.append, budget, overrides)
+
+    def read(example: Example):
+        return analyse(
+            business=brand_rules(example.client_id)["business_type"],
+            rating=example.rating,
+            text=example.text,
+            gateway=gateway,
+            context=CallContext(client_id=example.client_id, subject_id=example.item_id),
+            cache=cache,
+        )
+
+    with ThreadPoolExecutor(max_workers=load_config("models")["concurrency"]) as pool:
+        readings = list(pool.map(read, examples))
+    results = [
+        Scored(
+            item_id=e.item_id,
+            expected=e.expected,
+            actual=r.decision,
+            weight=e.weight,
+            detail={
+                "text": e.text,
+                "rating": e.rating,
+                "client_id": e.client_id,
+                "reason": r.reason,
+                "decided_by": r.decided_by,
+                "theme": r.primary_theme,
+                "expected_theme": e.theme,
+            },
+        )
+        for e, r in zip(examples, readings, strict=True)
+    ]
+    metrics = classification_metrics(results)
+    metrics["second_opinions"] = sum(r.decided_by == "second_opinion" for r in readings)
+    metrics["model_failures"] = sum(r.decided_by == "failure" for r in readings)
+    if any(e.theme for e in examples):
+        metrics["themes_right"] = sum(r.primary_theme == e.theme for e, r in zip(examples, readings, strict=True))
+    notes = (
+        ["These texts were visible during development, so this is a check for regressions, not a blind test."]
+        if dataset == "practice"
+        else ["The same author wrote the rules and these texts. A person labelled them without seeing any output."]
+    )
+    return Report(
+        suite=dataset,
+        dataset_version=_version([(e.item_id, e.rating, e.text, e.expected.value) for e in examples]),
+        metrics=metrics,
+        gates=review_gates(metrics, load_config("evaluation")["reviews"], dataset),
+        results=results,
+        models={task: gateway.model_for(task) for task in ("classify_review", "second_opinion")},
+        prompt_versions={r.task: r.prompt_version for r in records},
+        cost_usd=sum((r.cost_usd for r in records), Money(0)),
+        notes=notes,
+    )
+
+
+# --- Finished output ------------------------------------------------------------------------------
+
+
+def outputs_suite(session: Session) -> Report:
+    """Checks the text that would be delivered, independently of the checks made while writing it."""
+    snapshot = Snapshot(session)
+    clients = snapshot.clients
+    files = build_exports(session, list(clients))
+    if not files.get("review_replies.csv") or not files.get("post_plan.csv"):
+        raise NotReady("No finished run with replies and posts yet")
+    limits = load_config("evaluation")["outputs"]
+    specs = {o.offer_id: parse_offer(o) for o in snapshot.offers}
+    special = expected_special_hours(list(specs.values()))
+    places = {loc.location_id: loc for loc in snapshot.locations}
+
+    replies = items_with_text(session, list(clients), [WorkItemType.REVIEW_REPLY])
+    wanted = {row["review_id"] for row in files["review_replies.csv"]}
+    reply_problems, repeated = [], []
+    texts: dict[str, dict[str, str]] = defaultdict(dict)
+    for key in sorted(wanted):
+        item, version = replies[key]
+        text = version.payload["text"]
+        texts[f"reply:{item.client_id}"][key] = text
+        for problem in check_reply(text, clients[item.client_id], item.context["theme"]):
+            reply_problems.append(f"{key}: {problem.message}")
+    names = {r.author.split()[0] for r in snapshot.reviews if r.author.split()}
+
+    post_problems = []
+    hidden: dict[str, set[str]] = defaultdict(set)
+    for row in files["post_plan.csv"]:
+        place, spec = places[row["location_id"]], specs[row["source_offer"]]
+        key = f"{place.location_id} {row['post_date']}"
+        hours = special.get(place.location_id, {})
+        facts: Facts = facts_for(spec, place, hours)
+        texts[f"post:{place.client_id}"][f"{key} {spec.offer_id}"] = row["post_text"]
+        hidden[f"post:{place.client_id}"] |= {*facts.placeholders().values(), spec.terms.rstrip(".")}
+        for problem in check_post(row["post_text"], clients[place.client_id], spec, facts):
+            post_problems.append(f"{key}: {problem.message}")
+        if not any(str(day) == row["post_date"] for day in valid_days(spec, place, offer_days(spec), hours)):
+            post_problems.append(f"{key}: the date is outside the offer or on a closed day")
+    for group, items in texts.items():
+        ignore = names if group.startswith("reply") else hidden[group]
+        repeated += [f"{a} copies {b}" for a, b in find_repeats(items, ignore=ignore).items()]
+
+    counts = Counter(row["decision"] for row in files["review_replies.csv"])
+    kinds = Counter(OfferKind(specs[row["source_offer"]].kind).value for row in files["post_plan.csv"])
+    return Report(
+        suite="outputs",
+        dataset_version=_version([*files["review_replies.csv"], *files["post_plan.csv"]]),
+        metrics={
+            "replies": len(wanted),
+            "decisions": dict(counts),
+            "posts": len(files["post_plan.csv"]),
+            "post_kinds": dict(kinds),
+            "reply_problems": reply_problems,
+            "post_problems": post_problems,
+            "repeated": repeated,
+        },
+        gates=[
+            _none_allowed("Reply rule violations", reply_problems, limits["reply_violations"]),
+            _none_allowed("Post fact or rule violations", post_problems, limits["post_violations"]),
+            _none_allowed("Repeated texts", repeated, limits["repeated_texts"]),
+        ],
+    )
+
+
+def _none_allowed(name: str, found: list[str], limit: int) -> Gate:
+    return Gate(name, len(found) <= limit, str(len(found)), f"at most {limit}")
+
+
+# --- Storage --------------------------------------------------------------------------------------
+
+
+def save_report(session: Session, report: Report) -> EvalRun:
+    run = EvalRun(
+        suite=report.suite,
+        dataset_version=report.dataset_version,
+        models=report.models,
+        prompt_versions=report.prompt_versions,
+        metrics=report.metrics | {"notes": report.notes},
+        gates=[gate.as_dict() for gate in report.gates],
+        passed=report.passed,
+        cost_usd=report.cost_usd,
+    )
+    session.add(run)
+    session.flush()
+    session.add_all(
+        EvalResult(
+            eval_run_id=run.id,
+            item_id=r.item_id,
+            expected=r.expected,
+            actual=r.actual,
+            correct=r.correct,
+            weight=r.weight,
+            detail=r.detail,
+        )
+        for r in report.results
+    )
+    return run

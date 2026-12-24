@@ -1,15 +1,48 @@
 """Command line entry points. Run `uv run localops --help`."""
 
+import logging
+from datetime import datetime
+from decimal import Decimal
+from pathlib import Path
+
 import typer
+from sqlalchemy import func, select
 
 from localops.db.session import session_scope
 
-app = typer.Typer(no_args_is_help=True, add_completion=False, help="Passionfruit LocalOps")
+app = typer.Typer(no_args_is_help=True, add_completion=False, pretty_exceptions_enable=False)
+
+ALL_PARTS = "listings,reviews,content"
+NO_KEY = (
+    "Reviews and content need Claude, and ANTHROPIC_API_KEY is empty in .env.\n"
+    "Add a key, or run the listing audit alone with: --parts listings"
+)
 
 
 @app.callback()
 def main() -> None:
     """Listing audits, review replies and post plans for multi-location clients."""
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+    logging.getLogger("httpx").setLevel(logging.WARNING)
+
+
+def _stop(message: str) -> typer.Exit:
+    typer.secho(message, fg=typer.colors.RED, err=True)
+    return typer.Exit(1)
+
+
+def _client_ids(client: str) -> list[str]:
+    from localops.db.models import ClientRow
+
+    with session_scope() as session:
+        known = list(session.scalars(select(ClientRow.client_id).order_by(ClientRow.client_id)))
+    if not known:
+        raise _stop("There is no data yet. Run `localops ingest` first")
+    if client == "all":
+        return known
+    if client not in known:
+        raise _stop(f"Unknown client '{client}'. Choose from: all, {', '.join(known)}")
+    return [client]
 
 
 @app.command()
@@ -28,6 +61,151 @@ def ingest(
             typer.echo(f"labels/{dataset}: {save_labels(session, dataset, rows)}")
         for table, count in run.rows_read.items():
             typer.echo(f"{table}: {count} read, {run.rows_changed[table]} new or changed")
+
+
+@app.command()
+def run(
+    client: str = typer.Option("all", help="A client ID, or 'all'"),
+    as_of: datetime = typer.Option(..., formats=["%Y-%m-%d"], help="The date to treat as today"),
+    parts: str = typer.Option(ALL_PARTS, help="Comma-separated: listings, reviews, content"),
+    budget: float = typer.Option(None, help="Most to spend on AI per client, in USD"),
+):
+    """Audit listings, triage reviews and plan posts. Everything lands in the approval queue."""
+    from localops.db.models import LlmCall
+    from localops.llm.gateway import AnthropicTransport
+    from localops.workflows.runner import RunRefused, ai_is_ready, claim, create_run, execute
+
+    chosen = [part.strip() for part in parts.split(",") if part.strip()]
+    if unknown := set(chosen) - set(ALL_PARTS.split(",")):
+        raise _stop(f"Unknown part: {', '.join(sorted(unknown))}. Choose from {ALL_PARTS}")
+    needs_ai = set(chosen) != {"listings"}
+    if needs_ai and not ai_is_ready():
+        raise _stop(NO_KEY)
+    transport = AnthropicTransport() if needs_ai else None
+
+    total, failed = Decimal(0), False
+    for client_id in _client_ids(client):
+        try:
+            with session_scope() as session:
+                limit = Decimal(str(budget)) if budget else None
+                run_id = claim(create_run(session, client_id, as_of.date(), chosen, budget_usd=limit))
+        except RunRefused as refused:
+            raise _stop(str(refused)) from None
+        typer.echo(f"{client_id}: started run {run_id}")
+        status = execute(run_id, transport)
+        with session_scope() as session:
+            calls, cost = session.execute(
+                select(func.count(), func.coalesce(func.sum(LlmCall.estimated_cost_usd), 0)).where(
+                    LlmCall.run_id == run_id
+                )
+            ).one()
+            _print_run(session, run_id)
+        total += cost
+        failed |= status != "succeeded"
+        typer.echo(f"{client_id}: {status}. {calls} AI calls, estimated ${cost:.4f}")
+    typer.echo(f"Estimated AI cost of this run: ${total:.4f}")
+    if failed:
+        raise typer.Exit(1)
+
+
+def _print_run(session, run_id) -> None:
+    from localops.db.models import WorkflowRun, WorkflowStep
+
+    steps = session.scalars(select(WorkflowStep).filter_by(run_id=run_id).order_by(WorkflowStep.id)).all()
+    for step in steps:
+        if step.kind in ("audit", "plan_replies", "plan_posts", "finish") and step.result:
+            typer.echo(f"  {step.kind.replace('_', ' ')}: {step.result}")
+        if step.status == "failed":
+            typer.secho(f"  failed: {step.step_key} ({step.error})", fg=typer.colors.RED)
+    if error := session.get_one(WorkflowRun, run_id).error:
+        typer.secho(f"  {error}", fg=typer.colors.RED)
+
+
+@app.command()
+def worker():
+    """Run queued work, such as runs started from the web app."""
+    from localops.llm.gateway import AnthropicTransport
+    from localops.workflows.runner import ai_is_ready, work_forever
+
+    work_forever(AnthropicTransport() if ai_is_ready() else None)
+
+
+@app.command()
+def export(
+    out: Path = typer.Option(Path("outputs"), help="Folder to write the CSV files to"),
+    client: str = typer.Option("all", help="A client ID, or 'all'"),
+):
+    """Write the CSV deliverables from the latest runs."""
+    from localops.exports import save_exports
+
+    ids = _client_ids(client)
+    with session_scope() as session:
+        written = save_exports(session, ids, out)
+    if not written:
+        raise _stop("Nothing to export yet. Run `localops run` first")
+    for name, count in written.items():
+        typer.echo(f"{out / name}: {count} rows")
+
+
+@app.command()
+def evaluate(
+    suite: str = typer.Option("all", help="listings, practice, challenge, outputs or all"),
+    classify_model: str = typer.Option(None, help="Try another model for the first reading"),
+    fresh: bool = typer.Option(False, help="Ask Claude again instead of reusing earlier answers"),
+):
+    """Check quality against labels and rules, and record the result."""
+    from localops.evaluation import suites
+    from localops.llm.gateway import AnthropicTransport
+    from localops.workflows.context import StoredAnswers
+    from localops.workflows.runner import ai_is_ready
+
+    names = ["listings", "practice", "challenge", "outputs"] if suite == "all" else [suite]
+    overrides = {"classify_review": classify_model} if classify_model else None
+    failed = False
+    for name in names:
+        try:
+            if name in ("practice", "challenge"):
+                if name == "practice":
+                    with session_scope() as session:
+                        examples = suites.practice_examples(session)
+                else:
+                    examples = suites.challenge_examples()
+                if not ai_is_ready():
+                    raise suites.NotReady("ANTHROPIC_API_KEY is empty in .env")
+                cache = {} if fresh else StoredAnswers()
+                report = suites.reviews_suite(name, examples, AnthropicTransport(), cache, overrides)
+            elif name in ("listings", "outputs"):
+                with session_scope() as session:
+                    report = getattr(suites, f"{name}_suite")(session)
+            else:
+                raise _stop(f"Unknown suite '{name}'")
+        except suites.NotReady as reason:
+            typer.secho(f"{name}: not run. {reason}", fg=typer.colors.YELLOW)
+            failed = True
+            continue
+        with session_scope() as session:
+            suites.save_report(session, report)
+        failed |= not report.passed
+        _print_report(report)
+    if failed:
+        raise typer.Exit(1)
+
+
+def _print_report(report) -> None:
+    typer.secho(f"{report.suite}: {'passed' if report.passed else 'FAILED'}", bold=True)
+    for gate in report.gates:
+        mark = "ok  " if gate.passed else "FAIL"
+        typer.echo(f"  {mark} {gate.name}: {gate.value} (needs {gate.required})")
+    for key in ("missed", "false_alarms", "unlabelled_differences", "reply_problems", "post_problems", "repeated"):
+        for line in report.metrics.get(key, []):
+            typer.echo(f"       {key.replace('_', ' ')}: {line}")
+    for result in report.results:
+        if not result.correct:
+            typer.echo(f"       {result.item_id}: expected {result.expected}, got {result.actual}")
+    if report.cost_usd:
+        typer.echo(f"  Estimated cost: ${report.cost_usd:.4f}")
+    for note in report.notes:
+        typer.echo(f"  Note: {note}")
 
 
 if __name__ == "__main__":
