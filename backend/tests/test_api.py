@@ -341,7 +341,7 @@ def test_evaluations_are_for_admins(world):
 
 def test_settings_show_rules_but_no_secrets(world):
     answer = sign_in("admin").get("/api/v1/settings")
-    assert answer.json()["config"]["models"]["run_budget_usd"] == 3
+    assert answer.json()["config"]["models"]["total_budget_usd"] == 1
     assert "password" not in answer.text.casefold() and "api_key" not in answer.text.casefold()
 
 

@@ -162,6 +162,25 @@ def test_the_budget_stops_spending(db):
     assert nail.decision == "escalate_now"  # the rules still protect us without the model
 
 
+def test_the_total_limit_covers_all_earlier_spending(db):
+    load_world(db)
+    with db() as session:
+        session.add(
+            LlmCall(
+                task="evaluation",
+                provider="fake",
+                model="m",
+                prompt_version="p",
+                estimated_cost_usd=Decimal(1),
+                latency_ms=1,
+                success=True,
+            )
+        )
+    status, _, model = go(db, parts=["reviews"])
+    assert status is RunStatus.SUCCEEDED
+    assert model.calls == []
+
+
 def test_a_cancelled_run_stops_and_can_be_resumed(db):
     load_world(db)
     run_id = start(db)

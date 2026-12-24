@@ -1,4 +1,5 @@
 import re
+from decimal import Decimal
 from pathlib import Path
 
 import pytest
@@ -8,6 +9,7 @@ from localops.domain.enums import Decision, Intent, Theme
 from localops.evaluation import suites
 from localops.evaluation.metrics import Scored, classification_metrics, review_gates
 from localops.evaluation.suites import Example, NotReady, challenge_examples, reviews_suite
+from localops.llm.gateway import Budget
 from localops.settings import load_config
 from tests.fakes import FakeTransport
 
@@ -68,10 +70,13 @@ def test_the_suite_scores_what_the_pipeline_decides():
         Example("x1", "default", 5, "So friendly", A, 3, "staff"),
         Example("x2", "default", 1, "I will see you in consumer court", E),
     ]
-    report = reviews_suite("practice", examples, FakeTransport(lambda request: answer), {})
+    saved = []
+    model, budget = FakeTransport(lambda request: answer), Budget(Decimal(1))
+    report = reviews_suite("practice", examples, model, {}, budget=budget, record=saved.append)
     assert [r.correct for r in report.results] == [True, True]
     assert report.metrics["themes_right"] == 1
-    assert report.cost_usd > 0
+    assert report.cost_usd == sum(call.cost_usd for call in saved) > 0
+    assert {call.context.client_id for call in saved} == {None}  # evaluation is not a client's cost
     assert report.prompt_versions["classify_review"].startswith("classify_review.v1+")
 
 

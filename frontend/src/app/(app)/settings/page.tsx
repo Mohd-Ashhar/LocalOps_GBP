@@ -10,7 +10,7 @@ import { useSession } from "@/lib/session";
 
 type Task = { model: string; effort: string; max_tokens: number };
 type Price = { input: number; output: number; cache_read: number; cache_write: number };
-type Models = { tasks: Record<string, Task>; prices: Record<string, Price>; run_budget_usd: number };
+type Models = { tasks: Record<string, Task>; prices: Record<string, Price>; run_budget_usd: number; total_budget_usd: number };
 
 const RULES: Record<string, string> = {
   scoring: "Completeness score and severity",
@@ -65,7 +65,8 @@ export default function SettingsPage() {
       <Section title="AI models">
         <p className="mb-3 text-quiet">
           {data.ai_configured ? "A Claude API key is set." : "No Claude API key is set, so only the listing audit can run."}{" "}
-          A run stops calling Claude at ${models.run_budget_usd.toFixed(2)}.
+          A run stops calling Claude at ${models.run_budget_usd.toFixed(2)}, and all use stops at $
+          {models.total_budget_usd.toFixed(2)} in total.
         </p>
         <TableBox>
           <table className="grid-table min-w-160">

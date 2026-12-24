@@ -182,16 +182,21 @@ def export(
 def evaluate(
     suite: str = typer.Option("all", help="listings, practice, challenge, outputs or all"),
     classify_model: str = typer.Option(None, help="Try another model for the first reading"),
+    second_model: str = typer.Option(None, help="Try another model for the second opinion"),
+    budget: float = typer.Option(None, help="Most to spend on AI per suite, in USD"),
     fresh: bool = typer.Option(False, help="Ask Claude again instead of reusing earlier answers"),
 ):
     """Check quality against labels and rules, and record the result."""
     from localops.evaluation import suites
-    from localops.llm.gateway import AnthropicTransport
-    from localops.workflows.context import StoredAnswers
+    from localops.llm.gateway import AnthropicTransport, Budget
+    from localops.settings import load_config
+    from localops.workflows.context import StoredAnswers, record_call, remaining_total
     from localops.workflows.runner import ai_is_ready
 
     names = ["listings", "practice", "challenge", "outputs"] if suite == "all" else [suite]
-    overrides = {"classify_review": classify_model} if classify_model else None
+    tried = {"classify_review": classify_model, "second_opinion": second_model}
+    overrides = {task: model for task, model in tried.items() if model}
+    limit = Decimal(str(budget or load_config("models")["run_budget_usd"]))
     failed = False
     for name in names:
         try:
@@ -204,7 +209,11 @@ def evaluate(
                 if not ai_is_ready():
                     raise suites.NotReady("ANTHROPIC_API_KEY is empty in .env")
                 cache = {} if fresh else StoredAnswers()
-                report = suites.reviews_suite(name, examples, AnthropicTransport(), cache, overrides)
+                with session_scope() as session:
+                    allowance = Budget(min(limit, remaining_total(session)))
+                report = suites.reviews_suite(
+                    name, examples, AnthropicTransport(), cache, overrides, budget=allowance, record=record_call
+                )
             elif name in ("listings", "outputs"):
                 with session_scope() as session:
                     report = getattr(suites, f"{name}_suite")(session)

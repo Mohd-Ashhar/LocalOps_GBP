@@ -4,10 +4,12 @@ import uuid
 from collections.abc import Iterator, MutableMapping
 from dataclasses import dataclass, field
 from datetime import date
+from decimal import Decimal
 from typing import Any
 
 from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.orm import Session
 
 from localops.content.offers import expected_special_hours, parse_offer
 from localops.db.models import AnalysisCache, LlmCall, WorkflowRun
@@ -16,6 +18,7 @@ from localops.domain.models import Client, Location, OfferSpec, Review
 from localops.ingest.snapshot import Snapshot
 from localops.listings.match import match_all
 from localops.llm.gateway import Budget, CallContext, CallRecord, Gateway, Transport
+from localops.settings import load_config
 
 
 class StoredAnswers(MutableMapping[str, dict[str, Any]]):
@@ -72,6 +75,12 @@ def record_call(call: CallRecord) -> None:
         )
 
 
+def remaining_total(session: Session) -> Decimal:
+    """What is left of the limit on all AI spending, across every run and evaluation."""
+    spent = session.scalar(select(func.sum(LlmCall.estimated_cost_usd))) or Decimal(0)
+    return max(Decimal(str(load_config("models")["total_budget_usd"])) - spent, Decimal(0))
+
+
 @dataclass
 class RunContext:
     run_id: uuid.UUID
@@ -112,7 +121,7 @@ def load_context(run_id: uuid.UUID, transport: Transport | None) -> RunContext:
         spent = session.scalar(select(func.sum(LlmCall.estimated_cost_usd)).where(LlmCall.run_id == run_id))
         gateway = None
         if transport is not None:
-            budget = Budget(run.budget_usd)
-            budget.add(spent or 0)
+            left_in_run = run.budget_usd - (spent or 0)
+            budget = Budget(min(left_in_run, remaining_total(session)))
             gateway = Gateway(transport, record_call, budget)
         return RunContext(run_id, snapshot.clients[run.client_id], run.as_of, run.parts, snapshot, gateway)

@@ -94,7 +94,8 @@ def _read(
     """Identical input gets the model's own earlier answer. Labels are never involved."""
     prompt = load_prompt(PROMPT)
     review = {"business_type": business, "star_rating": rating, "text": text}
-    identity = json.dumps([task, gateway.model_for(task), prompt.version, review], sort_keys=True)
+    settings = [task, gateway.model_for(task), gateway.effort_for(task), prompt.version]
+    identity = json.dumps([*settings, review], sort_keys=True)
     key = hashlib.sha256(identity.encode()).hexdigest()
     if (stored := cache.get(key)) is not None:
         return Reading.model_validate(stored), True

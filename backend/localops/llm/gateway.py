@@ -150,7 +150,7 @@ class Budget:
     def check(self) -> None:
         with self._lock:
             if self.spent_usd >= self.limit_usd:
-                raise LlmFailure("budget_reached", f"The run reached its ${self.limit_usd} AI budget")
+                raise LlmFailure("budget_reached", "The AI budget is used up")
 
     def add(self, amount: Decimal) -> None:
         with self._lock:
@@ -175,6 +175,9 @@ class Gateway:
     def model_for(self, task: str) -> str:
         return self._overrides.get(task, load_config("models")["tasks"][task]["model"])
 
+    def effort_for(self, task: str) -> str:
+        return load_config("models")["tasks"][task]["effort"]
+
     def ask(
         self, task: str, prompt: Prompt, user: str, output: type[Output], context: CallContext | None = None
     ) -> Output:
@@ -195,7 +198,7 @@ class Gateway:
             try:
                 reply = self._transport.send(
                     model=model,
-                    effort=route["effort"],
+                    effort=self.effort_for(task),
                     max_tokens=max_tokens,
                     system=prompt.text,
                     user=user,

@@ -3,9 +3,9 @@
 import csv
 import hashlib
 from collections import Counter, defaultdict
-from collections.abc import MutableMapping
+from collections.abc import Callable, MutableMapping
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from decimal import Decimal as Money
 from typing import Any
 
@@ -190,10 +190,19 @@ def reviews_suite(
     transport: Transport,
     cache: MutableMapping[str, dict[str, Any]],
     overrides: dict[str, str] | None = None,
+    *,
+    budget: Budget,
+    record: Callable[[CallRecord], None] | None = None,
 ) -> Report:
     records: list[CallRecord] = []
-    budget = Budget(Money(str(load_config("models")["run_budget_usd"])))
-    gateway = Gateway(transport, records.append, budget, overrides)
+
+    def keep(call: CallRecord) -> None:
+        records.append(call)
+        if record:
+            # Evaluation is our own cost, so it is saved without a client.
+            record(replace(call, context=CallContext(subject_id=call.context.subject_id)))
+
+    gateway = Gateway(transport, keep, budget, overrides)
 
     def read(example: Example):
         return analyse(
