@@ -1,0 +1,459 @@
+{
+  "profiled_on": "2026-12-24",
+  "postgres_version": "17.6",
+  "relations": [
+    {
+      "schema": "t5_gmb",
+      "name": "clients",
+      "kind": "table",
+      "row_level_security": true,
+      "columns": [
+        {
+          "position": 1,
+          "name": "client_id",
+          "type": "text",
+          "not_null": true
+        },
+        {
+          "position": 2,
+          "name": "client_name",
+          "type": "text",
+          "not_null": false
+        },
+        {
+          "position": 3,
+          "name": "brand_voice",
+          "type": "text",
+          "not_null": false
+        },
+        {
+          "position": 4,
+          "name": "never_say",
+          "type": "text[]",
+          "not_null": false
+        },
+        {
+          "position": 5,
+          "name": "escalation_contact",
+          "type": "text",
+          "not_null": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "clients_pkey",
+          "type": "primary_key",
+          "definition": "PRIMARY KEY (client_id)"
+        }
+      ],
+      "indexes": [
+        "CREATE UNIQUE INDEX clients_pkey ON t5_gmb.clients USING btree (client_id)"
+      ],
+      "privileges": {
+        "select": true,
+        "insert": false,
+        "update": false,
+        "delete": false,
+        "truncate": false
+      }
+    },
+    {
+      "schema": "t5_gmb",
+      "name": "gbp_listings",
+      "kind": "table",
+      "row_level_security": true,
+      "columns": [
+        {
+          "position": 1,
+          "name": "listing_id",
+          "type": "text",
+          "not_null": true
+        },
+        {
+          "position": 2,
+          "name": "name",
+          "type": "text",
+          "not_null": false
+        },
+        {
+          "position": 3,
+          "name": "address",
+          "type": "text",
+          "not_null": false
+        },
+        {
+          "position": 4,
+          "name": "phone",
+          "type": "text",
+          "not_null": false
+        },
+        {
+          "position": 5,
+          "name": "hours",
+          "type": "jsonb",
+          "not_null": false
+        },
+        {
+          "position": 6,
+          "name": "holiday_hours",
+          "type": "jsonb",
+          "not_null": false
+        },
+        {
+          "position": 7,
+          "name": "categories",
+          "type": "text[]",
+          "not_null": false
+        },
+        {
+          "position": 8,
+          "name": "website",
+          "type": "text",
+          "not_null": false
+        },
+        {
+          "position": 9,
+          "name": "photo_count",
+          "type": "integer",
+          "not_null": false
+        },
+        {
+          "position": 10,
+          "name": "last_photo_date",
+          "type": "date",
+          "not_null": false
+        },
+        {
+          "position": 11,
+          "name": "verified",
+          "type": "boolean",
+          "not_null": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "gbp_listings_pkey",
+          "type": "primary_key",
+          "definition": "PRIMARY KEY (listing_id)"
+        }
+      ],
+      "indexes": [
+        "CREATE UNIQUE INDEX gbp_listings_pkey ON t5_gmb.gbp_listings USING btree (listing_id)"
+      ],
+      "privileges": {
+        "select": true,
+        "insert": false,
+        "update": false,
+        "delete": false,
+        "truncate": false
+      }
+    },
+    {
+      "schema": "t5_gmb",
+      "name": "locations_truth",
+      "kind": "table",
+      "row_level_security": true,
+      "columns": [
+        {
+          "position": 1,
+          "name": "location_id",
+          "type": "text",
+          "not_null": true
+        },
+        {
+          "position": 2,
+          "name": "client_id",
+          "type": "text",
+          "not_null": false
+        },
+        {
+          "position": 3,
+          "name": "name",
+          "type": "text",
+          "not_null": false
+        },
+        {
+          "position": 4,
+          "name": "address",
+          "type": "text",
+          "not_null": false
+        },
+        {
+          "position": 5,
+          "name": "phone",
+          "type": "text",
+          "not_null": false
+        },
+        {
+          "position": 6,
+          "name": "hours",
+          "type": "jsonb",
+          "not_null": false
+        },
+        {
+          "position": 7,
+          "name": "categories",
+          "type": "text[]",
+          "not_null": false
+        },
+        {
+          "position": 8,
+          "name": "website",
+          "type": "text",
+          "not_null": false
+        },
+        {
+          "position": 9,
+          "name": "status",
+          "type": "text",
+          "not_null": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "locations_truth_pkey",
+          "type": "primary_key",
+          "definition": "PRIMARY KEY (location_id)"
+        }
+      ],
+      "indexes": [
+        "CREATE UNIQUE INDEX locations_truth_pkey ON t5_gmb.locations_truth USING btree (location_id)"
+      ],
+      "privileges": {
+        "select": true,
+        "insert": false,
+        "update": false,
+        "delete": false,
+        "truncate": false
+      }
+    },
+    {
+      "schema": "t5_gmb",
+      "name": "offers_calendar",
+      "kind": "table",
+      "row_level_security": true,
+      "columns": [
+        {
+          "position": 1,
+          "name": "offer_id",
+          "type": "text",
+          "not_null": true
+        },
+        {
+          "position": 2,
+          "name": "client_id",
+          "type": "text",
+          "not_null": false
+        },
+        {
+          "position": 3,
+          "name": "location_ids",
+          "type": "text[]",
+          "not_null": false
+        },
+        {
+          "position": 4,
+          "name": "title",
+          "type": "text",
+          "not_null": false
+        },
+        {
+          "position": 5,
+          "name": "details",
+          "type": "text",
+          "not_null": false
+        },
+        {
+          "position": 6,
+          "name": "start_date",
+          "type": "date",
+          "not_null": false
+        },
+        {
+          "position": 7,
+          "name": "end_date",
+          "type": "date",
+          "not_null": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "offers_calendar_pkey",
+          "type": "primary_key",
+          "definition": "PRIMARY KEY (offer_id)"
+        }
+      ],
+      "indexes": [
+        "CREATE UNIQUE INDEX offers_calendar_pkey ON t5_gmb.offers_calendar USING btree (offer_id)"
+      ],
+      "privileges": {
+        "select": true,
+        "insert": false,
+        "update": false,
+        "delete": false,
+        "truncate": false
+      }
+    },
+    {
+      "schema": "t5_gmb",
+      "name": "reviews",
+      "kind": "table",
+      "row_level_security": true,
+      "columns": [
+        {
+          "position": 1,
+          "name": "review_id",
+          "type": "text",
+          "not_null": true
+        },
+        {
+          "position": 2,
+          "name": "listing_id",
+          "type": "text",
+          "not_null": false
+        },
+        {
+          "position": 3,
+          "name": "rating",
+          "type": "integer",
+          "not_null": false
+        },
+        {
+          "position": 4,
+          "name": "text",
+          "type": "text",
+          "not_null": false
+        },
+        {
+          "position": 5,
+          "name": "author",
+          "type": "text",
+          "not_null": false
+        },
+        {
+          "position": 6,
+          "name": "posted_at",
+          "type": "timestamp with time zone",
+          "not_null": false
+        },
+        {
+          "position": 7,
+          "name": "replied",
+          "type": "boolean",
+          "not_null": false
+        }
+      ],
+      "constraints": [
+        {
+          "name": "reviews_pkey",
+          "type": "primary_key",
+          "definition": "PRIMARY KEY (review_id)"
+        }
+      ],
+      "indexes": [
+        "CREATE UNIQUE INDEX reviews_pkey ON t5_gmb.reviews USING btree (review_id)"
+      ],
+      "privileges": {
+        "select": true,
+        "insert": false,
+        "update": false,
+        "delete": false,
+        "truncate": false
+      }
+    },
+    {
+      "schema": "train_labels",
+      "name": "t5_listing_issues",
+      "kind": "view",
+      "row_level_security": false,
+      "columns": [
+        {
+          "position": 1,
+          "name": "listing_id",
+          "type": "text",
+          "not_null": false
+        },
+        {
+          "position": 2,
+          "name": "location_id",
+          "type": "text",
+          "not_null": false
+        },
+        {
+          "position": 3,
+          "name": "issue_type",
+          "type": "text",
+          "not_null": false
+        },
+        {
+          "position": 4,
+          "name": "field",
+          "type": "text",
+          "not_null": false
+        },
+        {
+          "position": 5,
+          "name": "correct_value",
+          "type": "text",
+          "not_null": false
+        },
+        {
+          "position": 6,
+          "name": "severity",
+          "type": "text",
+          "not_null": false
+        }
+      ],
+      "constraints": [],
+      "indexes": [],
+      "privileges": {
+        "select": true,
+        "insert": false,
+        "update": false,
+        "delete": false,
+        "truncate": false
+      }
+    },
+    {
+      "schema": "train_labels",
+      "name": "t5_review_labels",
+      "kind": "view",
+      "row_level_security": false,
+      "columns": [
+        {
+          "position": 1,
+          "name": "review_id",
+          "type": "text",
+          "not_null": false
+        },
+        {
+          "position": 2,
+          "name": "decision",
+          "type": "text",
+          "not_null": false
+        },
+        {
+          "position": 3,
+          "name": "is_fake",
+          "type": "boolean",
+          "not_null": false
+        },
+        {
+          "position": 4,
+          "name": "theme",
+          "type": "text",
+          "not_null": false
+        }
+      ],
+      "constraints": [],
+      "indexes": [],
+      "privileges": {
+        "select": true,
+        "insert": false,
+        "update": false,
+        "delete": false,
+        "truncate": false
+      }
+    }
+  ]
+}

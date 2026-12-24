@@ -1,0 +1,22 @@
+# secrets
+.env
+.env.*
+!.env.example
+*.pdf
+# python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+# node
+node_modules/
+.next/
+frontend/test-results/
+frontend/playwright-report/
+frontend/next-env.d.ts
+*.tsbuildinfo
+# misc
+.DS_Store
+.scratch/

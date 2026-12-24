@@ -1,0 +1,8 @@
+offer_id,client_id,title,start,end,days,locations_in_offer,locations_for_client,closed_locations_included,locations_without_listing,overlapping_offers,dates_when_included_locations_are_closed,state_on_2026-12-24
+O-G1-01,G1,Winter menu launch,2026-12-28,2027-01-18,22,10,10,G1-06,G1-07,O-G1-02; O-G1-03,,upcoming
+O-G1-02,G1,New Year's Day hours,2027-01-01,2027-01-01,1,10,10,G1-06,G1-07,O-G1-01,,upcoming
+O-G1-03,G1,Buy 1 Get 1 cold brew,2027-01-05,2027-01-12,8,3,10,G1-06,,O-G1-01,,upcoming
+O-G2-01,G2,Teeth whitening offer,2027-01-01,2027-01-31,31,8,8,,,O-G2-02,2027-01-03; 2027-01-10; 2027-01-17; 2027-01-24; 2027-01-31,upcoming
+O-G2-02,G2,Free dental check-up camp,2027-01-09,2027-01-10,2,2,8,,,O-G2-01,2027-01-10,upcoming
+O-G3-01,G3,Year-end sale,2026-12-26,2027-01-05,11,7,7,G3-04,,,,upcoming
+O-G3-02,G3,New cabin trolley range,2027-01-10,2027-01-20,11,7,7,G3-04,,,,upcoming

@@ -1,0 +1,50 @@
+schema,table,column,type,rows,nulls,null_pct,blank_strings,distinct_non_null,min,max,top_values
+t5_gmb,clients,client_id,text,3,0,0.0,0,3,,,
+t5_gmb,clients,client_name,text,3,0,0.0,0,3,,,
+t5_gmb,clients,brand_voice,text,3,0,0.0,0,3,,,
+t5_gmb,clients,never_say,text[],3,0,0.0,0,3,,,
+t5_gmb,clients,escalation_contact,text,3,0,0.0,0,not computed (redacted),,,
+t5_gmb,locations_truth,location_id,text,25,0,0.0,0,25,,,
+t5_gmb,locations_truth,client_id,text,25,0,0.0,0,3,,,G1=10; G2=8; G3=7
+t5_gmb,locations_truth,name,text,25,0,0.0,0,25,,,
+t5_gmb,locations_truth,address,text,25,0,0.0,0,25,,,
+t5_gmb,locations_truth,phone,text,25,0,0.0,0,25,,,
+t5_gmb,locations_truth,hours,jsonb,25,0,0.0,0,3,,,"{""fri"": ""08:00-22:00"", ""mon"": ""08:00-22:00"", ""sat"": ""09:00-23:00"", ""sun"": ""09:00-23:00"", ""thu"": ""08:00-22:00"", ""tue"": ""08:00-22:00"", ""wed"": ""08:00-22:00""}=10; {""fri"": ""10:00-19:00"", ""mon"": ""10:00-19:00"", ""sat"": ""10:00-19:00"", ""sun"": ""closed"", ""thu"": ""10:00-19:00"", ""tue"": ""10:00-19:00"", ""wed"": ""10:00-19:00""}=8; {""fri"": ""11:00-21:00"", ""mon"": ""11:00-21:00"", ""sat"": ""11:00-21:00"", ""sun"": ""11:00-21:00"", ""thu"": ""11:00-21:00"", ""tue"": ""11:00-21:00"", ""wed"": ""11:00-21:00""}=7"
+t5_gmb,locations_truth,categories,text[],25,0,0.0,0,3,,,"[""Coffee shop"", ""Cafe""]=10; [""Dentist"", ""Dental clinic""]=8; [""Luggage store""]=7"
+t5_gmb,locations_truth,website,text,25,0,0.0,0,25,,,
+t5_gmb,locations_truth,status,text,25,0,0.0,0,2,,,open=23; closed=2
+t5_gmb,gbp_listings,listing_id,text,26,0,0.0,0,26,,,
+t5_gmb,gbp_listings,name,text,26,0,0.0,0,26,,,
+t5_gmb,gbp_listings,address,text,26,0,0.0,0,25,,,
+t5_gmb,gbp_listings,phone,text,26,0,0.0,0,24,,,
+t5_gmb,gbp_listings,hours,jsonb,26,0,0.0,0,6,,,"{""fri"": ""08:00-22:00"", ""mon"": ""08:00-22:00"", ""sat"": ""09:00-23:00"", ""sun"": ""09:00-23:00"", ""thu"": ""08:00-22:00"", ""tue"": ""08:00-22:00"", ""wed"": ""08:00-22:00""}=8; {""fri"": ""10:00-19:00"", ""mon"": ""10:00-19:00"", ""sat"": ""10:00-19:00"", ""sun"": ""closed"", ""thu"": ""10:00-19:00"", ""tue"": ""10:00-19:00"", ""wed"": ""10:00-19:00""}=8; {""fri"": ""11:00-21:00"", ""mon"": ""11:00-21:00"", ""sat"": ""11:00-21:00"", ""sun"": ""11:00-21:00"", ""thu"": ""11:00-21:00"", ""tue"": ""11:00-21:00"", ""wed"": ""11:00-21:00""}=7; {""fri"": ""08:00-22:00"", ""mon"": ""08:00-21:00"", ""sat"": ""09:00-23:00"", ""sun"": ""09:00-23:00"", ""thu"": ""08:00-22:00"", ""tue"": ""08:00-22:00"", ""wed"": ""08:00-22:00""}=1; {""fri"": ""08:00-21:00"", ""mon"": ""08:00-21:00"", ""sat"": ""09:00-23:00"", ""sun"": ""09:00-23:00"", ""thu"": ""08:00-21:00"", ""tue"": ""08:00-21:00"", ""wed"": ""08:00-21:00""}=1; {""fri"": ""11:00-21:00"", ""mon"": ""11:00-21:00"", ""sat"": ""11:00-21:00"", ""sun"": ""closed"", ""thu"": ""11:00-21:00"", ""tue"": ""11:00-21:00"", ""wed"": ""11:00-21:00""}=1"
+t5_gmb,gbp_listings,holiday_hours,jsonb,26,18,69.2,0,2,,,"{""2027-01-01"": ""10:00-18:00""}=7; {""2027-01-01"": ""closed""}=1"
+t5_gmb,gbp_listings,categories,text[],26,0,0.0,0,5,,,"[""Coffee shop"", ""Cafe""]=8; [""Dentist"", ""Dental clinic""]=8; [""Luggage store""]=8; [""Cafe""]=1; [""Restaurant""]=1"
+t5_gmb,gbp_listings,website,text,26,0,0.0,0,24,,,
+t5_gmb,gbp_listings,photo_count,integer,26,0,0.0,0,14,2,30,15=3; 18=3; 24=3; 27=3; 30=3; 16=2; 13=2; 3=1
+t5_gmb,gbp_listings,last_photo_date,date,26,0,0.0,0,14,2025-08-14,2026-11-21,2026-11-03=3; 2026-11-05=3; 2026-11-09=3; 2026-11-11=3; 2026-11-13=3; 2026-11-17=2; 2026-11-15=2; 2025-08-14=1
+t5_gmb,gbp_listings,verified,boolean,26,0,0.0,0,2,,,true=24; false=2
+t5_gmb,offers_calendar,offer_id,text,7,0,0.0,0,7,,,
+t5_gmb,offers_calendar,client_id,text,7,0,0.0,0,3,,,G1=3; G2=2; G3=2
+t5_gmb,offers_calendar,location_ids,text[],7,0,0.0,0,5,,,"[""G1-01"", ""G1-02"", ""G1-03"", ""G1-04"", ""G1-05"", ""G1-06"", ""G1-07"", ""G1-08"", ""G1-09"", ""G1-10""]=2; [""G3-01"", ""G3-02"", ""G3-03"", ""G3-04"", ""G3-05"", ""G3-06"", ""G3-07""]=2; [""G1-01"", ""G1-02"", ""G1-06""]=1; [""G2-01"", ""G2-02"", ""G2-03"", ""G2-04"", ""G2-05"", ""G2-06"", ""G2-07"", ""G2-08""]=1; [""G2-01"", ""G2-03""]=1"
+t5_gmb,offers_calendar,title,text,7,0,0.0,0,7,,,
+t5_gmb,offers_calendar,details,text,7,0,0.0,0,7,,,
+t5_gmb,offers_calendar,start_date,date,7,0,0.0,0,6,2026-12-26,2027-01-10,2027-01-01=2; 2026-12-28=1; 2027-01-05=1; 2027-01-09=1; 2026-12-26=1; 2027-01-10=1
+t5_gmb,offers_calendar,end_date,date,7,0,0.0,0,7,2027-01-01,2027-01-31,
+t5_gmb,reviews,review_id,text,300,0,0.0,0,300,,,
+t5_gmb,reviews,listing_id,text,300,0,0.0,0,26,,,
+t5_gmb,reviews,rating,integer,300,0,0.0,0,5,1,5,5=128; 1=60; 4=41; 3=36; 2=35
+t5_gmb,reviews,text,text,300,0,0.0,4,30,,,
+t5_gmb,reviews,author,text,300,0,0.0,0,20,,,
+t5_gmb,reviews,posted_at,timestamp with time zone,300,0,0.0,0,299,2026-09-25T15:34:00+00:00,2026-12-23T01:58:00+00:00,
+t5_gmb,reviews,replied,boolean,300,0,0.0,0,2,,,true=172; false=128
+train_labels,t5_listing_issues,listing_id,text,17,1,5.9,0,16,,,L-G1-01b=1; L-G1-02=1; L-G1-03=1; L-G1-04=1; L-G1-05=1; L-G1-08=1; L-G1-09=1; L-G1-10=1
+train_labels,t5_listing_issues,location_id,text,17,0,0.0,0,17,,,
+train_labels,t5_listing_issues,issue_type,text,17,0,0.0,0,13,,,no_issue=3; duplicate_listing=2; stale_photos=2; phone_mismatch=1; hours_mismatch=1; category_mismatch=1; missing_holiday_hours=1; holiday_hours_mismatch=1
+train_labels,t5_listing_issues,field,text,17,0,0.0,0,11,,,listing=3; phone=2; name=2; holiday_hours=2; last_photo_date=2; hours=1; address=1; categories=1
+train_labels,t5_listing_issues,correct_value,text,17,0,0.0,0,15,,,"2027-01-01 10:00-18:00=2; upload new photos=2; merge into L-G1-01 and remove=1; +91 80 4100 1002=1; weekdays 08:00-22:00=1; same name=1; same address=1; Coffee shop, Cafe=1"
+train_labels,t5_listing_issues,severity,text,17,0,0.0,0,4,,,high=6; medium=6; none=3; low=2
+train_labels,t5_review_labels,review_id,text,200,0,0.0,0,200,,,
+train_labels,t5_review_labels,decision,text,200,0,0.0,0,4,,,auto_approve=127; needs_human=31; flag_fake=22; escalate_now=20
+train_labels,t5_review_labels,is_fake,boolean,200,0,0.0,0,2,,,false=178; true=22
+train_labels,t5_review_labels,theme,text,200,0,0.0,0,18,,,service=40; wait_time=34; general=20; product_quality=19; staff=10; spam=9; billing_refund=9; treatment=7

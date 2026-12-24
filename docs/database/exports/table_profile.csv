@@ -1,0 +1,8 @@
+schema,table,rows,columns,primary_key,duplicate_rows_ignoring_pk
+t5_gmb,clients,3,5,client_id,0
+t5_gmb,locations_truth,25,9,location_id,0
+t5_gmb,gbp_listings,26,11,listing_id,0
+t5_gmb,offers_calendar,7,7,offer_id,0
+t5_gmb,reviews,300,7,review_id,0
+train_labels,t5_listing_issues,17,6,none declared,0
+train_labels,t5_review_labels,200,4,none declared,0
