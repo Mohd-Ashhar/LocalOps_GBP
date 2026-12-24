@@ -1,0 +1,120 @@
+"""The facts a post may state, and the check that it states them correctly. Code only.
+
+The same check runs on text from the model and on text a person has edited.
+"""
+
+import re
+from dataclasses import dataclass
+from datetime import date
+
+from localops.content.schedule import offer_days, spoken_date, valid_days, validity_text
+from localops.domain.enums import OfferKind
+from localops.domain.models import Client, Location, OfferSpec
+from localops.settings import load_config
+from localops.validation.text import Problem, brand_rules, common_problems
+
+MONTH = "january|february|march|april|may|june|july|august|september|october|november|december"
+WEEKDAY = "mondays?|tuesdays?|wednesdays?|thursdays?|fridays?|saturdays?|sundays?"
+# "may" is left out on its own, because it is also an ordinary verb.
+LOOSE_DATE = re.compile(
+    rf"\b(?:{MONTH.replace('may|', '')}|{WEEKDAY}|today|tonight|tomorrow|yesterday"
+    r"|(?:this|next|coming)\s+(?:week|weekend|month|year)|last\s+(?:day|chance|few\s+days))\b",
+    re.I,
+)
+INVENTED_TERMS = re.compile(
+    r"\bwhile\s+(?:stocks?|supplies|it)\s+lasts?\b|\blimited[\s-]+(?:time|stock|seats|slots|period|edition)\b"
+    r"|\bfirst\s+come\b|\blowest\s+prices?\b|\bno\s+(?:minimum|conditions|strings)\b|\bstore-?wide\b|\beverything\b",
+    re.I,
+)
+OFFER_WORDS = re.compile(
+    r"(?<!feel )\bfree\b|\bdiscount\w*|\bsale\b|\bsav(?:e|ings?)\b|\bcomplimentary\b|\d\s*%", re.I
+)
+DIGITS = re.compile(r"\d+(?:[.:,]\d+)*")
+NEEDS_TERMS = (OfferKind.PROMOTION, OfferKind.EVENT)
+
+
+def _plain(text: str) -> str:
+    return re.sub(r"\s+", " ", text).strip().rstrip(".").casefold()
+
+
+@dataclass(frozen=True)
+class Facts:
+    """Ready-to-print facts. Code fills these in, so the model never writes a date, time or discount."""
+
+    area: str
+    offer_terms: str
+    dates: str
+    end_date: str
+    hours: str | None
+
+    def placeholders(self) -> dict[str, str]:
+        values = {"area": self.area, "offer_terms": self.offer_terms, "dates": self.dates, "end_date": self.end_date}
+        return values | ({"hours": self.hours} if self.hours else {})
+
+    def fill(self, template: str) -> str:
+        for name, value in self.placeholders().items():
+            # Avoid a double full stop when the client's wording already ends with one.
+            if value.endswith("."):
+                template = template.replace(f"{{{name}}}.", value)
+            template = template.replace(f"{{{name}}}", value)
+        return template.strip()
+
+
+def facts_for(spec: OfferSpec, location: Location, special: dict[date, str]) -> Facts:
+    times = [hours for day, hours in special.items() if spec.start_date <= day <= spec.end_date]
+    return Facts(
+        area=location.area,
+        offer_terms=spec.terms,
+        dates=validity_text(spec, location, special),
+        end_date=spoken_date(spec.end_date),
+        hours=times[0].replace("-", " to ") if spec.kind is OfferKind.HOURS_NOTICE and times else None,
+    )
+
+
+def check_post(text: str, client: Client, spec: OfferSpec, facts: Facts) -> list[Problem]:
+    problems = common_problems(text, client, load_config("content")["post_max_characters"])
+    if not text.strip():
+        return problems
+    plain = _plain(text)
+    source = f"{spec.title} {spec.terms}"
+
+    if facts.area.casefold() not in plain:
+        problems.append(Problem("area", f"Does not mention {facts.area}"))
+    if spec.kind in NEEDS_TERMS and _plain(facts.offer_terms) not in plain:
+        problems.append(Problem("offer_terms", f"Must include the offer wording exactly: '{facts.offer_terms}'"))
+    if spec.kind in NEEDS_TERMS and not _any_in(plain, facts.dates, facts.end_date):
+        problems.append(Problem("dates", f"Must say when it applies: '{facts.dates}' or '{facts.end_date}'"))
+    if spec.kind is OfferKind.HOURS_NOTICE and not (facts.hours and _all_in(plain, facts.hours, facts.dates)):
+        problems.append(Problem("hours", f"Must state the hours and date: '{facts.hours}', '{facts.dates}'"))
+
+    # Take out the approved facts. Whatever is left must not add a figure, a date or a condition.
+    rest = plain
+    for fact in sorted((v for v in facts.placeholders().values() if v), key=len, reverse=True):
+        rest = rest.replace(_plain(fact), " ")
+    allowed = set() if spec.kind in NEEDS_TERMS else set(DIGITS.findall(source))
+    if unknown := [number for number in DIGITS.findall(rest) if number not in allowed]:
+        problems.append(Problem("number", f"States a figure that is not in the offer: {', '.join(unknown)}"))
+    if found := LOOSE_DATE.search(rest):
+        problems.append(Problem("loose_date", f"'{found[0]}' is a date we have not checked. Use the offer dates"))
+    if (found := INVENTED_TERMS.search(rest)) and found[0] not in source.casefold():
+        problems.append(Problem("invented_terms", f"'{found[0]}' is not part of the offer"))
+    if (found := OFFER_WORDS.search(rest)) and not OFFER_WORDS.search(source):
+        problems.append(Problem("invented_offer", f"'{found[0]}' suggests a deal the offer does not include"))
+    for topic in brand_rules(client.client_id)["topics_only_when_relevant"]:
+        if topic in plain and topic not in source.casefold():
+            problems.append(Problem("off_topic", f"Mentions the {topic}, which this offer is not about"))
+    return problems
+
+
+def check_post_date(day: date, spec: OfferSpec, location: Location, special: dict[date, str]) -> list[Problem]:
+    if day in valid_days(spec, location, offer_days(spec), special):
+        return []
+    return [Problem("post_date", f"{day} is outside the offer, or {location.name} is closed that day")]
+
+
+def _any_in(text: str, *facts: str) -> bool:
+    return any(_plain(fact) in text for fact in facts)
+
+
+def _all_in(text: str, *facts: str) -> bool:
+    return all(_plain(fact) in text for fact in facts)
