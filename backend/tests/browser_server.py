@@ -24,9 +24,7 @@ def add_people(session) -> None:
     from localops.db.models import User, UserClient
 
     for role, clients in {"admin": [], "csm": ["T1", "T2"], "viewer": ["T1"]}.items():
-        user = User(
-            email=f"{role}@example.test", name=f"Test {role}", role=role, password_hash=hasher.hash(PASSWORD)
-        )
+        user = User(email=f"{role}@example.test", name=f"Test {role}", role=role, password_hash=hasher.hash(PASSWORD))
         session.add(user)
         session.flush()
         session.add_all(UserClient(user_id=user.id, client_id=client) for client in clients)

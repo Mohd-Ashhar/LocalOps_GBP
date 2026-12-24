@@ -44,13 +44,13 @@ class Facts:
 
     area: str
     offer_terms: str
-    dates: str
-    end_date: str
+    dates: str | None  # None for a product: its dates say when to promote it, not when it stops being sold
+    end_date: str | None
     hours: str | None
 
     def placeholders(self) -> dict[str, str]:
-        values = {"area": self.area, "offer_terms": self.offer_terms, "dates": self.dates, "end_date": self.end_date}
-        return values | ({"hours": self.hours} if self.hours else {})
+        names = ("area", "offer_terms", "dates", "end_date", "hours")
+        return {name: value for name in names if (value := getattr(self, name))}
 
     def fill(self, template: str) -> str:
         for name, value in self.placeholders().items():
@@ -63,11 +63,12 @@ class Facts:
 
 def facts_for(spec: OfferSpec, location: Location, special: dict[date, str]) -> Facts:
     times = [hours for day, hours in special.items() if spec.start_date <= day <= spec.end_date]
+    dated = spec.kind not in (OfferKind.PRODUCT, OfferKind.GENERAL)
     return Facts(
         area=location.area,
         offer_terms=spec.terms,
-        dates=validity_text(spec, location, special),
-        end_date=spoken_date(spec.end_date),
+        dates=validity_text(spec, location, special) if dated else None,
+        end_date=spoken_date(spec.end_date) if dated else None,
         hours=times[0].replace("-", " to ") if spec.kind is OfferKind.HOURS_NOTICE and times else None,
     )
 
@@ -87,6 +88,15 @@ def check_post(text: str, client: Client, spec: OfferSpec, facts: Facts) -> list
         problems.append(Problem("dates", f"Must say when it applies: '{facts.dates}' or '{facts.end_date}'"))
     if spec.kind is OfferKind.HOURS_NOTICE and not (facts.hours and _all_in(plain, facts.hours, facts.dates)):
         problems.append(Problem("hours", f"Must state the hours and date: '{facts.hours}', '{facts.dates}'"))
+
+    one_day = facts.dates if facts.dates and " to " not in facts.dates else None
+    if one_day and (
+        found := re.search(rf"\b(?:from|until|till|by|before|starting)\s+{re.escape(_plain(one_day))}", plain)
+    ):
+        problems.append(Problem("one_day", f"'{found[0]}' sounds longer than one day. Say 'on {one_day}'"))
+
+    if facts.end_date and re.search(rf"\bbefore\s+{re.escape(_plain(facts.end_date))}", plain) and not one_day:
+        problems.append(Problem("last_day", f"The offer still runs on {facts.end_date}. Say 'until' or 'ends on'"))
 
     # Take out the approved facts. Whatever is left must not add a figure, a date or a condition.
     rest = plain
@@ -113,9 +123,9 @@ def check_post_date(day: date, spec: OfferSpec, location: Location, special: dic
     return [Problem("post_date", f"{full_date(day)} is outside the offer, or {location.name} is closed that day")]
 
 
-def _any_in(text: str, *facts: str) -> bool:
-    return any(_plain(fact) in text for fact in facts)
+def _any_in(text: str, *facts: str | None) -> bool:
+    return any(_plain(fact) in text for fact in facts if fact)
 
 
-def _all_in(text: str, *facts: str) -> bool:
-    return all(_plain(fact) in text for fact in facts)
+def _all_in(text: str, *facts: str | None) -> bool:
+    return all(fact and _plain(fact) in text for fact in facts)

@@ -84,6 +84,18 @@ def test_a_product_post_may_use_its_own_figures_but_no_deal():
     assert "invented_offer" not in codes("Riverside, feel free to try the new rye.", PRODUCT, facts)
 
 
+def test_before_the_last_day_is_wrong_because_the_offer_still_runs():
+    text = "Riverside, it is bread time. Up to 30% off selected rye loaves. Come {} 10 January."
+    assert codes(text.format("before")) == {"last_day"}
+    assert codes(text.format("by")) == set()
+
+
+def test_a_new_product_is_never_given_an_end_date():
+    facts = facts_for(PRODUCT, location(), {})
+    assert set(facts.placeholders()) == {"area", "offer_terms"}
+    assert "loose_date" in codes("Riverside, new rye until 10 January.", PRODUCT, facts)
+
+
 def test_an_hours_notice_states_the_hours_and_the_day():
     special = expected_special_hours([NOTICE])["T1-01"]
     facts = facts_for(NOTICE, location(), special)
@@ -95,7 +107,11 @@ def test_an_hours_notice_states_the_hours_and_the_day():
 def test_an_event_names_only_the_days_the_location_is_open():
     camp = parse_offer(offer(title="Baking workshop", details="Free, walk-ins welcome.", start_date=date(2027, 1, 9)))
     closed_sundays = location(hours=location().hours | {"sun": "closed"})
-    assert facts_for(camp, closed_sundays, {}).dates == "Saturday 9 January"
+    facts = facts_for(camp, closed_sundays, {})
+    assert facts.dates == "Saturday 9 January"
+    text = "Riverside, join us {} Saturday 9 January. Free, walk-ins welcome."
+    assert codes(text.format("on"), camp, facts) == set()
+    assert codes(text.format("from"), camp, facts) == {"one_day"}
 
 
 def test_warranty_is_only_mentioned_for_offers_about_it():
@@ -184,14 +200,14 @@ def test_two_posts_that_differ_only_by_area_are_rewritten():
     assert (
         "Too similar to another post"
         in json.loads(transport.calls[2]["user"].removeprefix("<brief>").removesuffix("</brief>"))[
-            "problems_in_the_last_drafts"
+            "why_they_were_rejected"
         ]
     )
 
 
 def test_a_post_that_repeats_an_earlier_week_is_flagged():
     earlier = {"T1-01:of-1:2026-12-20": SALE_FACTS.fill(FIRST)}
-    gateway, _, _ = writer([FIRST], [FIRST])
+    gateway, _, _ = writer([FIRST], [FIRST], [FIRST])
     drafts = write(gateway, [slot()], earlier)
     assert [p.code for p in drafts[0].problems] == ["repeated"]
 

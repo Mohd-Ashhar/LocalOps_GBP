@@ -17,7 +17,9 @@ from localops.validation.text import Problem, brand_rules, find_repeats
 
 PROMPT = "write_posts.v1"
 MAX_POSTS_PER_CALL = 8
+MAX_REWRITES = 2
 
+# In the last post for an offer, `end_date` takes the place of `dates`.
 REQUIRED = {
     OfferKind.PROMOTION: ["area", "offer_terms", "dates"],
     OfferKind.EVENT: ["area", "offer_terms", "dates"],
@@ -42,6 +44,15 @@ class PostDraft:
     text: str
     cta: Cta
     problems: list[Problem] = field(default_factory=list)
+    template: str = ""  # as the model wrote it, before code filled in the facts
+
+    @property
+    def needs_rewrite(self) -> bool:
+        """New words cannot help when the only problem is that a check did not run."""
+        return any(problem.code != "not_checked" for problem in self.problems)
+
+    def beats(self, other: "PostDraft") -> bool:
+        return len(self.problems) <= len(other.problems)
 
 
 def cta_for(client_id: str, kind: OfferKind) -> Cta:
@@ -72,7 +83,7 @@ def write_posts(
     context: CallContext,
     existing: dict[str, str] | None = None,
 ) -> list[PostDraft]:
-    """Writes, fills in the facts, checks, and rewrites once if needed."""
+    """Writes, fills in the facts, checks, and rewrites what failed."""
     existing = existing or {}
     facts = {
         s.location_id: facts_for(spec, locations[s.location_id], special_hours.get(s.location_id, {})) for s in slots
@@ -81,21 +92,19 @@ def write_posts(
     drafts = _write(client, spec, slots, facts, [], existing, gateway, context)
     _check(drafts, client, spec, facts, existing, shared, gateway, context)
 
-    failed = [draft for draft in drafts if draft.problems]
-    if not failed:
-        return drafts
-    feedback = sorted({problem.message for draft in failed for problem in draft.problems})
-    kept = existing | {key(d.slot): d.text for d in drafts if not d.problems}
-    try:
-        second = _write(client, spec, [d.slot for d in failed], facts, feedback, kept, gateway, context)
-    except LlmFailure:
-        return drafts  # keep the first version with its problems listed
-    _check(second, client, spec, facts, kept, shared, gateway, context)
-    better = {key(draft.slot): draft for draft in second}
-    return [
-        better[key(d.slot)] if d.problems and len(better[key(d.slot)].problems) <= len(d.problems) else d
-        for d in drafts
-    ]
+    for _ in range(MAX_REWRITES):
+        failed = [draft for draft in drafts if draft.needs_rewrite]
+        if not failed:
+            break
+        kept = existing | {key(d.slot): d.text for d in drafts if not d.problems}
+        try:
+            rewritten = _write(client, spec, [d.slot for d in failed], facts, failed, kept, gateway, context)
+        except LlmFailure:
+            break  # keep the last version with its problems listed
+        _check(rewritten, client, spec, facts, kept, shared, gateway, context)
+        better = {key(new.slot): new for new, old in zip(rewritten, failed, strict=True) if new.beats(old)}
+        drafts = [better.get(key(draft.slot), draft) for draft in drafts]
+    return drafts
 
 
 def key(slot: PostSlot) -> str:
@@ -107,7 +116,7 @@ def _write(
     spec: OfferSpec,
     slots: list[PostSlot],
     facts: dict[str, Facts],
-    feedback: list[str],
+    rejected: list[PostDraft],
     existing: dict[str, str],
     gateway: Gateway,
     context: CallContext,
@@ -116,7 +125,11 @@ def _write(
     cta = cta_for(client.client_id, spec.kind)
     openings = config["openings"]
     shift = slots[0].week - 1  # the same location gets a different way in each week
-    available = list(facts[slots[0].location_id].placeholders())
+    ending = slots[0].angle == config["angles"]["last"]
+    required = ["end_date" if ending and name == "dates" else name for name in REQUIRED[spec.kind]]
+    # Giving the dates twice in one post reads badly, so only one of the two is offered.
+    hidden = {"dates" if ending else "end_date", *required}
+    optional = [name for name in facts[slots[0].location_id].placeholders() if name not in hidden]
     brief = {
         "business_name": client.client_name,
         "business_type": rules["business_type"],
@@ -129,8 +142,9 @@ def _write(
         "kind": spec.kind,
         "focus": slots[0].angle,
         "button": cta,
-        "required_placeholders": REQUIRED[spec.kind],
-        "optional_placeholders": [name for name in available if name not in REQUIRED[spec.kind]],
+        "required_placeholders": required,
+        "optional_placeholders": optional,
+        "one_day_only": spec.kind is OfferKind.EVENT and " to " not in (facts[slots[0].location_id].dates or ""),
         "target_characters": config["post_target_characters"],
         "posts": [
             {"id": number, "start_with": openings[(number + shift) % len(openings)]}
@@ -139,14 +153,15 @@ def _write(
     }
     if existing:
         brief["openings_already_used"] = sorted({" ".join(text.split()[:7]) for text in existing.values()})[:20]
-    if feedback:
-        brief["problems_in_the_last_drafts"] = feedback
+    if rejected:
+        brief["rejected_drafts"] = [draft.template for draft in rejected]
+        brief["why_they_were_rejected"] = sorted({p.message for draft in rejected for p in draft.problems})
     answer = gateway.ask("write_posts", load_prompt(PROMPT), data_block("brief", brief), Posts, context)
     by_id = {post.id: post.text for post in answer.posts}
     if missing := [number for number in range(1, len(slots) + 1) if not by_id.get(number, "").strip()]:
         raise LlmFailure("too_few_drafts", f"No text for {len(missing)} of {len(slots)} posts")
     return [
-        PostDraft(slot, facts[slot.location_id].fill(by_id[number]), cta)
+        PostDraft(slot, facts[slot.location_id].fill(by_id[number]), cta, template=by_id[number])
         for number, slot in enumerate(slots, start=1)
     ]
 
@@ -171,7 +186,8 @@ def _check(
     for draft in drafts:
         if not draft.problems:
             known = facts[draft.slot.location_id]
-            source = f"{spec.title}. {spec.terms} Valid: {known.dates}. Area: {known.area}"
+            valid = f" Valid: {known.dates}." if known.dates else ""
+            source = f"{spec.title}. {spec.terms}{valid} Area: {known.area}"
             passed[key(draft.slot)] = {"text": draft.text, "source": source}
     if not passed:
         return

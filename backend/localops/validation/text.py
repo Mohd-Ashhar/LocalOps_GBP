@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from functools import lru_cache
 from typing import Any
 
+from localops.domain.enums import Decision
 from localops.domain.models import Client
 from localops.settings import load_config
 
@@ -43,6 +44,16 @@ PATIENT = [
     r"\b(?:visiting|visited|choosing|chose)\s+(?:us|our)\b|\b(?:treat|treated|treating|seeing|saw|see)\s+you\b",
     r"\b(?:when|while|since|after)\s+you\s+(?:were|came|visited)\b|\bsee\s+you\s+(?:again|soon)\b",
     r"\btrust(?:ing)?\s+us\s+with\b|\bcaring\s+for\s+you\b|\btaking\s+care\s+of\s+you\b",
+    # Accepting a detail as true says they were there: the wait, how it went, what was explained.
+    r"\b(?:the|your|this|that)\s+(?:\w+\s+)?(?:wait|delay)\b|\byou\s+(?:waited|noticed)\b|\bwent\s+(?:so\s+)?(?:well|smoothly)\b",
+    r"\b(?:explained|explaining\s+\w+)\s+to\s+you\b|\bsamjh(?:aya|aye|ayi|ane|ana)\b|\bsamajh\s+(?:aaya|aya|mein\s+aaya)\b",
+    r"\byour\s+(?:\w+\s+)?experience\s+(?:with\s+us|here|at)\b",
+]
+# Says something has been done or will change. Nobody has done it when the reply is drafted.
+CLAIMED_ACTION = [
+    r"\bwe(?:'ve|\s+have)\s+(?:\w+\s+)?(?:passed|shared|forwarded|told|spoken|raised|addressed|fixed|changed|improved|updated)\b",
+    r"\b(?:we(?:'ll|\s+will)|happily)\s+(?:\w+\s+)?(?:pass|share|forward|fix|change|improve|update|make\s+sure)\b",
+    r"\b(?:being|been)\s+(?:looked\s+(?:at|into)|investigated|reviewed)\b",
 ]
 
 
@@ -129,13 +140,17 @@ def common_problems(text: str, client: Client, max_characters: int) -> list[Prob
     return problems
 
 
-def check_reply(text: str, client: Client, theme: str) -> list[Problem]:
+def check_reply(text: str, client: Client, theme: str, decision: str) -> list[Problem]:
     rules = brand_rules(client.client_id)
     problems = common_problems(text, client, rules["reply_max_characters"])
     if found := _any(LIABILITY, text):
         problems.append(Problem("liability", f"'{found}' admits or denies fault"))
     if found := _any(COMPENSATION, text):
         problems.append(Problem("compensation", f"'{found}' offers something nobody has approved"))
+    if found := _any(CLAIMED_ACTION, text):
+        problems.append(Problem("claimed_action", f"'{found}' claims an action that nobody has confirmed"))
+    if decision != Decision.AUTO_APPROVE and rules["max_emojis"] and EMOJI.search(text):
+        problems.append(Problem("emoji", "Uses an emoji in a reply to a serious or suspicious review"))
     if rules["healthcare"] and (found := _any(PATIENT, text)):
         problems.append(Problem("patient_privacy", f"'{found}' could confirm that the reviewer is a patient"))
     for topic, themes in rules["topics_only_when_relevant"].items():

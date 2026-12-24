@@ -65,16 +65,25 @@ def test_the_reviewer_name_never_reaches_the_model():
     assert "rv-0" not in json.dumps(drafting)
 
 
-def test_a_bad_draft_is_rewritten_once():
+def test_a_bad_draft_is_rewritten_with_the_reason():
     gateway, transport, _ = model(["Hi {first_name}, we'll refund you."], [GOOD[0]])
     drafts = draft_replies(group_for([review()]), gateway, CallContext())
     assert drafts[0].problems == []
     second_request = transport.calls[1]["user"]
     assert "nobody has approved" in second_request
+    assert "Hi {first_name}, we'll refund you." in second_request  # without the reviewer's real name
+    assert "Asha" not in second_request
+
+
+def test_a_second_rewrite_is_the_last():
+    gateway, transport, _ = model(["We'll refund you."], ["We will refund you."], [GOOD[1]])
+    drafts = draft_replies(group_for([review()]), gateway, CallContext())
+    assert drafts[0].problems == []
+    assert len(transport.calls) == 4  # three to write, one to check the meaning
 
 
 def test_problems_that_survive_stay_attached_for_the_human():
-    gateway, _, _ = model(["We'll refund you."], ["We will refund you."])
+    gateway, _, _ = model(["We'll refund you."], ["We will refund you."], ["We can refund you."])
     drafts = draft_replies(group_for([review()]), gateway, CallContext())
     assert [p.code for p in drafts[0].problems] == ["compensation"]
 
@@ -87,14 +96,14 @@ def test_a_failed_rewrite_keeps_the_first_draft_and_its_problems():
 
 
 def test_a_reply_that_copies_an_earlier_one_is_flagged():
-    gateway, _, _ = model([GOOD[0]], [GOOD[0]])
+    gateway, _, _ = model([GOOD[0]], [GOOD[0]], [GOOD[0]])
     earlier = {"rv-old": "Hi Asha, so happy the bread was a hit!"}
     drafts = draft_replies(group_for([review()]), gateway, CallContext(), earlier)
     assert "repeated" in [p.code for p in drafts[0].problems]
 
 
 def test_an_unchecked_meaning_is_reported_not_assumed_fine():
-    gateway, _, _ = model([GOOD[0]], [GOOD[1]], meaning=LlmFailure("timeout", "No answer"))
+    gateway, _, _ = model([GOOD[0]], meaning=LlmFailure("timeout", "No answer"))
     drafts = draft_replies(group_for([review()]), gateway, CallContext())
     assert [p.code for p in drafts[0].problems] == ["not_checked"]
 

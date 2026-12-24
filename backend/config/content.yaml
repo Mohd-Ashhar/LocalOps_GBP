@@ -13,6 +13,7 @@ angles:
     - "Pick out one specific detail from the offer and build on it"
     - "Suggest an everyday moment or occasion it suits"
   last: "Remind people it is ending, using the end date"
+  last_product: "Invite people who have not tried it yet"
 
 # Each location in a batch gets a different way in, so posts do not read alike.
 openings:
@@ -26,7 +27,7 @@ openings:
   - "a friendly instruction"
 
 cta_by_kind:                    # labels map to Google's call-to-action types
-  promotion: {G2: Book, default: Shop}
+  promotion: {G1: Learn more, G2: Book, default: Shop}
   product: {G1: Learn more, default: Shop}
   event: {default: Learn more}
   hours_notice: {default: Learn more}

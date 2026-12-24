@@ -281,7 +281,7 @@ def outputs_suite(session: Session) -> Report:
         item, version = replies[key]
         text = version.payload["text"]
         texts[f"reply:{item.client_id}"][key] = text
-        for problem in check_reply(text, clients[item.client_id], item.context["theme"]):
+        for problem in check_reply(text, clients[item.client_id], item.context["theme"], item.context["decision"]):
             reply_problems.append(f"{key}: {problem.message}")
     names = {r.author.split()[0] for r in snapshot.reviews if r.author.split()}
 

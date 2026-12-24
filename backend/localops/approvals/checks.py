@@ -78,7 +78,7 @@ def _check_fix(payload: FixPayload, item: WorkItem) -> list[Problem]:
 
 
 def _check_reply(session: Session, payload: ReplyPayload, item: WorkItem, client: Client) -> list[Problem]:
-    problems = check_reply(payload.text, client, item.context["theme"])
+    problems = check_reply(payload.text, client, item.context["theme"], item.context["decision"])
     others = texts_in_queue(session, item.client_id, [WorkItemType.REVIEW_REPLY])
     name = (item.context["author"].split() or [""])[0]
     return problems + _repeats(others, item.subject_key, payload.text, [name])

@@ -14,6 +14,7 @@ from localops.validation.text import Problem, brand_rules, check_reply, find_rep
 
 PROMPT = "draft_reply.v1"
 MAX_DRAFTS_PER_CALL = 8
+MAX_REWRITES = 2
 
 MODES = {
     Decision.AUTO_APPROVE: "standard",
@@ -22,9 +23,12 @@ MODES = {
     Decision.FLAG_FAKE: "neutral",
 }
 HEALTHCARE_RULE = (
-    "Never confirm or imply that the reviewer is or was a patient, visited, or had any treatment."
-    " Do not mention visits, appointments, treatments, dentists or results, even to thank them."
-    " Thank them only for their words or feedback. Make no promise about any clinical outcome."
+    "Write as if you do not know whether the reviewer has ever been to the clinic, because a reply must not"
+    " confirm that anyone is a patient. Never accept a detail from the review as true: not a wait, a price they"
+    " paid, a cleaning, an explanation or how something went. Do not mention visits, appointments, treatments,"
+    " dentists or results, even to thank them. Thank them only for their words or feedback. For a complaint, speak"
+    " about the subject in general, such as 'We know that waiting is frustrating' or 'We understand that cost"
+    " matters'. Make no promise about any clinical outcome."
 )
 
 
@@ -37,6 +41,15 @@ class Draft:
     review_id: str
     text: str
     problems: list[Problem] = field(default_factory=list)
+    template: str = ""  # as the model wrote it, without the reviewer's name
+
+    @property
+    def needs_rewrite(self) -> bool:
+        """New words cannot help when the only problem is that a check did not run."""
+        return any(problem.code != "not_checked" for problem in self.problems)
+
+    def beats(self, other: "Draft") -> bool:
+        return len(self.problems) <= len(other.problems)
 
 
 @dataclass(frozen=True)
@@ -76,34 +89,34 @@ def fill_name(text: str, review: Review) -> str:
 def draft_replies(
     group: Group, gateway: Gateway, context: CallContext, existing: dict[str, str] | None = None
 ) -> list[Draft]:
-    """Writes, checks, and rewrites once if needed. Remaining problems stay attached for the human."""
+    """Writes, checks, and rewrites what failed. Remaining problems stay attached for the human."""
     existing = existing or {}
     texts = _write(group, len(group.reviews), [], gateway, context)
-    drafts = [Draft(r.review_id, fill_name(t, r)) for r, t in zip(group.reviews, texts, strict=True)]
+    drafts = [_draft(review, text) for review, text in zip(group.reviews, texts, strict=True)]
     _check(drafts, group, gateway, context, existing)
 
-    failed = [draft for draft in drafts if draft.problems]
-    if failed:
-        feedback = sorted({problem.message for draft in failed for problem in draft.problems})
+    reviews = {review.review_id: review for review in group.reviews}
+    for _ in range(MAX_REWRITES):
+        failed = [draft for draft in drafts if draft.needs_rewrite]
+        if not failed:
+            break
         try:
-            texts = _write(group, len(failed), feedback, gateway, context)
+            texts = _write(group, len(failed), failed, gateway, context)
         except LlmFailure:
-            return drafts  # keep the first version with its problems listed
-        reviews = {review.review_id: review for review in group.reviews}
-        second = [
-            Draft(old.review_id, fill_name(t, reviews[old.review_id])) for old, t in zip(failed, texts, strict=True)
-        ]
+            break  # keep the last version with its problems listed
+        rewritten = [_draft(reviews[old.review_id], text) for old, text in zip(failed, texts, strict=True)]
         kept = {d.review_id: d.text for d in drafts if not d.problems}
-        _check(second, group, gateway, context, existing | kept)
-        better = {d.review_id: d for d in second}
-        drafts = [
-            better[d.review_id] if d.problems and len(better[d.review_id].problems) <= len(d.problems) else d
-            for d in drafts
-        ]
+        _check(rewritten, group, gateway, context, existing | kept)
+        better = {new.review_id: new for new, old in zip(rewritten, failed, strict=True) if new.beats(old)}
+        drafts = [better.get(draft.review_id, draft) for draft in drafts]
     return drafts
 
 
-def _write(group: Group, count: int, feedback: list[str], gateway: Gateway, context: CallContext) -> list[str]:
+def _draft(review: Review, template: str) -> Draft:
+    return Draft(review.review_id, fill_name(template, review), template=template)
+
+
+def _write(group: Group, count: int, rejected: list[Draft], gateway: Gateway, context: CallContext) -> list[str]:
     rules = brand_rules(group.client.client_id)
     brief = {
         "business_name": group.client.client_name,
@@ -113,12 +126,13 @@ def _write(group: Group, count: int, feedback: list[str], gateway: Gateway, cont
         "mode": MODES[group.decision],
         "drafts_needed": count,
         "max_characters": rules["reply_max_characters"] - 30,  # leaves room for a name
-        "max_emojis": rules["max_emojis"],
+        "max_emojis": rules["max_emojis"] if group.decision is Decision.AUTO_APPROVE else 0,
         "may_use_first_name": rules["use_first_name"],
         "extra_rules": [HEALTHCARE_RULE] if rules["healthcare"] else [],
     }
-    if feedback:
-        brief["problems_in_the_last_drafts"] = feedback
+    if rejected:
+        brief["rejected_drafts"] = [draft.template for draft in rejected]
+        brief["why_they_were_rejected"] = sorted({p.message for draft in rejected for p in draft.problems})
     review = {"star_rating": group.rating, "text": group.text or "(rating only, no text)"}
     user = f"{data_block('brief', brief)}\n\n{data_block('review', review)}"
     replies = [
@@ -133,7 +147,7 @@ def _check(
     drafts: list[Draft], group: Group, gateway: Gateway, context: CallContext, existing: dict[str, str]
 ) -> None:
     for draft in drafts:
-        draft.problems = check_reply(draft.text, group.client, group.theme)
+        draft.problems = check_reply(draft.text, group.client, group.theme, group.decision)
     names = [review.author.split()[0] for review in group.reviews if review.author.split()]
     every = existing | {draft.review_id: draft.text for draft in drafts}
     repeats = find_repeats(every, ignore=names)

@@ -179,13 +179,13 @@ def _place_posts(
                 kind=spec.kind,
                 week=number,
                 post_date=day,
-                angle=_angle(index, total, days_left=(spec.end_date - day).days),
+                angle=_angle(spec.kind, index, total, days_left=(spec.end_date - day).days),
                 needs_confirmation=_confirmation(spec, location, special_hours.get(location.location_id, {})),
             )
         )
 
 
-def _angle(index: int, total: int, days_left: int) -> str:
+def _angle(kind: OfferKind, index: int, total: int, days_left: int) -> str:
     config = load_config("content")
     angles = config["angles"]
     if total == 1:
@@ -193,7 +193,8 @@ def _angle(index: int, total: int, days_left: int) -> str:
     if index == 0:
         return angles["first"]
     if index == total - 1 and days_left <= config["ending_soon_days"]:
-        return angles["last"]
+        # A new product does not end when its campaign does.
+        return angles["last_product" if kind is OfferKind.PRODUCT else "last"]
     return angles["middle"][(index - 1) % len(angles["middle"])]
 
 

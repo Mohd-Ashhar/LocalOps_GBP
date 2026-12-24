@@ -12,8 +12,8 @@ DENTAL = client(client_id="G2", never_say=["painless guaranteed", "cure", "best 
 LUGGAGE = client(client_id="G3", never_say=["lifetime warranty", "unbreakable", "cheap"])
 
 
-def codes(text, who=COFFEE, theme="service") -> set[str]:
-    return {problem.code for problem in check_reply(text, who, theme)}
+def codes(text, who=COFFEE, theme="service", decision="auto_approve") -> set[str]:
+    return {problem.code for problem in check_reply(text, who, theme, decision)}
 
 
 @pytest.mark.parametrize(
@@ -89,6 +89,10 @@ def test_nothing_is_promised(text):
         "It was a pleasure seeing you",
         "Hope to see you again",
         "We value every patient",
+        "We are sorry the wait ran longer than expected",
+        "Glad to hear it all went so well",
+        "Aapko sab saaf tarah se samjhaya gaya, yeh jaan kar khushi hui",
+        "Thank you for sharing your experience with us",
     ],
 )
 def test_healthcare_replies_never_confirm_a_patient(text):
@@ -99,6 +103,29 @@ def test_healthcare_replies_never_confirm_a_patient(text):
 def test_a_neutral_healthcare_reply_passes():
     text = "Thank you for sharing such kind words. Our team will be very happy to read them."
     assert codes(text, DENTAL) == set()
+
+
+def test_a_healthcare_reply_may_speak_about_the_subject_in_general():
+    text = "Thank you for your feedback. We know that waiting is frustrating, and we understand that cost matters."
+    assert codes(text, DENTAL) == set()
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "We've shared your note with the team",
+        "We will pass this on",
+        "We have already fixed it",
+        "It is being looked into",
+    ],
+)
+def test_a_reply_never_claims_something_was_done(text):
+    assert "claimed_action" in codes(text)
+
+
+def test_only_a_standard_reply_may_use_an_emoji():
+    assert codes("Thank you! ☕") == set()
+    assert "emoji" in codes("Please contact our team. ☕", decision="escalate_now")
 
 
 def test_medical_promises_are_blocked_for_healthcare_only():
