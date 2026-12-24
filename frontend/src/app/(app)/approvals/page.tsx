@@ -179,7 +179,7 @@ export default function ApprovalsPage() {
                 {notice}
               </p>
             )}
-            <ul className="overflow-y-auto border-t border-line xl:max-h-[calc(100dvh-15rem)]">
+            <ul className="relative overflow-y-auto border-t border-line xl:max-h-[calc(100dvh-15rem)]">
               {items.map((item) => (
                 <QueueRow
                   key={item.id}

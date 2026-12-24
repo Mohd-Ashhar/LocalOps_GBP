@@ -1,4 +1,5 @@
 from collections import Counter
+from dataclasses import replace
 from datetime import timedelta
 from decimal import Decimal
 
@@ -254,4 +255,7 @@ def test_an_unchanged_proposal_gets_no_new_version(db):
             WorkItemType.LISTING_FIX, "k", "T1", "T1-01", "Title", "high", {"correct_value": "a"}, {"field": "phone"}
         )
         assert propose(session, run.id, new) == "created"
+        new = replace(new, context={"field": "phone", "official": "more evidence"})
         assert propose(session, run.id, new) == "unchanged"
+        item = session.scalars(select(WorkItem)).one()
+        assert (item.current_version, item.context) == (1, new.context)  # the evidence is still refreshed

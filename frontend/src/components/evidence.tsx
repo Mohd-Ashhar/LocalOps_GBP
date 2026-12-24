@@ -83,6 +83,7 @@ type ReviewContext = {
 };
 
 type FixContext = {
+  issue_type: string;
   current_value: string;
   correct_value: string;
   listing_id: string | null;
@@ -138,7 +139,7 @@ function FixEvidence({ of }: { of: FixContext }) {
           </p>
         </div>
         <div>
-          <p className="text-quiet">Client record</p>
+          <p className="text-quiet">{/_mismatch$|_holiday_hours$/.test(of.issue_type) ? "Client record" : "What it needs"}</p>
           <p className="text-lg">{of.correct_value}</p>
         </div>
       </div>

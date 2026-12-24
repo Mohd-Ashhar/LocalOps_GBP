@@ -24,7 +24,7 @@ class OfferReading(BaseModel):
 def compare(spec: OfferSpec, reading: OfferReading) -> list[str]:
     differences = []
     if reading.kind is not spec.kind:
-        differences.append(f"We treat this as a {_words(spec.kind)}, but it could also be a {_words(reading.kind)}.")
+        differences.append(f"Our type is '{_words(spec.kind)}', but it could also be '{_words(reading.kind)}'.")
     parsed = {5: "weekdays_only", 2: "weekends_only", len(DAYS): "every_day"}.get(len(spec.allowed_days), "other")
     if reading.days != parsed and spec.kind is not OfferKind.HOURS_NOTICE:
         differences.append(f"We plan posts for {_words(parsed)}, but the wording may mean {_words(reading.days)}.")

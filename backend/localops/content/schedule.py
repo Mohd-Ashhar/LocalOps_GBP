@@ -240,7 +240,7 @@ def _closed_during_event(
                     client_id=spec.client_id,
                     location_id=location.location_id,
                     topic="event on a closed day",
-                    observation=f"'{spec.title}' runs on {day:%A} {day}, but this location is closed on {day:%A}s.",
+                    observation=f"'{spec.title}' runs on {day:%A} {full_date(day)}, when this location is closed.",
                     question="Will it open that day? If so, special hours are needed on the listing.",
                 )
             )

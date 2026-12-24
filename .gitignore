@@ -13,18 +13,10 @@ __pycache__/
 # node
 node_modules/
 .next/
-frontend/test-results/
-frontend/playwright-report/
-frontend/next-env.d.ts
+next-env.d.ts
+test-results/
+playwright-report/
 *.tsbuildinfo
 # misc
 .DS_Store
 .scratch/
-
-# Front end
-frontend/node_modules/
-frontend/.next/
-frontend/next-env.d.ts
-frontend/test-results/
-frontend/playwright-report/
-frontend/*.tsbuildinfo

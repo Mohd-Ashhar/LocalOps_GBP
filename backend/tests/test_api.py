@@ -1,3 +1,4 @@
+import json
 import uuid
 
 import pytest
@@ -8,6 +9,7 @@ from localops.api.access import hasher
 from localops.api.app import app
 from localops.db.models import AuditEvent, EvalRun, PublishJob, User, UserClient, WorkItem, WorkItemVersion
 from localops.domain.enums import WorkItemStatus as S
+from localops.settings import ROOT
 from tests.test_runs import go
 from tests.world import EDITED_SALE, load_world
 
@@ -47,6 +49,11 @@ def item_id(db, key) -> str:
 
 def act(client, item, action, version=1, **body):
     return client.post(f"/api/v1/work-items/{item}/actions", json={"action": action, "version_no": version, **body})
+
+
+def test_the_front_end_types_match_the_api():
+    """Fails when the API changes without its front end types. Fix it with: sh scripts/types.sh"""
+    assert json.loads((ROOT / "frontend" / "openapi.json").read_text(encoding="utf-8")) == app.openapi()
 
 
 # --- Signing in -----------------------------------------------------------------------------------

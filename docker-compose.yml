@@ -1,3 +1,13 @@
+# docker compose up -d --build   then open http://localhost:3000
+x-backend: &backend
+  build: { context: ., dockerfile: backend/Dockerfile }
+  image: localops-backend
+  restart: unless-stopped
+  environment:
+    DATABASE_URL: postgresql+psycopg://localops:localops@db:5432/localops
+    # The source database address is not passed in: only `localops ingest`, on your own machine, needs it.
+    ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+
 services:
   db:
     image: postgres:17-alpine
@@ -12,5 +22,34 @@ services:
       interval: 3s
       timeout: 3s
       retries: 20
+
+  migrate:
+    <<: *backend
+    restart: "no"
+    command: ["alembic", "upgrade", "head"]
+    depends_on: { db: { condition: service_healthy } }
+
+  api:
+    <<: *backend
+    depends_on: { migrate: { condition: service_completed_successfully } }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as r; r.urlopen('http://127.0.0.1:8000/api/v1/health')"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  worker:
+    <<: *backend
+    command: ["localops", "worker"]
+    depends_on: { migrate: { condition: service_completed_successfully } }
+
+  web:
+    build: ./frontend
+    image: localops-web
+    restart: unless-stopped
+    environment: { API_URL: "http://api:8000" }
+    ports: ["127.0.0.1:3000:3000"]
+    depends_on: { api: { condition: service_healthy } }
+
 volumes:
   localops-db:

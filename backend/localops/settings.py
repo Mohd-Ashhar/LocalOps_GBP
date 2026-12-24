@@ -26,7 +26,6 @@ class Settings(BaseSettings):
     cookie_secure: bool = False
     session_hours: int = 12
     allowed_origins: list[str] = ["http://localhost:3000", "http://127.0.0.1:3000"]
-    retention_days: int = 365
 
 
 @lru_cache
