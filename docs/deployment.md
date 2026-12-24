@@ -29,6 +29,9 @@ The two images need a PostgreSQL 17 database and these settings:
 | `ALLOWED_ORIGINS` | API. The web address as a JSON list, such as `["https://localops.example.com"]` |
 | `COOKIE_SECURE=true` | API, once it is served over HTTPS |
 | `API_URL` | Web app. Where the API is. Read when it starts, so one image works everywhere |
+| `FORWARDED_ALLOW_IPS` | API. The addresses of the web app and of the proxy in front of it, separated by commas. The API then sees the real network of each visitor, which the sign-in limits need. The proxy has to add the visitor's address to `X-Forwarded-For`. Never use `*`, because a visitor could then choose an address |
+| `SESSION_HOURS`, `SESSION_IDLE_MINUTES` | API. How long a session lasts, 12 hours, and how long it may be left alone, 120 minutes |
+| `API_DOCS=true` | API. Shows a description of the API at `/api/v1/docs`. Off unless you set it |
 
 Run `alembic upgrade head` before starting a new version. Keep the API private and expose only the web app. Read [Security](security.md#before-real-use) first.
 
@@ -59,9 +62,12 @@ Start the last three in separate terminals. If the Docker web app is already run
 
 Back up with `docker compose exec db pg_dump -U localops localops > backup.sql`. Everything except human decisions can be rebuilt from the source and a new run, so the decisions are what the backup protects.
 
+To reset the demo passwords, change them in `.env` and run `uv run localops seed-users`. It also signs those people out everywhere.
+
 ## Changing it safely
 
 1. Change a rule in `backend/config`, a prompt in `llm/prompts`, or code.
 2. Run `sh scripts/check.sh`.
 3. If you changed a prompt, a model or a review rule, run `localops evaluate --suite practice` and `--suite challenge`.
 4. If you changed an API route, run `sh scripts/types.sh`. A test fails if you forget.
+5. GitHub runs the same checks, the type check, the build and the browser tests on every push. They need no secrets. See [checks.yml](../.github/workflows/checks.yml).

@@ -42,10 +42,15 @@ Found while working on these, and fixed:
 
 | # | Issue | Where | Sev | Why it matters | Fix | Accepted when | Status |
 |---|---|---|---|---|---|---|---|
-| 15 | Five wrong passwords lock an email for everyone | `api/access.py` | H | Anyone can lock out a colleague | Separate limits per email and network, per network, and per recognised device | An attacker is limited while the real user still signs in | Planned |
-| 16 | Sessions cannot be revoked and have no idle limit. A password reset leaves old ones open | `api/access.py` | H | A stolen session lasts 12 hours | Revoked and last-seen times, an idle limit, sign out everywhere, change password | Expired and revoked sessions are refused | Planned |
-| 17 | Sign-outs and refused access are not in the audit trail. History is protected only by convention | `api/access.py`, `db/models.py` | M | Weak evidence after an incident | Record both. Database triggers refuse changes to history | A direct UPDATE fails | Planned |
-| 18 | Unsafe settings are possible in production | `settings.py`, `app.py`, `next.config.ts` | M | A deployment mistake exposes sessions | Refuse to start with an HTTPS origin and an insecure cookie. API docs off by default. Content security policy | A test of each | Planned |
+| 15 | Five wrong passwords locked an email for everyone | `api/accounts.py` | H | Anyone could lock out a colleague | Separate limits per email and network, per network, per email, and per recognised browser | An attacker is limited while the real user still signs in | Done |
+| 16 | Sessions could not be revoked and had no idle limit. A password reset left old ones open | `api/accounts.py` | H | A stolen session lasted 12 hours | Revoked and last-seen times, an idle limit, sign out everywhere, change password | Expired and revoked sessions are refused | Done. The screen follows with 25 |
+| 17 | Sign-outs and refused access were not in the audit trail. History was protected only by convention | `api/audit.py`, migration `0007` | M | Weak evidence after an incident | Both are recorded. Database triggers refuse changes to history | A direct UPDATE fails | Done |
+| 18 | Unsafe settings were possible in production | `settings.py`, `app.py`, `proxy.ts` | M | A deployment mistake exposed sessions | The API refuses to start with an HTTPS origin and an insecure cookie. API docs are off by default. Pages have a content security policy | A test of each | Done |
+
+Found while working on these, and fixed:
+
+- Guesses sent at the same moment could pass the limit before any of them was counted. They now wait for each other.
+- The `/redoc` page described the whole API to anyone who could reach it.
 
 ## Reliability
 
@@ -68,7 +73,7 @@ Found while working on these, and fixed:
 |---|---|---|---|---|---|---|---|
 | 24 | On an edit, the button, the location and later changes to the offer are not checked. Offers with missing details are not handled | `content/`, `approvals/checks.py` | H | A post can promote an offer that has changed | Check all three on edit and again on approval. An incomplete offer becomes a question for the client | A test for each case | Done |
 | 25 | Evidence is stored but only partly shown | `api/`, `frontend/` | M | A CSM cannot see why | Show the full evidence on the screens | Every decision traces to its source | Planned |
-| 26 | No automated checks on GitHub | `.github/` | M | A broken change can be merged | One workflow that runs the existing scripts, without secrets | Green on a push | Planned |
+| 26 | No automated checks on GitHub | `.github/workflows/checks.yml` | M | A broken change can be merged | One workflow that runs the existing scripts, without secrets | Green on a push | Written. It runs for the first time when this branch is pushed |
 | 27 | No documents on API integration, data retention or feature status | `docs/` | M | A handover would rely on guesses | Write them | Every feature has a status | Planned |
 
 Found while working on 24, and fixed:
