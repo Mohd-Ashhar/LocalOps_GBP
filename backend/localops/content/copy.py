@@ -1,7 +1,7 @@
 """Writes the words of each post. Which posts exist, and every fact in them, is already decided."""
 
 from collections.abc import Iterable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date
 
 from pydantic import BaseModel
@@ -168,6 +168,7 @@ def _write(
     if rejected:
         brief["rejected_drafts"] = [draft.template for draft in rejected]
         brief["why_they_were_rejected"] = sorted({p.message for draft in rejected for p in draft.problems})
+        context = replace(context, is_rewrite=True)
     answer = gateway.ask("write_posts", load_prompt(PROMPT), data_block("brief", brief), Posts, context)
     by_id = {post.id: post.text for post in answer.posts}
     if missing := [number for number in range(1, len(slots) + 1) if not by_id.get(number, "").strip()]:

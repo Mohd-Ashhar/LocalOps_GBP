@@ -54,6 +54,7 @@ from localops.domain.enums import (
     RiskLevel,
     StepStatus,
     Theme,
+    Workflow,
     WorkItemStatus,
     WorkItemType,
 )
@@ -189,7 +190,7 @@ def classify_step(ctx: RunContext, subject: dict[str, Any], last_try: bool) -> S
         rating=first.rating,
         text=first.text,
         gateway=ctx.ai,
-        context=ctx.call(first.review_id, ctx.location_of[first.listing_id]),
+        context=ctx.call(Workflow.REVIEWS, first.review_id, ctx.location_of[first.listing_id]),
         cache=ctx.answers,
     )
     if result.failure:
@@ -279,7 +280,7 @@ def reply_step(ctx: RunContext, subject: dict[str, Any], last_try: bool) -> Save
         ctx.client, analysis.decision, analysis.primary_theme, reviews[0].rating, reviews[0].text, tuple(reviews)
     )
     try:
-        drafts = draft_replies(group, ctx.ai, ctx.call(reviews[0].review_id), others)
+        drafts = draft_replies(group, ctx.ai, ctx.call(Workflow.REPLIES, reviews[0].review_id), others)
         failed = analysis.failure or _unchecked(drafts)
     except LlmFailure as failure:
         _give_up_or_retry(failure.kind, last_try)
@@ -384,7 +385,7 @@ def plan_posts_step(ctx: RunContext, subject: dict[str, Any], last_try: bool) ->
         if missing_details(spec):
             continue  # the plan asks the client, so there is nothing to read twice
         try:
-            differences = cross_check(spec, ctx.ai, ctx.call(spec.offer_id))
+            differences = cross_check(spec, ctx.ai, ctx.call(Workflow.POSTS, spec.offer_id))
         except LlmFailure as failure:
             _give_up_or_retry(failure.kind, last_try)
             differences, failed = ["The second reading of this offer did not run."], failure.kind
@@ -457,7 +458,7 @@ def posts_step(ctx: RunContext, subject: dict[str, Any], last_try: bool) -> Save
             locations=ctx.locations,
             special_hours=ctx.special_hours,
             gateway=ctx.ai,
-            context=ctx.call(spec.offer_id),
+            context=ctx.call(Workflow.POSTS, spec.offer_id),
             existing={k: v for k, v in existing.items() if k not in ours},
         )
         failed = _unchecked(drafts)

@@ -36,6 +36,7 @@ from localops.domain.enums import (
     RunStatus,
     Severity,
     StepStatus,
+    Workflow,
     WorkItemStatus,
     WorkItemType,
 )
@@ -251,7 +252,7 @@ class LlmCall(Base):
     """One row per request to a model, including failures."""
 
     __tablename__ = "llm_calls"
-    __table_args__ = (Index(None, "run_id"), Index(None, "client_id", "created_at"))
+    __table_args__ = (one_of("workflow", Workflow), Index(None, "run_id"), Index(None, "client_id", "created_at"))
 
     id: Mapped[uuid.UUID] = uuid_pk()
     created_at: Mapped[datetime] = created()
@@ -259,6 +260,7 @@ class LlmCall(Base):
     client_id: Mapped[str | None]
     location_id: Mapped[str | None]
     subject_id: Mapped[str | None]
+    workflow: Mapped[str | None]
     task: Mapped[str]
     provider: Mapped[str]
     model: Mapped[str]
@@ -271,6 +273,8 @@ class LlmCall(Base):
     estimated_cost_usd: Mapped[Decimal] = mapped_column(Numeric(12, 8))
     latency_ms: Mapped[int]
     attempt: Mapped[int] = mapped_column(default=1)
+    is_rewrite: Mapped[bool | None]  # this and sdk_retries are empty for calls from before they were recorded
+    sdk_retries: Mapped[int | None]
     success: Mapped[bool]
     error_type: Mapped[str | None]
 

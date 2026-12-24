@@ -129,6 +129,15 @@ class Cta(StrEnum):
     CALL = "Call now"
 
 
+class Workflow(StrEnum):
+    """What a request to the model was for. Costs are reported by these."""
+
+    REVIEWS = "reviews"
+    REPLIES = "replies"
+    POSTS = "posts"
+    EVALUATION = "evaluation"
+
+
 class WorkItemType(StrEnum):
     LISTING_FIX = "listing_fix"
     REVIEW_REPLY = "review_reply"

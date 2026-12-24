@@ -83,6 +83,34 @@ OLD_ROWS = [
 ]
 
 
+CALLS = {  # id: task, subject, client, and the workflow it belongs to
+    uuid.uuid4(): ("classify_review", "r1", "T1", "reviews"),
+    uuid.uuid4(): ("second_opinion", "r1", "T1", "reviews"),
+    uuid.uuid4(): ("draft_reply", "r1", "T1", "replies"),
+    uuid.uuid4(): ("check_meaning", "r1", "T1", "replies"),
+    uuid.uuid4(): ("check_meaning", "of-1", "T1", "posts"),
+    uuid.uuid4(): ("write_posts", "of-1", "T1", "posts"),
+    uuid.uuid4(): ("extract_offer", "of-1", "T1", "posts"),
+    uuid.uuid4(): ("draft_reply", "C-1", None, "evaluation"),
+}
+OLD_ROWS += [
+    """INSERT INTO offers (offer_id, client_id, location_ids, title, details, start_date, end_date, content_hash)
+       VALUES ('of-1', 'T1', '{T1-01}', 't', 'd', '2026-12-28', '2026-12-29', 'h')""",
+    *(
+        (
+            """INSERT INTO llm_calls (id, task, subject_id, client_id, provider, model, prompt_version, input_tokens,
+            output_tokens, cache_read_tokens, cache_write_tokens, estimated_cost_usd, latency_ms, attempt, success)
+            VALUES (%s, %s, %s, %s, 'p', 'm', 'v', 1, 1, 0, 0, 0.01, 1, 1, true)""",
+            call,
+            task,
+            subject,
+            client,
+        )
+        for call, (task, subject, client, _) in CALLS.items()
+    ),
+]
+
+
 @pytest.fixture(scope="module")
 def upgraded():
     """A database at version 0002 with old rows, brought up to date."""
@@ -136,3 +164,9 @@ def test_old_label_versions_are_worked_out_like_new_ones(upgraded):
 def test_old_edits_are_marked_as_never_checked(upgraded):
     rows = upgraded.execute("SELECT version_no, problems FROM work_item_versions ORDER BY version_no").fetchall()
     assert [[problem["code"] for problem in problems] for _, problems in rows] == [[], ["not_checked"]]
+
+
+def test_old_calls_get_a_workflow_but_nothing_we_never_recorded(upgraded):
+    rows = upgraded.execute("SELECT id, workflow, is_rewrite, sdk_retries FROM llm_calls").fetchall()
+    assert {call: workflow for call, workflow, *_ in rows} == {call: row[-1] for call, row in CALLS.items()}
+    assert {(rewrite, retries) for _, _, rewrite, retries in rows} == {(None, None)}

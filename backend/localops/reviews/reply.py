@@ -1,6 +1,6 @@
 """Drafts replies. Every unreplied review gets one, and none is sent without a human."""
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from pydantic import BaseModel
 
@@ -133,6 +133,7 @@ def _write(group: Group, count: int, rejected: list[Draft], gateway: Gateway, co
     if rejected:
         brief["rejected_drafts"] = [draft.template for draft in rejected]
         brief["why_they_were_rejected"] = sorted({p.message for draft in rejected for p in draft.problems})
+        context = replace(context, is_rewrite=True)
     review = {"star_rating": group.rating, "text": group.text or "(rating only, no text)"}
     user = f"{data_block('brief', brief)}\n\n{data_block('review', review)}"
     replies = [

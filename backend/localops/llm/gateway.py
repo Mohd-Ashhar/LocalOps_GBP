@@ -16,6 +16,7 @@ from typing import Protocol, TypeVar
 import anthropic
 from pydantic import BaseModel, ValidationError
 
+from localops.domain.enums import Workflow
 from localops.llm.prompts import Prompt
 from localops.settings import get_settings, load_config
 
@@ -37,6 +38,7 @@ class Reply:
     stop_reason: str
     usage: Usage
     request_id: str | None = None
+    sdk_retries: int = 0
 
 
 @dataclass(frozen=True)
@@ -47,6 +49,8 @@ class CallContext:
     client_id: str | None = None
     location_id: str | None = None
     subject_id: str | None = None
+    workflow: Workflow | None = None
+    is_rewrite: bool = False  # the model is asked to write again what failed a check
 
 
 @dataclass(frozen=True)
@@ -63,6 +67,7 @@ class CallRecord:
     success: bool
     error_type: str | None
     request_id: str | None
+    sdk_retries: int  # repeats inside the SDK, which are not calls of their own
 
 
 # Said to people, so each one completes the sentence "The AI could not do this: ...".
@@ -89,9 +94,10 @@ def explain(kind: str) -> str:
 class LlmFailure(Exception):
     """No usable answer. `kind` is safe to store and show; it never contains review text."""
 
-    def __init__(self, kind: str, message: str) -> None:
+    def __init__(self, kind: str, message: str, sdk_retries: int = 0) -> None:
         super().__init__(message)
         self.kind = kind
+        self.sdk_retries = sdk_retries
 
 
 class Transport(Protocol):
@@ -116,23 +122,16 @@ class AnthropicTransport:
 
     def send(self, *, model: str, effort: str, max_tokens: int, system: str, user: str, schema: dict) -> Reply:
         try:
-            message = self._client.messages.create(
+            response = self._client.messages.with_raw_response.create(
                 model=model,
                 max_tokens=max_tokens,
                 system=[{"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}],
                 messages=[{"role": "user", "content": user}],
                 output_config={"effort": effort, "format": {"type": "json_schema", "schema": schema}},
             )
-        except anthropic.AuthenticationError as error:
-            raise LlmFailure("authentication", "The Anthropic API key was rejected") from error
-        except anthropic.RateLimitError as error:
-            raise LlmFailure("rate_limited", "Still rate limited after retries") from error
-        except anthropic.APITimeoutError as error:
-            raise LlmFailure("timeout", "No answer in time") from error
-        except anthropic.APIConnectionError as error:
-            raise LlmFailure("connection", "Could not reach the Anthropic API") from error
-        except anthropic.APIStatusError as error:
-            raise LlmFailure(f"http_{error.status_code}", f"The API returned {error.status_code}") from error
+            message = response.parse()
+        except anthropic.APIError as error:
+            raise _failure(error) from error
         texts = [block.text for block in message.content if block.type == "text"]
         usage = message.usage
         return Reply(
@@ -145,7 +144,26 @@ class AnthropicTransport:
                 cache_write_tokens=usage.cache_creation_input_tokens or 0,
             ),
             request_id=getattr(message, "_request_id", None),
+            sdk_retries=response.retries_taken,
         )
+
+
+def _failure(error: anthropic.APIError) -> LlmFailure:
+    match error:
+        case anthropic.AuthenticationError():
+            kind, message = "authentication", "The Anthropic API key was rejected"
+        case anthropic.RateLimitError():
+            kind, message = "rate_limited", "Still rate limited after retries"
+        case anthropic.APITimeoutError():
+            kind, message = "timeout", "No answer in time"
+        case anthropic.APIConnectionError():
+            kind, message = "connection", "Could not reach the Anthropic API"
+        case anthropic.APIStatusError():
+            kind, message = f"http_{error.status_code}", f"The API returned {error.status_code}"
+        case _:
+            kind, message = "bad_output", "The API sent an answer that could not be read"
+    # The SDK numbers its attempts in this header, which is the only trace of retries that all failed.
+    return LlmFailure(kind, message, int(error.request.headers.get("x-stainless-retry-count", 0)))
 
 
 def estimate_cost(model: str, usage: Usage) -> Decimal:
@@ -247,6 +265,7 @@ class Gateway:
                     success=failure is None,
                     error_type=failure.kind if failure else None,
                     request_id=reply.request_id if reply else None,
+                    sdk_retries=reply.sdk_retries if reply else failure.sdk_retries if failure else 0,
                 )
             )
             if answer is not None:

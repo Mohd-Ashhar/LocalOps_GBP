@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 from localops.content.offers import expected_special_hours, parse_offer
 from localops.db.models import AnalysisCache, LlmCall, WorkflowRun
 from localops.db.session import session_scope
+from localops.domain.enums import Workflow
 from localops.domain.models import Client, Location, OfferSpec, Review
 from localops.ingest.snapshot import Snapshot
 from localops.listings.match import match_all
@@ -57,6 +58,8 @@ def record_call(call: CallRecord) -> None:
                 client_id=call.context.client_id,
                 location_id=call.context.location_id,
                 subject_id=call.context.subject_id,
+                workflow=call.context.workflow,
+                is_rewrite=call.context.is_rewrite,
                 task=call.task,
                 provider=call.provider,
                 model=call.model,
@@ -69,6 +72,7 @@ def record_call(call: CallRecord) -> None:
                 estimated_cost_usd=call.cost_usd,
                 latency_ms=call.latency_ms,
                 attempt=call.attempt,
+                sdk_retries=call.sdk_retries,
                 success=call.success,
                 error_type=call.error_type,
             )
@@ -110,8 +114,8 @@ class RunContext:
             raise RuntimeError("This run was started without AI access")
         return self.gateway
 
-    def call(self, subject_id: str | None = None, location_id: str | None = None) -> CallContext:
-        return CallContext(self.run_id, self.client.client_id, location_id, subject_id)
+    def call(self, workflow: Workflow, subject_id: str, location_id: str | None = None) -> CallContext:
+        return CallContext(self.run_id, self.client.client_id, location_id, subject_id, workflow)
 
 
 def load_context(run_id: uuid.UUID, transport: Transport | None) -> RunContext:

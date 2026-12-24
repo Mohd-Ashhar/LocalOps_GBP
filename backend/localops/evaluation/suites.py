@@ -15,7 +15,7 @@ from localops.content.facts import Facts, check_post, facts_for
 from localops.content.offers import expected_special_hours, parse_offer
 from localops.content.schedule import offer_days, valid_days
 from localops.db.models import EvalLabel, EvalResult, EvalRun
-from localops.domain.enums import Decision, EvalStage, WorkItemType
+from localops.domain.enums import Decision, EvalStage, Workflow, WorkItemType
 from localops.evaluation.metrics import Gate, Scored, classification_metrics, review_gates
 from localops.exports import build_exports, items_with_text
 from localops.ingest.snapshot import Snapshot
@@ -178,7 +178,9 @@ def reviews_suite(
         records.append(call)
         if record:
             # Evaluation is our own cost, so it is saved without a client.
-            record(replace(call, context=CallContext(subject_id=call.context.subject_id)))
+            record(
+                replace(call, context=CallContext(subject_id=call.context.subject_id, workflow=Workflow.EVALUATION))
+            )
 
     gateway = Gateway(transport, keep, budget, overrides)
 

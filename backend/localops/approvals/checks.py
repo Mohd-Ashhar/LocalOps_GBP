@@ -13,7 +13,7 @@ from localops.content.copy import check_button, post_to_check, shared_wording
 from localops.content.facts import Facts, check_post, check_post_date, check_still_offered, facts_for
 from localops.content.offers import expected_special_hours, parse_offer
 from localops.db.models import ClientRow, LocationRow, OfferRow, WorkItem, WorkItemEvent, WorkItemVersion
-from localops.domain.enums import Cta, IssueType, WorkItemType
+from localops.domain.enums import Cta, IssueType, Workflow, WorkItemType
 from localops.domain.models import Client, Location, Offer, OfferSpec
 from localops.listings.normalize import phone_digits, read_hours, read_special_hours
 from localops.llm.gateway import CallContext, Gateway, LlmFailure
@@ -107,7 +107,12 @@ def _read_for_meaning(
         facts = PostFacts(session, item)
         question = post_to_check(text, facts.spec, facts.here)
     client = Client.model_validate(session.get_one(ClientRow, item.client_id))
-    context = CallContext(client_id=item.client_id, location_id=item.location_id, subject_id=item.subject_key)
+    context = CallContext(
+        client_id=item.client_id,
+        location_id=item.location_id,
+        subject_id=item.subject_key,
+        workflow=Workflow.REPLIES if item.type == WorkItemType.REVIEW_REPLY else Workflow.POSTS,
+    )
     try:
         if gateway is None:
             raise LlmFailure("not_configured", "This process has no access to Claude")
