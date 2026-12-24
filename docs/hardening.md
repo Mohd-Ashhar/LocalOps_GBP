@@ -1,6 +1,6 @@
 # Hardening register
 
-An audit of LocalOps after version `v1.0-submission`, what was wrong, and what was done about it. "Done" means that a test fails on the old code and passes on the new code.
+An audit of LocalOps after version `v1.0-submission`, what was wrong, and what was done about it. "Done" means that a test fails on the old code and passes on the new code. For documents, it means that every command in them was tried.
 
 Severity: **C** critical, **H** high, **M** medium, **L** low.
 
@@ -74,7 +74,7 @@ Found while working on these, and fixed:
 | 24 | On an edit, the button, the location and later changes to the offer are not checked. Offers with missing details are not handled | `content/`, `approvals/checks.py` | H | A post can promote an offer that has changed | Check all three on edit and again on approval. An incomplete offer becomes a question for the client | A test for each case | Done |
 | 25 | Evidence is stored but only partly shown | `api/`, `frontend/` | M | A CSM cannot see why | Show the full evidence on the screens | Every decision traces to its source | Done |
 | 26 | No automated checks on GitHub | `.github/workflows/checks.yml` | M | A broken change can be merged | One workflow that runs the existing scripts, without secrets | Green on a push | Written. It runs for the first time when this branch is pushed |
-| 27 | No documents on API integration, data retention or feature status | `docs/` | M | A handover would rely on guesses | Write them | Every feature has a status | Planned |
+| 27 | No documents on API integration, data retention or feature status | `docs/` | M | A handover would rely on guesses | Write them | Every feature has a status | Done |
 
 Found while working on 24, and fixed:
 

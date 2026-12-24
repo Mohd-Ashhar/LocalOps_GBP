@@ -1,6 +1,6 @@
 # Known limitations
 
-This is a working system for an assignment. It is not ready for production without the changes below.
+This is a working system for an assignment. It is not ready for production without the changes below. [Feature status](feature_status.md) lists what is tested, simulated or missing.
 
 ## Limits of the evidence
 
@@ -24,8 +24,8 @@ This is a working system for an assignment. It is not ready for production witho
 
 - Publishing to Google. It is simulated on purpose.
 - Regular reads from Google. The data is a snapshot that a person refreshes.
-- Single sign-on, password reset, user management in the web app, and alerts by email or chat.
-- Automatic deletion of old data.
+- Single sign-on, password reset by email, adding people in the web app, and alerts by email or chat.
+- Automatic deletion of old data. [Data retention](data_retention.md) says what is kept and how to remove it by hand.
 
 ## Technical limits
 
@@ -35,6 +35,9 @@ This is a working system for an assignment. It is not ready for production witho
 - Repeat detection compares wording, not meaning. Two posts that say the same thing in different words can both pass.
 - Someone who guesses passwords from many networks at once can stop a person from signing in with a new browser for 15 minutes. The browsers that person already uses keep working.
 - The owner of the database can switch off the protection of the history.
+- Ended sessions stay in the database until someone removes them.
+- A rerun of reviews writes new drafts also for items that people have already decided, and then discards them. For 128 replies that wastes at most two cents.
+- "Texts written again" and "calls tried again" are unknown for calls made before the upgrade.
 - Lists use page offsets, which is fine for hundreds of rows and slow for millions.
 
 ## Changes from the first plan

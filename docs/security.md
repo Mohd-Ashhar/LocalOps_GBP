@@ -69,5 +69,5 @@ Network addresses are stored as a hash. That keeps them out of sight, but it doe
 - Use single sign-on, or at least add password reset by email and a second factor.
 - Give the application a database login that does not own the tables.
 - Agree data processing terms with Anthropic and with each client.
-- Decide how long to keep reviews. Nothing is deleted automatically yet.
+- Agree how long to keep reviews. Nothing is deleted automatically yet. See [Data retention](data_retention.md).
 - Change the local database password in `docker-compose.yml`.

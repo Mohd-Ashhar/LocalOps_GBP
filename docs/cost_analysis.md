@@ -46,10 +46,10 @@ The Batch API would halve the price of tokens, but answers can take up to 24 hou
 | `run_budget_usd` | $0.50 | One run for one client |
 | `total_budget_usd` | $1.00 | Every run and evaluation, ever |
 
-No new call starts once a limit is reached, and the remaining items go to a person. The total is a testing limit, so **raise it before regular use.** Building and testing the system has used $0.51 of it, including four full runs and every evaluation.
+No new call starts once a limit is reached, and the remaining items go to a person. The total is a testing limit, so **raise it before regular use.** Building and testing the system has used $0.52 of it, including four full runs, every evaluation, and less than one cent for live checks on a copy of the database, which this ledger does not show.
 
 ## How cost is tracked
 
-Every call, including failed ones, is saved with its token counts as reported by the API. Code multiplies them by the prices in the configuration. Claude is never asked what something cost. The Operations page shows the total by task, model, client and day, and `localops run` prints the total for that run.
+Every call, including failed ones, is saved with its token counts as reported by the API. Code multiplies them by the prices in the configuration. Claude is never asked what something cost. The Operations page shows the total by workflow, task, model, client and day, with the cost per reply and per post and the share of calls that failed, were repeated or were rewrites. Calls made before the upgrade have no record of repeats and rewrites, so they are left out of those two shares. `localops run` prints the total for that run.
 
 This is our estimate. Anthropic's invoice is the final figure.

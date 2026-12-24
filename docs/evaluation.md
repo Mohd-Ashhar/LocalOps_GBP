@@ -23,13 +23,17 @@ This is the fairest measure of how the system handles new reviews. The labels we
 | Escalations marked as safe | 0 |
 | Fakes found | 7 of 8 |
 | Safe reviews sent to a person | 0 of 21 |
+| Risky reviews marked as safe | 1 of 40 |
+| Average F1, each decision counting the same | 96% |
+
+The last two were counted later, from the saved predictions. The file [first_contact.json](../evals/challenge/first_contact.json) keeps every prediction with the labels, models and prompt versions of that day, so the score can be worked out again without our database.
 
 The two misses:
 
 - **C-12,** a plug for a competitor. The reader was never told which business was being reviewed, so it could not know that the praised one was a rival. It now gets the business name and type. The definition of a competitor plug was tightened as well, after a separate probe of 13 invented cases showed a false alarm.
 - **C-14,** a borderline complaint. The label says a person should check it, and the system called it safe. It was left alone, because tuning a rule to one example would only fit the test.
 
-After the fix, all 8 fakes are found and the gate passes. One new miss appeared: C-54, a review with only emojis, now goes to a person when the label says it is safe. That is the cautious direction.
+After the fix, all 8 fakes are found and the gate passes. One new miss appeared: C-54, a review with only emojis, now goes to a person when the label says it is safe. That is the cautious direction. The hardening work after `v1.0-submission` changed none of the 300 review decisions and left this score as it was.
 
 ### What reading the text found
 
@@ -63,6 +67,12 @@ A gate that fails is reported as failed. The limits are in [evaluation.yaml](../
 **The practice labels are not a blind test.** The 200 labelled reviews contain only 30 different texts, and all 30 were seen while the system was being designed. A good score shows that nothing is broken. It does not show how the system handles new reviews. Results are counted per distinct text, so repeats cannot raise the score.
 
 **The challenge set is the better test, with one weakness.** Its 61 reviews were written before any prompt existed. The same author wrote the challenge texts and the rules, so they may share blind spots. The project owner supplied the labels, with help from GPT, before the system had produced any output for them. They are therefore not a purely human judgement, and the score partly shows how far two AI models agree.
+
+**Every run is marked.** The first run on the challenge set is "first contact", and there can only ever be one. All later runs, and every practice run, are "regression": they show whether a change broke something. If a label turns out to be wrong, the corrected score goes beside the first one, never over it.
+
+**Accuracy can hide the worst mistake.** The Evaluation page therefore counts the risky reviews that were marked as safe, on their own. This number has no pass mark, because the results were known before one could be chosen. You or the client can set one.
+
+**A score is only given for a complete set.** The IDs, the number of rows and a fingerprint of the file must match [manifest.yaml](../evals/challenge/manifest.yaml). One missing or doubled row stops the evaluation.
 
 **Small numbers move a lot.** With six examples of a kind, one miss changes the score by 17 points. Counts are therefore always shown next to percentages.
 

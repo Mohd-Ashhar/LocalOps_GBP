@@ -17,11 +17,11 @@ Models, effort and limits are set per task in [models.yaml](../backend/config/mo
 
 ## Reading a review
 
-1. **Code looks for signals** in English and Hindi-English. A strong signal, such as an injury or a lawyer, sets a minimum level of risk. A review with no text stops here.
+1. **Code looks for signals** in English, Hinglish and Hindi. Spelling variants and hidden characters are cleaned up first. A strong signal, such as an injury or a lawyer, sets a minimum level of risk. After a negation, as in "there was no glass", it counts as weak. A review with no text stops here.
 2. **Haiku reports what the review contains.** It gets the review, the rating, and the name and type of the business, so it can tell a rival from the client. It returns a list of intents, the exact words behind each one, a theme, the tone, and whether the meaning is clear. It is not asked for a decision or a confidence number.
-3. **Code checks the report.** Every quote must really be in the review.
-4. **Haiku reads the review again, with more effort,** when the first reading was unsure, a quote was not in the review, the rules saw something Haiku did not, or the stars and the tone disagree.
-5. **Code decides** from [review_policy.yaml](../backend/config/review_policy.yaml). The most urgent result wins. For serious and fake reviews, the theme comes from the same file, so a refund demand always counts as `billing_refund`.
+3. **Code checks the report.** Every quote must really be in the review, and every serious intent needs a quote of its own.
+4. **Haiku reads the review again, with more effort,** when the first reading was unsure, a quote was missing or not in the review, the rules saw something Haiku did not, or the stars and the tone disagree.
+5. **Code decides** from [review_policy.yaml](../backend/config/review_policy.yaml). The most urgent result wins. For serious and fake reviews, the theme comes from the same file, so a refund demand always counts as `billing_refund`. If the two readings disagree, the more cautious one wins, and at least a person looks at it. Both readings are saved and shown.
 
 | Decision | When |
 |---|---|
@@ -30,7 +30,9 @@ Models, effort and limits are set per task in [models.yaml](../backend/config/mo
 | `needs_human` | Billing or warranty dispute, strong complaint, sarcasm, an attempt to steer the system, or still unclear |
 | `auto_approve` | Praise, mild complaint, rating without text |
 
-The model can raise the risk. It cannot lower a level set by a strong rule. If either reading sees a serious risk, the review is escalated. If Claude fails, a person decides and the reason says so. `auto_approve` means "a standard reply is safe to approve quickly". Nothing is ever sent automatically.
+The model can raise the risk. It cannot lower a level set by a strong rule. If either reading sees a serious risk, the review is escalated. If Claude fails, a person decides and the reason says so. If only the second reading fails, the decision never goes below the first.
+
+The **risk level** (high, medium or low) is separate from the decision. Code takes it from a fixed table in the same policy file, by intent. It is not a probability, and Claude is never asked for one. `auto_approve` means "a standard reply is safe to approve quickly". Nothing is ever sent automatically.
 
 ## Writing replies
 
@@ -59,7 +61,7 @@ Where there is no offer, there is no post. The gap is listed in `post_exclusions
 
 A text that fails is rewritten, up to twice. Claude sees the rejected drafts and the reasons. If it still fails, it goes to a person with the problem shown, and it cannot be approved until it is edited.
 
-After a person edits a text, the code checks run again. The Haiku check does not, so that editing stays instant and free.
+**After a person edits a text,** the code checks run while they type, and the Haiku check runs when they save. It costs about $0.0002. If it cannot run, the text is marked "Not checked" and cannot be approved until the check passes, or a permitted person accepts the text with a reason. When someone approves an item, the code checks run once more, in case the offer has changed since.
 
 ## Calling Claude
 

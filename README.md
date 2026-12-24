@@ -38,7 +38,7 @@ A full run costs about $0.22. No call is made once total spending reaches `total
 | `post_plan.csv` | C | Four weeks of posts |
 | `accepted_differences.csv`, `audit_advisories.csv`, `post_exclusions.csv`, `review_decisions_all.csv` | | What we accepted, asked, left out and decided, with reasons |
 
-Part D is the web app, shown in [this 90-second video](docs/demo.mp4). To record it again, run `sh scripts/record_demo.sh`. [The architecture document](docs/architecture.md#after-approval) explains what happens after approval and how to connect the real Google API.
+Part D is the web app, shown in [this 90-second video](docs/demo.mp4). To record it again, run `sh scripts/record_demo.sh`. [Architecture](docs/architecture.md#after-approval) explains what happens after approval, and [API integration](docs/api_integration.md) how to connect the real Google API.
 
 To run one part only, add `--parts listings`, `reviews` or `content`.
 
@@ -47,7 +47,7 @@ To run one part only, add `--parts listings`, `reviews` or `content`.
 ```bash
 sh scripts/check.sh                                          # lint and backend tests, about 20 seconds
 cd frontend && npm ci && npx playwright install chromium     # once
-npm run build && npm run test:e2e                            # browser tests, about 25 seconds
+npm run build && npm run test:e2e                            # browser tests, about 45 seconds
 ```
 
 Tests use invented clients and a scripted model. They never touch the source database, your data or the Claude API.
@@ -73,12 +73,16 @@ evals/challenge/  the challenge reviews and labelling guide
 | Document | Read it for |
 |---|---|
 | [Technical note](docs/technical_note.md) | The one-page summary |
-| [Architecture](docs/architecture.md) | How the parts fit, and the real Google connection |
+| [Feature status](docs/feature_status.md) | What is tested, simulated or not built |
+| [Architecture](docs/architecture.md) | How the parts fit |
+| [API integration](docs/api_integration.md) | What a real Google connection needs |
 | [Database design](docs/database_design.md) | Tables and constraints |
 | [AI workflows](docs/ai_workflows.md) | What Claude does, and how it is checked |
 | [Evaluation](docs/evaluation.md) | How quality is measured, and the results |
 | [Cost analysis](docs/cost_analysis.md) | What a run costs, and why |
 | [Security](docs/security.md) | Access, personal data and untrusted text |
+| [Data retention](docs/data_retention.md) | What is kept, for how long, and how to remove it |
 | [Deployment](docs/deployment.md) | Running it elsewhere, and fixing common problems |
 | [Known limitations](docs/known_limitations.md) | What it does not do yet |
+| [Hardening register](docs/hardening.md) | What an audit of version 1.0 found, and what was done |
 | [Source data discovery](docs/database/discovery_report.md) | What the source data contains |

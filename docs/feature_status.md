@@ -1,0 +1,75 @@
+# Feature status
+
+| Word | Meaning |
+|---|---|
+| **Tested** | It works, and automatic tests cover it |
+| **Implemented** | It works and was tried by hand, but no automatic test covers it |
+| **Simulated** | The steps are real, the effect outside LocalOps is not |
+| **Not built** | It does not exist |
+| **Needs approval** | Someone outside this project has to agree first |
+
+"Tested" describes the software. How good the decisions are is a separate question, answered in [Evaluation](evaluation.md).
+
+## Listings
+
+| Feature | Status |
+|---|---|
+| Matching listings to locations without IDs, comparison, duplicates, missing listings | Tested |
+| Completeness score | Tested. The weights are our own |
+| Evidence per finding, with both values as they were compared | Tested |
+| Regular reads from Google | Not built. The data is a snapshot |
+
+## Reviews
+
+| Feature | Status |
+|---|---|
+| Rules for danger, health, legal, refund and spam in English, Hinglish and Hindi | Tested |
+| Reading by Claude, with a second reading when in doubt | Tested with a scripted model, and measured with the real one |
+| Decision and risk level set by code from a written policy | Tested |
+| Reply drafts, with checks for claims, privacy, brand and repeats | Tested |
+| Weekly summary | Tested |
+
+## Posts
+
+| Feature | Status |
+|---|---|
+| Four-week schedule from offers, closed days and holiday hours | Tested |
+| Text by Claude, facts filled in by code | Tested |
+| Incomplete, changed or withdrawn offers | Tested |
+| Photos for posts | Not built |
+
+## Approval
+
+| Feature | Status |
+|---|---|
+| Approve, edit, reject, ask, escalate, reopen, and approve many at once | Tested |
+| Every edit read by the AI check before approval | Tested |
+| "Not checked" blocks approval until someone resolves it | Tested |
+| Versions, history and protection against two people editing at once | Tested |
+| Publishing to Google | **Simulated.** No request leaves the system |
+| Real publishing | Not built. Needs approval from Google and from each client. See [the plan](api_integration.md) |
+
+## Running it
+
+| Feature | Status |
+|---|---|
+| Steps, retries, cancel, resume, and one worker per run | Tested |
+| Limits on spending, per run and in total | Tested |
+| Cost by workflow, task, model, client and day, and per reply or post | Tested. It is our estimate, not Anthropic's bill |
+| What people did with the drafts | Tested |
+| Sign-in limits, sessions that can be ended, roles, client isolation | Tested |
+| History that the database refuses to change | Tested |
+| Checks on GitHub for every push | Written, but not run yet. They start with the first push of this branch |
+| Backup and restore | Implemented, by hand |
+| Removing a client's data | Implemented, as [a script](data_retention.md#removing-a-client) |
+| Automatic deletion of old data, alerts, password reset by email | Not built |
+| Single sign-on | Not built. Needs approval from Passionfruit's IT |
+| Sending review text to Anthropic for real clients | Needs approval from each client |
+
+## Evaluation
+
+| Feature | Status |
+|---|---|
+| Listing, practice, challenge and output suites, with gates | Tested |
+| A first contact that is kept, and later runs marked as regression | Tested |
+| A test set written by someone else | Not built. It is the most useful next step for quality |

@@ -39,11 +39,11 @@ A run covers one client. It is split into steps, and each step is a row in `work
 5. **Plan posts, then write them.** Code picks every date. One step per offer and week.
 6. **Finish.** Close queue items that no longer apply.
 
-A step does its slow work first, then saves everything in one transaction, so a crash never leaves half a result. A failed step is tried three times, with a growing pause. After that a person gets the item, marked as not written by AI, and the rest of the run continues. A rejected API key stops the run, because every later call would fail too. Resume skips finished steps.
+A step does its slow work first, then saves everything in one transaction, so a crash never leaves half a result. A failed step is tried three times, with a growing pause. After that a person gets the item, marked as not written by AI, and the rest of the run continues. The run then ends as "Partial" and says what is missing. Resume does only the steps that did not finish. A rejected API key stops the run, because every later call would fail too.
 
 The worker holds a two-minute lease on its run and keeps renewing it. If the worker dies, another one takes over. Each lease names its owner, and every save checks that name first. A worker that was only asleep, and was replaced, finds out and saves nothing. A step that stops the worker three times is marked failed, so it cannot hold up the rest.
 
-A later run never overwrites work that a person has touched.
+A later run never overwrites work that a person has touched. A failed or worse draft never replaces a clean one while the facts behind it are the same.
 
 ## Matching listings to locations
 
@@ -77,31 +77,10 @@ stateDiagram-v2
 
 Approved and rejected items can be reopened with a reason. They return to the status they had before the decision, so reopening cannot be used to skip an escalation. If a later run stops proposing an item, it is closed as no longer needed.
 
-Every edit makes a new version. Old versions are never changed. If two people edit the same item, the second save is refused and that person sees the newer version.
+Every edit makes a new version. Old versions are never changed, so the AI's words stay beside a person's. An edited text goes through the code checks and the AI check for meaning again. If that check cannot run, the item says "Not checked" and cannot be approved until the check passes, or a permitted person accepts the text with a reason. For a dental client or an escalated item, that is an admin. If two people edit the same item, the second save is refused and that person sees the newer version.
 
 ## After approval
 
 Approving sends nothing. The item page shows the exact request that would go to Google. "Publish (simulated)" is a second action that records the request and marks the item as published. There is no Google client in the code. A test fails if any module imports a general HTTP or Google library.
 
-### Connecting the real Google API
-
-These details come from Google's reference pages, read in December 2026. Check them again before building.
-
-**Access.** Apply through the Business Profile API contact form ("Application for Basic API Access"). Google asks for a verified profile that has been active for 60 days or more. A quota of 0 requests per minute means not approved, and 300 means approved. Sign-in is OAuth with the scope `https://www.googleapis.com/auth/business.manage`, given by an owner or manager of each client's profiles.
-
-| Approved item | Request |
-|---|---|
-| Review reply | `PUT mybusiness.googleapis.com/v4/{review}/reply` with `comment`. Verified listings only, at most 4096 bytes |
-| Post | `POST mybusiness.googleapis.com/v4/{location}/localPosts` |
-| Listing change | `PATCH mybusinessbusinessinformation.googleapis.com/v1/{location}?updateMask=...` |
-| New listing | `POST .../v1/{account}/locations?requestId=...`, then verification |
-| Duplicate listing, new photos | Done by a person in Business Profile Manager |
-
-**What to build**
-
-1. A table that links our location IDs to Google's account and location IDs. The source data does not have them.
-2. Encrypted storage for each client's refresh token.
-3. A real publisher behind the same function that now records the request. It should use the publish job's ID as its own guard against sending twice, retry only errors that are safe to retry, and store Google's answer.
-4. `validateOnly=true` on listing changes first, so Google's objections appear before anything changes.
-5. A daily read of listings and reviews to replace the snapshot, and to confirm that published changes are live. Google can also change listings itself.
-6. A switch per client, off by default.
+[Connecting the real Google API](api_integration.md) describes what a real publisher needs.
