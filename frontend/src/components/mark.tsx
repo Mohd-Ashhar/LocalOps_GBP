@@ -1,0 +1,18 @@
+/** A cut passionfruit: rind, pulp and seeds. */
+export function Mark() {
+  return (
+    <span className="flex items-center gap-2.5 font-display text-xl font-semibold tracking-tight">
+      <svg viewBox="0 0 32 32" className="size-7" aria-hidden="true">
+        <circle cx="16" cy="16" r="15" fill="#fff" />
+        <circle cx="16" cy="16" r="11.5" fill="var(--color-pulp)" />
+        <g fill="var(--color-ink)">
+          <ellipse cx="16" cy="10.2" rx="1.6" ry="2.4" />
+          <ellipse cx="16" cy="21.8" rx="1.6" ry="2.4" />
+          <ellipse cx="10.2" cy="16" rx="2.4" ry="1.6" />
+          <ellipse cx="21.8" cy="16" rx="2.4" ry="1.6" />
+        </g>
+      </svg>
+      LocalOps
+    </span>
+  );
+}

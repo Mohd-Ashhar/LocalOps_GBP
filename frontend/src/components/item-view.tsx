@@ -1,0 +1,385 @@
+"use client";
+
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
+
+import { Evidence } from "@/components/evidence";
+import { Button, Failed, LaneTag, Loading, ReasonDialog, StatusTag } from "@/components/ui";
+import { api, ApiError, type ItemDetail, type Problem, type Schemas } from "@/lib/api";
+import { plain, showDate, showTime, TYPES } from "@/lib/format";
+
+type Payload = Record<string, string>;
+type Action = Schemas["ActionIn"]["action"];
+
+const CTAS = ["Learn more", "Book", "Shop", "Order online", "Call now"];
+const REASONS: Partial<Record<Action, { title: string; label: string; confirm: string }>> = {
+  reject: { title: "Reject this proposal", label: "Why is it wrong or not needed?", confirm: "Reject" },
+  ask: { title: "Ask a question", label: "What do you need to know first?", confirm: "Ask" },
+  answer: { title: "Answer the question", label: "What did you find out?", confirm: "Save answer" },
+  escalate: { title: "Escalate to an admin", label: "What should they look at?", confirm: "Escalate" },
+  reopen: { title: "Reopen this item", label: "Why should it be looked at again?", confirm: "Reopen" },
+  approve: {
+    title: "Confirmed with the client?",
+    label: "Who confirmed it, and when?",
+    confirm: "Approve",
+  },
+};
+
+export function ItemView({ id, onNext, onClose }: { id: string; onNext: () => void; onClose: () => void }) {
+  const queries = useQueryClient();
+  const key = ["work-item", id];
+  const { data, error, refetch } = useQuery({ queryKey: key, queryFn: () => api.get<ItemDetail>(`/work-items/${id}`) });
+  const [draft, setDraft] = useState<Payload | null>(null);
+  const [asking, setAsking] = useState<Action | null>(null);
+
+  const change = useMutation({
+    mutationFn: (request: { path: string; body: unknown }) =>
+      api.post<ItemDetail>(`/work-items/${id}${request.path}`, request.body),
+    onSuccess: (updated) => {
+      queries.setQueryData(key, updated);
+      setDraft(null);
+      setAsking(null);
+      for (const name of ["work-items", "overview", "content", "reviews", "listings"]) {
+        void queries.invalidateQueries({ queryKey: [name] });
+      }
+    },
+    onError: (problem) => {
+      setAsking(null);
+      if (problem instanceof ApiError && problem.status === 409) void refetch();
+    },
+  });
+
+  if (error) return <Failed error={error} retry={() => void refetch()} />;
+  if (!data) return <Loading />;
+
+  const { item } = data;
+  const can = (action: string) => data.allowed_actions.includes(action);
+  const saved = data.payload as Payload;
+  const current = draft ?? saved;
+  const edited = draft !== null && Object.keys(draft).some((name) => draft[name] !== saved[name]);
+  const act = (action: Action, extra: { reason?: string; payload?: Payload } = {}) =>
+    change.mutate({ path: "/actions", body: { action, version_no: item.current_version, ...extra } });
+  const start = (action: Action) => {
+    change.reset();
+    if (action === "approve" && !data.needs_confirmation) act(action);
+    else setAsking(action);
+  };
+
+  return (
+    <article className="min-w-0 rounded-md bg-white" aria-labelledby="item-title">
+      <header className="flex flex-wrap items-start justify-between gap-3 border-b border-line px-5 py-4">
+        <div>
+          <h2 id="item-title" className="text-xl font-semibold">
+            {item.title}
+          </h2>
+          <p className="mt-1.5 flex flex-wrap items-center gap-2 text-quiet">
+            <LaneTag lane={item.lane} />
+            <StatusTag status={item.status} />
+            <span>
+              {TYPES[item.type]} for {item.location_name}
+            </span>
+          </p>
+        </div>
+        <div className="flex gap-2">
+          <Button onClick={onClose} className="xl:hidden">
+            Back to queue
+          </Button>
+          <Button onClick={onNext}>Next item</Button>
+        </div>
+      </header>
+
+      <div className="grid lg:grid-cols-2">
+        <section className="border-line px-5 py-5 lg:border-r" aria-labelledby="found">
+          <h3 id="found" className="mb-3 text-lg font-semibold">
+            What we found
+          </h3>
+          <Evidence detail={data} />
+        </section>
+
+        <section className="px-5 py-5" aria-labelledby="proposed">
+          <h3 id="proposed" className="mb-3 text-lg font-semibold">
+            What we propose
+          </h3>
+          <Editor
+            id={id}
+            type={item.type}
+            payload={current}
+            editable={can("edit")}
+            edited={edited}
+            savedProblems={data.problems}
+            limit={(data.context.reply_limit as number | undefined) ?? null}
+            onChange={(name, value) => setDraft({ ...current, [name]: value })}
+          />
+
+          {data.needs_confirmation && item.status === "PENDING_REVIEW" && (
+            <p className="mt-4 bg-pulp-soft px-3 py-2 text-pulp-ink">{data.needs_confirmation}</p>
+          )}
+          {item.lane === "escalate_now" && item.status === "ESCALATED" && (
+            <p className="mt-4 bg-alarm-soft px-3 py-2 text-alarm">
+              Hold this reply until the escalation owner has cleared it.
+              {!can("approve") && " Only an admin can approve or reject it."}
+            </p>
+          )}
+          {change.error && <Failed error={change.error} />}
+
+          <div className="mt-5 flex flex-wrap gap-x-3 gap-y-2">
+            {edited ? (
+              <>
+                <Button look="main" disabled={change.isPending} onClick={() => act("edit", { payload: current })}>
+                  Save edit
+                </Button>
+                <Button onClick={() => setDraft(null)}>Discard edit</Button>
+              </>
+            ) : (
+              <>
+                {can("approve") && (
+                  <Button look="main" disabled={change.isPending || data.blocked} onClick={() => start("approve")}>
+                    Approve
+                  </Button>
+                )}
+                {can("publish") && (
+                  <Button
+                    look="main"
+                    disabled={change.isPending}
+                    onClick={() => change.mutate({ path: "/publish", body: { version_no: item.current_version } })}
+                  >
+                    Publish (simulated)
+                  </Button>
+                )}
+                {can("answer") && (
+                  <Button look="main" onClick={() => start("answer")}>
+                    Answer
+                  </Button>
+                )}
+                {can("reject") && (
+                  <Button look="danger" onClick={() => start("reject")}>
+                    Reject
+                  </Button>
+                )}
+                {can("reopen") && <Button onClick={() => start("reopen")}>Reopen</Button>}
+                {can("ask") && (
+                  <Button look="link" onClick={() => start("ask")}>
+                    Ask a question
+                  </Button>
+                )}
+                {can("escalate") && (
+                  <Button look="link" onClick={() => start("escalate")}>
+                    Escalate
+                  </Button>
+                )}
+              </>
+            )}
+          </div>
+          {data.blocked && !edited && can("approve") && (
+            <p className="mt-2 text-quiet">Edit the text to fix the problems above. You can approve it after that.</p>
+          )}
+        </section>
+      </div>
+
+      <GoogleRequest detail={data} />
+      <History detail={data} />
+
+      <ReasonDialog
+        open={asking !== null}
+        {...(REASONS[asking ?? "reject"] ?? REASONS.reject!)}
+        busy={change.isPending}
+        onCancel={() => setAsking(null)}
+        onConfirm={(reason) => asking && act(asking, { reason })}
+      />
+    </article>
+  );
+}
+
+function Editor({
+  id,
+  type,
+  payload,
+  editable,
+  edited,
+  savedProblems,
+  limit,
+  onChange,
+}: {
+  id: string;
+  type: string;
+  payload: Payload;
+  editable: boolean;
+  edited: boolean;
+  savedProblems: Problem[];
+  limit: number | null;
+  onChange: (name: string, value: string) => void;
+}) {
+  const [settled, setSettled] = useState(payload);
+  const text = JSON.stringify(payload);
+  useEffect(() => {
+    const timer = setTimeout(() => setSettled(JSON.parse(text) as Payload), 400);
+    return () => clearTimeout(timer);
+  }, [text]);
+  const check = useQuery({
+    queryKey: ["check", id, settled],
+    queryFn: () => api.post<Schemas["CheckOut"]>(`/work-items/${id}/check`, { payload: settled }),
+    enabled: edited,
+    placeholderData: (previous) => previous,
+  });
+  const problems = edited ? (check.data?.problems ?? []) : savedProblems;
+  const isFix = type === "listing_fix";
+  const isPost = type === "post" || type === "hours_post";
+  const main = isFix ? "suggested_fix" : "text";
+  const words = payload[main] ?? "";
+
+  return (
+    <div className="grid gap-3">
+      {isFix && (
+        <label>
+          <span className="mb-1 block text-quiet">Correct value</span>
+          <textarea
+            rows={2}
+            readOnly={!editable}
+            value={payload.correct_value ?? ""}
+            onChange={(event) => onChange("correct_value", event.target.value)}
+            className="field w-full"
+          />
+        </label>
+      )}
+      <label>
+        <span className="mb-1 flex justify-between text-quiet">
+          {isFix ? "What to do" : isPost ? "Post text" : "Reply"}
+          {!isFix && (
+            <span className={limit && words.length > limit ? "text-alarm" : ""}>
+              {words.length} characters
+            </span>
+          )}
+        </span>
+        <textarea
+          rows={isFix ? 3 : 5}
+          readOnly={!editable}
+          value={words}
+          onChange={(event) => onChange(main, event.target.value)}
+          className="field field-sizing-content min-h-24 w-full leading-relaxed"
+        />
+      </label>
+      {isPost && (
+        <div className="flex flex-wrap gap-3">
+          <label>
+            <span className="mb-1 block text-quiet">Post date</span>
+            <input
+              type="date"
+              readOnly={!editable}
+              value={payload.post_date ?? ""}
+              onChange={(event) => onChange("post_date", event.target.value)}
+              className="field"
+            />
+          </label>
+          <label>
+            <span className="mb-1 block text-quiet">Button</span>
+            <select
+              disabled={!editable}
+              value={payload.cta}
+              onChange={(event) => onChange("cta", event.target.value)}
+              className="field"
+            >
+              {CTAS.map((cta) => (
+                <option key={cta}>{cta}</option>
+              ))}
+            </select>
+          </label>
+        </div>
+      )}
+      <div aria-live="polite">
+        {check.error && edited && <p className="text-alarm">{check.error.message}</p>}
+        {problems.length > 0 ? (
+          <ul className="grid gap-1 border-l-4 border-alarm bg-alarm-soft px-3 py-2">
+            {problems.map((problem) => (
+              <li key={problem.code + problem.message}>{problem.message}</li>
+            ))}
+          </ul>
+        ) : (
+          words && !check.error && <p className="text-leaf">{edited && check.isFetching ? "Checking" : "Passes every check"}</p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function GoogleRequest({ detail }: { detail: ItemDetail }) {
+  const { request, published_at: published } = detail;
+  const decided = ["APPROVED", "PUBLISHED_SIMULATED"].includes(detail.item.status);
+  return (
+    <details key={detail.item.status} open={decided} className="border-t border-line px-5 py-4">
+      <summary className="font-display text-lg font-semibold">
+        {published ? "Request recorded for Google" : "What would be sent to Google"}
+      </summary>
+      <p className="mt-2 max-w-prose text-quiet">
+        {published
+          ? `Recorded on ${showTime(published)}. This is a simulation, so nothing was sent.`
+          : "Publishing is simulated. This system has no connection to Google."}
+      </p>
+      {request.kind === "api" ? (
+        <div className="mt-3 overflow-x-auto rounded-md bg-ink p-4 font-mono text-[13px] leading-relaxed text-white">
+          <p className="mb-2 break-all">
+            <strong className="text-pulp">{request.method}</strong> {request.url}
+          </p>
+          <pre className="whitespace-pre-wrap">{JSON.stringify(request.body, null, 2)}</pre>
+        </div>
+      ) : (
+        <ol className="mt-3 list-decimal space-y-1 pl-5">
+          {request.steps.map((step) => (
+            <li key={step}>{step}</li>
+          ))}
+        </ol>
+      )}
+      <ul className="mt-3 max-w-prose list-disc space-y-1 pl-5 text-quiet">
+        {request.notes.map((note) => (
+          <li key={note}>{note}</li>
+        ))}
+      </ul>
+    </details>
+  );
+}
+
+const DID: Record<string, string> = {
+  created: "proposed this",
+  regenerated: "proposed a new version",
+  superseded: "closed this",
+  edit: "edited it",
+  approve: "approved it",
+  reject: "rejected it",
+  ask: "asked a question",
+  answer: "answered",
+  escalate: "escalated it",
+  reopen: "reopened it",
+  publish: "published it (simulated)",
+};
+
+function History({ detail }: { detail: ItemDetail }) {
+  return (
+    <details className="border-t border-line px-5 py-4">
+      <summary className="font-display text-lg font-semibold">
+        History ({detail.events.length} {detail.events.length === 1 ? "event" : "events"})
+      </summary>
+      <ol className="mt-3 grid gap-3">
+        {detail.events.map((event) => {
+          const version = detail.versions.find((entry) => entry.version_no === event.to_version);
+          const wrote = ["created", "regenerated", "edit"].includes(event.action);
+          return (
+            <li key={event.created_at + event.action} className="border-l-2 border-line pl-3">
+              <p>
+                <strong>{event.user}</strong> {DID[event.action] ?? plain(event.action)}{" "}
+                <time className="text-quiet" dateTime={event.created_at} title={showDate(event.created_at)}>
+                  {showTime(event.created_at)}
+                </time>
+              </p>
+              {event.reason && <p className="text-quiet">&ldquo;{event.reason}&rdquo;</p>}
+              {wrote && version && (
+                <p className="mt-1 max-w-prose text-quiet">
+                  Version {version.version_no}:{" "}
+                  {String(version.payload.text ?? version.payload.correct_value ?? "") || "no text"}
+                </p>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+    </details>
+  );
+}

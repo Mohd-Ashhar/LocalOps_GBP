@@ -1,0 +1,3956 @@
+{
+ "openapi": "3.1.0",
+ "info": {
+  "title": "Passionfruit LocalOps",
+  "version": "1.0.0"
+ },
+ "paths": {
+  "/api/v1/auth/login": {
+   "post": {
+    "tags": [
+     "session"
+    ],
+    "summary": "Login",
+    "operationId": "login_api_v1_auth_login_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SignIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/auth/logout": {
+   "post": {
+    "tags": [
+     "session"
+    ],
+    "summary": "Logout",
+    "operationId": "logout_api_v1_auth_logout_post",
+    "parameters": [
+     {
+      "name": "localops_session",
+      "in": "cookie",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Localops Session"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/me": {
+   "get": {
+    "tags": [
+     "session"
+    ],
+    "summary": "Me",
+    "operationId": "me_api_v1_me_get",
+    "parameters": [
+     {
+      "name": "localops_session",
+      "in": "cookie",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Localops Session"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Me"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/overview": {
+   "get": {
+    "tags": [
+     "clients"
+    ],
+    "summary": "Overview",
+    "operationId": "overview_api_v1_overview_get",
+    "parameters": [
+     {
+      "name": "localops_session",
+      "in": "cookie",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Localops Session"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Overview"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/clients/{client_id}": {
+   "get": {
+    "tags": [
+     "clients"
+    ],
+    "summary": "Read Client",
+    "operationId": "read_client_api_v1_clients__client_id__get",
+    "parameters": [
+     {
+      "name": "client_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Client Id"
+      }
+     },
+     {
+      "name": "localops_session",
+      "in": "cookie",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Localops Session"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ClientDetail"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/listings": {
+   "get": {
+    "tags": [
+     "evidence"
+    ],
+    "summary": "Listings",
+    "operationId": "listings_api_v1_listings_get",
+    "parameters": [
+     {
+      "name": "client_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Client Id"
+      }
+     },
+     {
+      "name": "localops_session",
+      "in": "cookie",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Localops Session"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ListingsPage"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/reviews": {
+   "get": {
+    "tags": [
+     "evidence"
+    ],
+    "summary": "Reviews",
+    "operationId": "reviews_api_v1_reviews_get",
+    "parameters": [
+     {
+      "name": "client_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Client Id"
+      }
+     },
+     {
+      "name": "decision",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "$ref": "#/components/schemas/Decision"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Decision"
+      }
+     },
+     {
+      "name": "location_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Location Id"
+      }
+     },
+     {
+      "name": "replied",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "boolean"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Replied"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 500,
+       "minimum": 1,
+       "default": 100,
+       "title": "Limit"
+      }
+     },
+     {
+      "name": "offset",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 0,
+       "default": 0,
+       "title": "Offset"
+      }
+     },
+     {
+      "name": "localops_session",
+      "in": "cookie",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Localops Session"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ReviewsPage"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/content": {
+   "get": {
+    "tags": [
+     "evidence"
+    ],
+    "summary": "Content",
+    "operationId": "content_api_v1_content_get",
+    "parameters": [
+     {
+      "name": "client_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Client Id"
+      }
+     },
+     {
+      "name": "localops_session",
+      "in": "cookie",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Localops Session"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ContentPage"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/work-items": {
+   "get": {
+    "tags": [
+     "approvals"
+    ],
+    "summary": "List Items",
+    "operationId": "list_items_api_v1_work_items_get",
+    "parameters": [
+     {
+      "name": "client_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Client Id"
+      }
+     },
+     {
+      "name": "type",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/WorkItemType"
+         }
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Type"
+      }
+     },
+     {
+      "name": "status",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/WorkItemStatus"
+         }
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Status"
+      }
+     },
+     {
+      "name": "lane",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Lane"
+      }
+     },
+     {
+      "name": "location_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Location Id"
+      }
+     },
+     {
+      "name": "has_problems",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "boolean"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Has Problems"
+      }
+     },
+     {
+      "name": "search",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 100
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Search"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 500,
+       "minimum": 1,
+       "default": 100,
+       "title": "Limit"
+      }
+     },
+     {
+      "name": "offset",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 0,
+       "default": 0,
+       "title": "Offset"
+      }
+     },
+     {
+      "name": "localops_session",
+      "in": "cookie",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Localops Session"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ItemPage"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/work-items/{item_id}": {
+   "get": {
+    "tags": [
+     "approvals"
+    ],
+    "summary": "Read Item",
+    "operationId": "read_item_api_v1_work_items__item_id__get",
+    "parameters": [
+     {
+      "name": "item_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Item Id"
+      }
+     },
+     {
+      "name": "localops_session",
+      "in": "cookie",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Localops Session"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ItemDetail"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/work-items/{item_id}/check": {
+   "post": {
+    "tags": [
+     "approvals"
+    ],
+    "summary": "Check Item",
+    "description": "Checks a draft while someone is typing. Saves nothing.",
+    "operationId": "check_item_api_v1_work_items__item_id__check_post",
+    "parameters": [
+     {
+      "name": "item_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Item Id"
+      }
+     },
+     {
+      "name": "localops_session",
+      "in": "cookie",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Localops Session"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PayloadIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CheckOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/work-items/{item_id}/actions": {
+   "post": {
+    "tags": [
+     "approvals"
+    ],
+    "summary": "Take Action",
+    "operationId": "take_action_api_v1_work_items__item_id__actions_post",
+    "parameters": [
+     {
+      "name": "item_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Item Id"
+      }
+     },
+     {
+      "name": "localops_session",
+      "in": "cookie",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Localops Session"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ActionIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ItemDetail"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/work-items/bulk-approve": {
+   "post": {
+    "tags": [
+     "approvals"
+    ],
+    "summary": "Bulk Approve",
+    "operationId": "bulk_approve_api_v1_work_items_bulk_approve_post",
+    "parameters": [
+     {
+      "name": "localops_session",
+      "in": "cookie",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Localops Session"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/BulkIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/BulkResult"
+         },
+         "title": "Response Bulk Approve Api V1 Work Items Bulk Approve Post"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/work-items/{item_id}/publish": {
+   "post": {
+    "tags": [
+     "approvals"
+    ],
+    "summary": "Publish Item",
+    "description": "Records the Google request as simulated. Nothing leaves this system.",
+    "operationId": "publish_item_api_v1_work_items__item_id__publish_post",
+    "parameters": [
+     {
+      "name": "item_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Item Id"
+      }
+     },
+     {
+      "name": "localops_session",
+      "in": "cookie",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Localops Session"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/VersionIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ItemDetail"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/runs": {
+   "get": {
+    "tags": [
+     "operations"
+    ],
+    "summary": "List Runs",
+    "operationId": "list_runs_api_v1_runs_get",
+    "parameters": [
+     {
+      "name": "client_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Client Id"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 100,
+       "minimum": 1,
+       "default": 25,
+       "title": "Limit"
+      }
+     },
+     {
+      "name": "localops_session",
+      "in": "cookie",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Localops Session"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/RunOut"
+         },
+         "title": "Response List Runs Api V1 Runs Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "operations"
+    ],
+    "summary": "Start Run",
+    "operationId": "start_run_api_v1_runs_post",
+    "parameters": [
+     {
+      "name": "localops_session",
+      "in": "cookie",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Localops Session"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RunIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RunOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/runs/{run_id}": {
+   "get": {
+    "tags": [
+     "operations"
+    ],
+    "summary": "Read Run",
+    "operationId": "read_run_api_v1_runs__run_id__get",
+    "parameters": [
+     {
+      "name": "run_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Run Id"
+      }
+     },
+     {
+      "name": "localops_session",
+      "in": "cookie",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Localops Session"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RunDetail"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/runs/{run_id}/cancel": {
+   "post": {
+    "tags": [
+     "operations"
+    ],
+    "summary": "Cancel Run",
+    "operationId": "cancel_run_api_v1_runs__run_id__cancel_post",
+    "parameters": [
+     {
+      "name": "run_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Run Id"
+      }
+     },
+     {
+      "name": "localops_session",
+      "in": "cookie",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Localops Session"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RunOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/runs/{run_id}/resume": {
+   "post": {
+    "tags": [
+     "operations"
+    ],
+    "summary": "Resume Run",
+    "operationId": "resume_run_api_v1_runs__run_id__resume_post",
+    "parameters": [
+     {
+      "name": "run_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Run Id"
+      }
+     },
+     {
+      "name": "localops_session",
+      "in": "cookie",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Localops Session"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RunOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/usage": {
+   "get": {
+    "tags": [
+     "operations"
+    ],
+    "summary": "Usage",
+    "operationId": "usage_api_v1_usage_get",
+    "parameters": [
+     {
+      "name": "group_by",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "enum": [
+        "client",
+        "model",
+        "task",
+        "day"
+       ],
+       "type": "string",
+       "default": "task",
+       "title": "Group By"
+      }
+     },
+     {
+      "name": "client_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Client Id"
+      }
+     },
+     {
+      "name": "run_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "uuid"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Run Id"
+      }
+     },
+     {
+      "name": "days",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 365,
+       "minimum": 1,
+       "default": 30,
+       "title": "Days"
+      }
+     },
+     {
+      "name": "localops_session",
+      "in": "cookie",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Localops Session"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Usage"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/evaluations": {
+   "get": {
+    "tags": [
+     "operations"
+    ],
+    "summary": "Evaluations",
+    "description": "Admin only, because results quote reviews from every client.",
+    "operationId": "evaluations_api_v1_evaluations_get",
+    "parameters": [
+     {
+      "name": "localops_session",
+      "in": "cookie",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Localops Session"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/EvaluationOut"
+         },
+         "title": "Response Evaluations Api V1 Evaluations Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/evaluations/{evaluation_id}": {
+   "get": {
+    "tags": [
+     "operations"
+    ],
+    "summary": "Read Evaluation",
+    "operationId": "read_evaluation_api_v1_evaluations__evaluation_id__get",
+    "parameters": [
+     {
+      "name": "evaluation_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Evaluation Id"
+      }
+     },
+     {
+      "name": "localops_session",
+      "in": "cookie",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Localops Session"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EvaluationDetail"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/exports/{filename}": {
+   "get": {
+    "tags": [
+     "operations"
+    ],
+    "summary": "Export",
+    "operationId": "export_api_v1_exports__filename__get",
+    "parameters": [
+     {
+      "name": "filename",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Filename"
+      }
+     },
+     {
+      "name": "client_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Client Id"
+      }
+     },
+     {
+      "name": "localops_session",
+      "in": "cookie",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Localops Session"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/system": {
+   "get": {
+    "tags": [
+     "operations"
+    ],
+    "summary": "System",
+    "operationId": "system_api_v1_system_get",
+    "parameters": [
+     {
+      "name": "localops_session",
+      "in": "cookie",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Localops Session"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SystemStatus"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/settings": {
+   "get": {
+    "tags": [
+     "operations"
+    ],
+    "summary": "Settings",
+    "description": "Read-only. Rules live in YAML files in the repository, so every change is reviewed.",
+    "operationId": "settings_api_v1_settings_get",
+    "parameters": [
+     {
+      "name": "localops_session",
+      "in": "cookie",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Localops Session"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SettingsOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/health": {
+   "get": {
+    "tags": [
+     "operations"
+    ],
+    "summary": "Health",
+    "operationId": "health_api_v1_health_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": {
+          "type": "string"
+         },
+         "type": "object",
+         "title": "Response Health Api V1 Health Get"
+        }
+       }
+      }
+     }
+    }
+   }
+  }
+ },
+ "components": {
+  "schemas": {
+   "ActionIn": {
+    "properties": {
+     "action": {
+      "type": "string",
+      "enum": [
+       "edit",
+       "approve",
+       "reject",
+       "ask",
+       "answer",
+       "escalate",
+       "reopen"
+      ],
+      "title": "Action"
+     },
+     "version_no": {
+      "type": "integer",
+      "title": "Version No"
+     },
+     "reason": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 1000
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reason"
+     },
+     "payload": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Payload"
+     }
+    },
+    "type": "object",
+    "required": [
+     "action",
+     "version_no"
+    ],
+    "title": "ActionIn"
+   },
+   "AdvisoryOut": {
+    "properties": {
+     "client_id": {
+      "type": "string",
+      "title": "Client Id"
+     },
+     "location_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Location Id"
+     },
+     "listing_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Listing Id"
+     },
+     "topic": {
+      "type": "string",
+      "title": "Topic"
+     },
+     "observation": {
+      "type": "string",
+      "title": "Observation"
+     },
+     "question": {
+      "type": "string",
+      "title": "Question"
+     }
+    },
+    "type": "object",
+    "required": [
+     "client_id",
+     "location_id",
+     "listing_id",
+     "topic",
+     "observation",
+     "question"
+    ],
+    "title": "AdvisoryOut"
+   },
+   "BulkIn": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/ChosenItem"
+      },
+      "type": "array",
+      "maxItems": 200,
+      "minItems": 1,
+      "title": "Items"
+     }
+    },
+    "type": "object",
+    "required": [
+     "items"
+    ],
+    "title": "BulkIn"
+   },
+   "BulkResult": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Id"
+     },
+     "approved": {
+      "type": "boolean",
+      "title": "Approved"
+     },
+     "message": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Message"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "approved",
+     "message"
+    ],
+    "title": "BulkResult"
+   },
+   "CalendarPost": {
+    "properties": {
+     "work_item_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Work Item Id"
+     },
+     "client_id": {
+      "type": "string",
+      "title": "Client Id"
+     },
+     "location_id": {
+      "type": "string",
+      "title": "Location Id"
+     },
+     "location_name": {
+      "type": "string",
+      "title": "Location Name"
+     },
+     "offer_id": {
+      "type": "string",
+      "title": "Offer Id"
+     },
+     "offer_title": {
+      "type": "string",
+      "title": "Offer Title"
+     },
+     "kind": {
+      "type": "string",
+      "title": "Kind"
+     },
+     "post_date": {
+      "type": "string",
+      "format": "date",
+      "title": "Post Date"
+     },
+     "text": {
+      "type": "string",
+      "title": "Text"
+     },
+     "cta": {
+      "type": "string",
+      "title": "Cta"
+     },
+     "status": {
+      "$ref": "#/components/schemas/WorkItemStatus"
+     },
+     "problems": {
+      "type": "integer",
+      "title": "Problems"
+     },
+     "needs_confirmation": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Needs Confirmation"
+     }
+    },
+    "type": "object",
+    "required": [
+     "work_item_id",
+     "client_id",
+     "location_id",
+     "location_name",
+     "offer_id",
+     "offer_title",
+     "kind",
+     "post_date",
+     "text",
+     "cta",
+     "status",
+     "problems",
+     "needs_confirmation"
+    ],
+    "title": "CalendarPost"
+   },
+   "CheckOut": {
+    "properties": {
+     "problems": {
+      "items": {
+       "$ref": "#/components/schemas/ProblemOut"
+      },
+      "type": "array",
+      "title": "Problems"
+     },
+     "blocked": {
+      "type": "boolean",
+      "title": "Blocked"
+     }
+    },
+    "type": "object",
+    "required": [
+     "problems",
+     "blocked"
+    ],
+    "title": "CheckOut"
+   },
+   "ChosenItem": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Id"
+     },
+     "version_no": {
+      "type": "integer",
+      "title": "Version No"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "version_no"
+    ],
+    "title": "ChosenItem"
+   },
+   "ClientDetail": {
+    "properties": {
+     "client_id": {
+      "type": "string",
+      "title": "Client Id"
+     },
+     "client_name": {
+      "type": "string",
+      "title": "Client Name"
+     },
+     "brand_voice": {
+      "type": "string",
+      "title": "Brand Voice"
+     },
+     "never_say": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Never Say"
+     },
+     "escalation_contact": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Escalation Contact"
+     },
+     "rules": {
+      "additionalProperties": true,
+      "type": "object",
+      "title": "Rules"
+     },
+     "locations": {
+      "items": {
+       "$ref": "#/components/schemas/LocationOut"
+      },
+      "type": "array",
+      "title": "Locations"
+     }
+    },
+    "type": "object",
+    "required": [
+     "client_id",
+     "client_name",
+     "brand_voice",
+     "never_say",
+     "escalation_contact",
+     "rules",
+     "locations"
+    ],
+    "title": "ClientDetail"
+   },
+   "ClientOverview": {
+    "properties": {
+     "client_id": {
+      "type": "string",
+      "title": "Client Id"
+     },
+     "client_name": {
+      "type": "string",
+      "title": "Client Name"
+     },
+     "locations": {
+      "type": "integer",
+      "title": "Locations"
+     },
+     "waiting": {
+      "type": "integer",
+      "title": "Waiting"
+     },
+     "escalated": {
+      "type": "integer",
+      "title": "Escalated"
+     },
+     "with_problems": {
+      "type": "integer",
+      "title": "With Problems"
+     },
+     "average_score": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Average Score"
+     },
+     "last_run": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/LastRun"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "ai_cost_usd": {
+      "type": "number",
+      "title": "Ai Cost Usd"
+     }
+    },
+    "type": "object",
+    "required": [
+     "client_id",
+     "client_name",
+     "locations",
+     "waiting",
+     "escalated",
+     "with_problems",
+     "average_score",
+     "last_run",
+     "ai_cost_usd"
+    ],
+    "title": "ClientOverview"
+   },
+   "ClientRef": {
+    "properties": {
+     "client_id": {
+      "type": "string",
+      "title": "Client Id"
+     },
+     "client_name": {
+      "type": "string",
+      "title": "Client Name"
+     }
+    },
+    "type": "object",
+    "required": [
+     "client_id",
+     "client_name"
+    ],
+    "title": "ClientRef"
+   },
+   "ContentPage": {
+    "properties": {
+     "posts": {
+      "items": {
+       "$ref": "#/components/schemas/CalendarPost"
+      },
+      "type": "array",
+      "title": "Posts"
+     },
+     "offers": {
+      "items": {
+       "$ref": "#/components/schemas/OfferOut"
+      },
+      "type": "array",
+      "title": "Offers"
+     },
+     "exclusions": {
+      "items": {
+       "$ref": "#/components/schemas/ExclusionOut"
+      },
+      "type": "array",
+      "title": "Exclusions"
+     },
+     "advisories": {
+      "items": {
+       "$ref": "#/components/schemas/AdvisoryOut"
+      },
+      "type": "array",
+      "title": "Advisories"
+     }
+    },
+    "type": "object",
+    "required": [
+     "posts",
+     "offers",
+     "exclusions",
+     "advisories"
+    ],
+    "title": "ContentPage"
+   },
+   "Decision": {
+    "type": "string",
+    "enum": [
+     "escalate_now",
+     "flag_fake",
+     "needs_human",
+     "auto_approve"
+    ],
+    "title": "Decision",
+    "description": "Ordered from most to least urgent. When several apply, the first one wins."
+   },
+   "EvaluationDetail": {
+    "properties": {
+     "evaluation": {
+      "$ref": "#/components/schemas/EvaluationOut"
+     },
+     "results": {
+      "items": {
+       "$ref": "#/components/schemas/EvaluationResult"
+      },
+      "type": "array",
+      "title": "Results"
+     }
+    },
+    "type": "object",
+    "required": [
+     "evaluation",
+     "results"
+    ],
+    "title": "EvaluationDetail"
+   },
+   "EvaluationOut": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Id"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Created At"
+     },
+     "suite": {
+      "type": "string",
+      "title": "Suite"
+     },
+     "dataset_version": {
+      "type": "string",
+      "title": "Dataset Version"
+     },
+     "models": {
+      "additionalProperties": true,
+      "type": "object",
+      "title": "Models"
+     },
+     "prompt_versions": {
+      "additionalProperties": true,
+      "type": "object",
+      "title": "Prompt Versions"
+     },
+     "metrics": {
+      "additionalProperties": true,
+      "type": "object",
+      "title": "Metrics"
+     },
+     "gates": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "type": "array",
+      "title": "Gates"
+     },
+     "passed": {
+      "type": "boolean",
+      "title": "Passed"
+     },
+     "cost_usd": {
+      "type": "number",
+      "title": "Cost Usd"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "created_at",
+     "suite",
+     "dataset_version",
+     "models",
+     "prompt_versions",
+     "metrics",
+     "gates",
+     "passed",
+     "cost_usd"
+    ],
+    "title": "EvaluationOut"
+   },
+   "EvaluationResult": {
+    "properties": {
+     "item_id": {
+      "type": "string",
+      "title": "Item Id"
+     },
+     "expected": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Expected"
+     },
+     "actual": {
+      "type": "string",
+      "title": "Actual"
+     },
+     "correct": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Correct"
+     },
+     "weight": {
+      "type": "integer",
+      "title": "Weight"
+     },
+     "detail": {
+      "additionalProperties": true,
+      "type": "object",
+      "title": "Detail"
+     }
+    },
+    "type": "object",
+    "required": [
+     "item_id",
+     "expected",
+     "actual",
+     "correct",
+     "weight",
+     "detail"
+    ],
+    "title": "EvaluationResult"
+   },
+   "EventOut": {
+    "properties": {
+     "action": {
+      "type": "string",
+      "title": "Action"
+     },
+     "from_status": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "From Status"
+     },
+     "to_status": {
+      "type": "string",
+      "title": "To Status"
+     },
+     "to_version": {
+      "type": "integer",
+      "title": "To Version"
+     },
+     "user": {
+      "type": "string",
+      "title": "User"
+     },
+     "reason": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reason"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Created At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "action",
+     "from_status",
+     "to_status",
+     "to_version",
+     "user",
+     "reason",
+     "created_at"
+    ],
+    "title": "EventOut"
+   },
+   "ExclusionOut": {
+    "properties": {
+     "client_id": {
+      "type": "string",
+      "title": "Client Id"
+     },
+     "offer_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Offer Id"
+     },
+     "location_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Location Id"
+     },
+     "week": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Week"
+     },
+     "reason_code": {
+      "type": "string",
+      "title": "Reason Code"
+     },
+     "reason": {
+      "type": "string",
+      "title": "Reason"
+     }
+    },
+    "type": "object",
+    "required": [
+     "client_id",
+     "offer_id",
+     "location_id",
+     "week",
+     "reason_code",
+     "reason"
+    ],
+    "title": "ExclusionOut"
+   },
+   "FindingOut": {
+    "properties": {
+     "work_item_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Work Item Id"
+     },
+     "issue_type": {
+      "type": "string",
+      "title": "Issue Type"
+     },
+     "field": {
+      "type": "string",
+      "title": "Field"
+     },
+     "severity": {
+      "$ref": "#/components/schemas/Severity"
+     },
+     "current_value": {
+      "type": "string",
+      "title": "Current Value"
+     },
+     "correct_value": {
+      "type": "string",
+      "title": "Correct Value"
+     },
+     "suggested_fix": {
+      "type": "string",
+      "title": "Suggested Fix"
+     },
+     "method": {
+      "type": "string",
+      "title": "Method"
+     },
+     "confirm_with_client": {
+      "type": "boolean",
+      "title": "Confirm With Client"
+     }
+    },
+    "type": "object",
+    "required": [
+     "work_item_id",
+     "issue_type",
+     "field",
+     "severity",
+     "current_value",
+     "correct_value",
+     "suggested_fix",
+     "method",
+     "confirm_with_client"
+    ],
+    "title": "FindingOut"
+   },
+   "HTTPValidationError": {
+    "properties": {
+     "detail": {
+      "items": {
+       "$ref": "#/components/schemas/ValidationError"
+      },
+      "type": "array",
+      "title": "Detail"
+     }
+    },
+    "type": "object",
+    "title": "HTTPValidationError"
+   },
+   "ItemDetail": {
+    "properties": {
+     "item": {
+      "$ref": "#/components/schemas/ItemSummary"
+     },
+     "context": {
+      "additionalProperties": true,
+      "type": "object",
+      "title": "Context"
+     },
+     "payload": {
+      "additionalProperties": true,
+      "type": "object",
+      "title": "Payload"
+     },
+     "problems": {
+      "items": {
+       "$ref": "#/components/schemas/ProblemOut"
+      },
+      "type": "array",
+      "title": "Problems"
+     },
+     "blocked": {
+      "type": "boolean",
+      "title": "Blocked"
+     },
+     "needs_confirmation": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Needs Confirmation"
+     },
+     "allowed_actions": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Allowed Actions"
+     },
+     "versions": {
+      "items": {
+       "$ref": "#/components/schemas/VersionOut"
+      },
+      "type": "array",
+      "title": "Versions"
+     },
+     "events": {
+      "items": {
+       "$ref": "#/components/schemas/EventOut"
+      },
+      "type": "array",
+      "title": "Events"
+     },
+     "request": {
+      "$ref": "#/components/schemas/RequestPreview"
+     },
+     "published_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Published At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "item",
+     "context",
+     "payload",
+     "problems",
+     "blocked",
+     "needs_confirmation",
+     "allowed_actions",
+     "versions",
+     "events",
+     "request",
+     "published_at"
+    ],
+    "title": "ItemDetail"
+   },
+   "ItemPage": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/ItemSummary"
+      },
+      "type": "array",
+      "title": "Items"
+     },
+     "total": {
+      "type": "integer",
+      "title": "Total"
+     },
+     "counts": {
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "type": "object",
+      "title": "Counts"
+     }
+    },
+    "type": "object",
+    "required": [
+     "items",
+     "total",
+     "counts"
+    ],
+    "title": "ItemPage"
+   },
+   "ItemSummary": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Id"
+     },
+     "type": {
+      "$ref": "#/components/schemas/WorkItemType"
+     },
+     "client_id": {
+      "type": "string",
+      "title": "Client Id"
+     },
+     "location_id": {
+      "type": "string",
+      "title": "Location Id"
+     },
+     "location_name": {
+      "type": "string",
+      "title": "Location Name"
+     },
+     "title": {
+      "type": "string",
+      "title": "Title"
+     },
+     "lane": {
+      "type": "string",
+      "title": "Lane"
+     },
+     "priority": {
+      "type": "integer",
+      "title": "Priority"
+     },
+     "status": {
+      "$ref": "#/components/schemas/WorkItemStatus"
+     },
+     "current_version": {
+      "type": "integer",
+      "title": "Current Version"
+     },
+     "problems": {
+      "type": "integer",
+      "title": "Problems"
+     },
+     "bulk_ok": {
+      "type": "boolean",
+      "title": "Bulk Ok"
+     },
+     "preview": {
+      "type": "string",
+      "title": "Preview"
+     },
+     "due": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Due"
+     },
+     "updated_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Updated At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "type",
+     "client_id",
+     "location_id",
+     "location_name",
+     "title",
+     "lane",
+     "priority",
+     "status",
+     "current_version",
+     "problems",
+     "bulk_ok",
+     "preview",
+     "due",
+     "updated_at"
+    ],
+    "title": "ItemSummary"
+   },
+   "LastRun": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Id"
+     },
+     "status": {
+      "$ref": "#/components/schemas/RunStatus"
+     },
+     "as_of": {
+      "type": "string",
+      "format": "date",
+      "title": "As Of"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Created At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "status",
+     "as_of",
+     "created_at"
+    ],
+    "title": "LastRun"
+   },
+   "ListingOut": {
+    "properties": {
+     "client_id": {
+      "type": "string",
+      "title": "Client Id"
+     },
+     "location_id": {
+      "type": "string",
+      "title": "Location Id"
+     },
+     "location_name": {
+      "type": "string",
+      "title": "Location Name"
+     },
+     "listing_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Listing Id"
+     },
+     "listing_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Listing Name"
+     },
+     "match": {
+      "type": "string",
+      "title": "Match"
+     },
+     "match_reason": {
+      "type": "string",
+      "title": "Match Reason"
+     },
+     "score": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Score"
+     },
+     "components": {
+      "additionalProperties": {
+       "anyOf": [
+        {
+         "type": "number"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "type": "object",
+      "title": "Components"
+     },
+     "comparison": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "type": "array",
+      "title": "Comparison"
+     },
+     "findings": {
+      "items": {
+       "$ref": "#/components/schemas/FindingOut"
+      },
+      "type": "array",
+      "title": "Findings"
+     }
+    },
+    "type": "object",
+    "required": [
+     "client_id",
+     "location_id",
+     "location_name",
+     "listing_id",
+     "listing_name",
+     "match",
+     "match_reason",
+     "score",
+     "components",
+     "comparison",
+     "findings"
+    ],
+    "title": "ListingOut"
+   },
+   "ListingsPage": {
+    "properties": {
+     "listings": {
+      "items": {
+       "$ref": "#/components/schemas/ListingOut"
+      },
+      "type": "array",
+      "title": "Listings"
+     },
+     "advisories": {
+      "items": {
+       "$ref": "#/components/schemas/AdvisoryOut"
+      },
+      "type": "array",
+      "title": "Advisories"
+     },
+     "formula": {
+      "additionalProperties": true,
+      "type": "object",
+      "title": "Formula"
+     }
+    },
+    "type": "object",
+    "required": [
+     "listings",
+     "advisories",
+     "formula"
+    ],
+    "title": "ListingsPage"
+   },
+   "LocationOut": {
+    "properties": {
+     "location_id": {
+      "type": "string",
+      "title": "Location Id"
+     },
+     "client_id": {
+      "type": "string",
+      "title": "Client Id"
+     },
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "address": {
+      "type": "string",
+      "title": "Address"
+     },
+     "phone": {
+      "type": "string",
+      "title": "Phone"
+     },
+     "website": {
+      "type": "string",
+      "title": "Website"
+     },
+     "status": {
+      "type": "string",
+      "title": "Status"
+     },
+     "hours": {
+      "additionalProperties": {
+       "type": "string"
+      },
+      "type": "object",
+      "title": "Hours"
+     },
+     "categories": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Categories"
+     },
+     "summary": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Summary"
+     }
+    },
+    "type": "object",
+    "required": [
+     "location_id",
+     "client_id",
+     "name",
+     "address",
+     "phone",
+     "website",
+     "status",
+     "hours",
+     "categories",
+     "summary"
+    ],
+    "title": "LocationOut"
+   },
+   "Me": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "email": {
+      "type": "string",
+      "title": "Email"
+     },
+     "role": {
+      "$ref": "#/components/schemas/Role"
+     },
+     "clients": {
+      "items": {
+       "$ref": "#/components/schemas/ClientRef"
+      },
+      "type": "array",
+      "title": "Clients"
+     }
+    },
+    "type": "object",
+    "required": [
+     "name",
+     "email",
+     "role",
+     "clients"
+    ],
+    "title": "Me"
+   },
+   "OfferOut": {
+    "properties": {
+     "offer_id": {
+      "type": "string",
+      "title": "Offer Id"
+     },
+     "client_id": {
+      "type": "string",
+      "title": "Client Id"
+     },
+     "title": {
+      "type": "string",
+      "title": "Title"
+     },
+     "details": {
+      "type": "string",
+      "title": "Details"
+     },
+     "kind": {
+      "type": "string",
+      "title": "Kind"
+     },
+     "start_date": {
+      "type": "string",
+      "format": "date",
+      "title": "Start Date"
+     },
+     "end_date": {
+      "type": "string",
+      "format": "date",
+      "title": "End Date"
+     },
+     "allowed_days": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Allowed Days"
+     },
+     "location_ids": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Location Ids"
+     }
+    },
+    "type": "object",
+    "required": [
+     "offer_id",
+     "client_id",
+     "title",
+     "details",
+     "kind",
+     "start_date",
+     "end_date",
+     "allowed_days",
+     "location_ids"
+    ],
+    "title": "OfferOut"
+   },
+   "Overview": {
+    "properties": {
+     "clients": {
+      "items": {
+       "$ref": "#/components/schemas/ClientOverview"
+      },
+      "type": "array",
+      "title": "Clients"
+     },
+     "attention": {
+      "items": {
+       "$ref": "#/components/schemas/ItemSummary"
+      },
+      "type": "array",
+      "title": "Attention"
+     },
+     "waiting_by_type": {
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "type": "object",
+      "title": "Waiting By Type"
+     },
+     "approved": {
+      "type": "integer",
+      "title": "Approved"
+     },
+     "published": {
+      "type": "integer",
+      "title": "Published"
+     }
+    },
+    "type": "object",
+    "required": [
+     "clients",
+     "attention",
+     "waiting_by_type",
+     "approved",
+     "published"
+    ],
+    "title": "Overview"
+   },
+   "Part": {
+    "type": "string",
+    "enum": [
+     "listings",
+     "reviews",
+     "content"
+    ],
+    "title": "Part",
+    "description": "What a run can be asked to do. Only the listing audit works without AI."
+   },
+   "PayloadIn": {
+    "properties": {
+     "payload": {
+      "additionalProperties": true,
+      "type": "object",
+      "title": "Payload"
+     }
+    },
+    "type": "object",
+    "required": [
+     "payload"
+    ],
+    "title": "PayloadIn"
+   },
+   "ProblemOut": {
+    "properties": {
+     "code": {
+      "type": "string",
+      "title": "Code"
+     },
+     "message": {
+      "type": "string",
+      "title": "Message"
+     }
+    },
+    "type": "object",
+    "required": [
+     "code",
+     "message"
+    ],
+    "title": "ProblemOut"
+   },
+   "RequestPreview": {
+    "properties": {
+     "kind": {
+      "type": "string",
+      "enum": [
+       "api",
+       "manual"
+      ],
+      "title": "Kind"
+     },
+     "method": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Method"
+     },
+     "url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Url"
+     },
+     "body": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Body"
+     },
+     "steps": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Steps"
+     },
+     "notes": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Notes"
+     }
+    },
+    "type": "object",
+    "required": [
+     "kind",
+     "method",
+     "url",
+     "body",
+     "steps",
+     "notes"
+    ],
+    "title": "RequestPreview"
+   },
+   "ReviewOut": {
+    "properties": {
+     "review_id": {
+      "type": "string",
+      "title": "Review Id"
+     },
+     "client_id": {
+      "type": "string",
+      "title": "Client Id"
+     },
+     "location_id": {
+      "type": "string",
+      "title": "Location Id"
+     },
+     "location_name": {
+      "type": "string",
+      "title": "Location Name"
+     },
+     "rating": {
+      "type": "integer",
+      "title": "Rating"
+     },
+     "text": {
+      "type": "string",
+      "title": "Text"
+     },
+     "author": {
+      "type": "string",
+      "title": "Author"
+     },
+     "posted_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Posted At"
+     },
+     "replied": {
+      "type": "boolean",
+      "title": "Replied"
+     },
+     "decision": {
+      "$ref": "#/components/schemas/Decision"
+     },
+     "theme": {
+      "type": "string",
+      "title": "Theme"
+     },
+     "intents": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Intents"
+     },
+     "reason": {
+      "type": "string",
+      "title": "Reason"
+     },
+     "decided_by": {
+      "type": "string",
+      "title": "Decided By"
+     },
+     "work_item_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Work Item Id"
+     },
+     "work_item_status": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/WorkItemStatus"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "type": "object",
+    "required": [
+     "review_id",
+     "client_id",
+     "location_id",
+     "location_name",
+     "rating",
+     "text",
+     "author",
+     "posted_at",
+     "replied",
+     "decision",
+     "theme",
+     "intents",
+     "reason",
+     "decided_by",
+     "work_item_id",
+     "work_item_status"
+    ],
+    "title": "ReviewOut"
+   },
+   "ReviewsPage": {
+    "properties": {
+     "reviews": {
+      "items": {
+       "$ref": "#/components/schemas/ReviewOut"
+      },
+      "type": "array",
+      "title": "Reviews"
+     },
+     "total": {
+      "type": "integer",
+      "title": "Total"
+     },
+     "counts": {
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "type": "object",
+      "title": "Counts"
+     }
+    },
+    "type": "object",
+    "required": [
+     "reviews",
+     "total",
+     "counts"
+    ],
+    "title": "ReviewsPage"
+   },
+   "Role": {
+    "type": "string",
+    "enum": [
+     "admin",
+     "csm",
+     "viewer"
+    ],
+    "title": "Role"
+   },
+   "RunDetail": {
+    "properties": {
+     "run": {
+      "$ref": "#/components/schemas/RunOut"
+     },
+     "steps": {
+      "items": {
+       "$ref": "#/components/schemas/StepOut"
+      },
+      "type": "array",
+      "title": "Steps"
+     }
+    },
+    "type": "object",
+    "required": [
+     "run",
+     "steps"
+    ],
+    "title": "RunDetail"
+   },
+   "RunIn": {
+    "properties": {
+     "client_id": {
+      "type": "string",
+      "title": "Client Id"
+     },
+     "as_of": {
+      "type": "string",
+      "format": "date",
+      "title": "As Of"
+     },
+     "parts": {
+      "items": {
+       "$ref": "#/components/schemas/Part"
+      },
+      "type": "array",
+      "minItems": 1,
+      "title": "Parts"
+     }
+    },
+    "type": "object",
+    "required": [
+     "client_id",
+     "as_of",
+     "parts"
+    ],
+    "title": "RunIn"
+   },
+   "RunOut": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Id"
+     },
+     "client_id": {
+      "type": "string",
+      "title": "Client Id"
+     },
+     "as_of": {
+      "type": "string",
+      "format": "date",
+      "title": "As Of"
+     },
+     "parts": {
+      "items": {
+       "$ref": "#/components/schemas/Part"
+      },
+      "type": "array",
+      "title": "Parts"
+     },
+     "status": {
+      "$ref": "#/components/schemas/RunStatus"
+     },
+     "error": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Error"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Created At"
+     },
+     "started_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Started At"
+     },
+     "finished_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Finished At"
+     },
+     "requested_by": {
+      "type": "string",
+      "title": "Requested By"
+     },
+     "steps_done": {
+      "type": "integer",
+      "title": "Steps Done"
+     },
+     "steps_failed": {
+      "type": "integer",
+      "title": "Steps Failed"
+     },
+     "steps_total": {
+      "type": "integer",
+      "title": "Steps Total"
+     },
+     "ai_calls": {
+      "type": "integer",
+      "title": "Ai Calls"
+     },
+     "ai_cost_usd": {
+      "type": "number",
+      "title": "Ai Cost Usd"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "client_id",
+     "as_of",
+     "parts",
+     "status",
+     "error",
+     "created_at",
+     "started_at",
+     "finished_at",
+     "requested_by",
+     "steps_done",
+     "steps_failed",
+     "steps_total",
+     "ai_calls",
+     "ai_cost_usd"
+    ],
+    "title": "RunOut"
+   },
+   "RunStatus": {
+    "type": "string",
+    "enum": [
+     "queued",
+     "running",
+     "succeeded",
+     "partial",
+     "failed",
+     "cancelled"
+    ],
+    "title": "RunStatus"
+   },
+   "SettingsOut": {
+    "properties": {
+     "ai_configured": {
+      "type": "boolean",
+      "title": "Ai Configured"
+     },
+     "users": {
+      "items": {
+       "$ref": "#/components/schemas/UserOut"
+      },
+      "type": "array",
+      "title": "Users"
+     },
+     "config": {
+      "additionalProperties": true,
+      "type": "object",
+      "title": "Config"
+     }
+    },
+    "type": "object",
+    "required": [
+     "ai_configured",
+     "users",
+     "config"
+    ],
+    "title": "SettingsOut"
+   },
+   "Severity": {
+    "type": "string",
+    "enum": [
+     "high",
+     "medium",
+     "low"
+    ],
+    "title": "Severity"
+   },
+   "SignIn": {
+    "properties": {
+     "email": {
+      "type": "string",
+      "maxLength": 200,
+      "title": "Email"
+     },
+     "password": {
+      "type": "string",
+      "maxLength": 200,
+      "title": "Password"
+     }
+    },
+    "type": "object",
+    "required": [
+     "email",
+     "password"
+    ],
+    "title": "SignIn"
+   },
+   "StepOut": {
+    "properties": {
+     "step_key": {
+      "type": "string",
+      "title": "Step Key"
+     },
+     "kind": {
+      "type": "string",
+      "title": "Kind"
+     },
+     "stage": {
+      "type": "integer",
+      "title": "Stage"
+     },
+     "status": {
+      "$ref": "#/components/schemas/StepStatus"
+     },
+     "attempts": {
+      "type": "integer",
+      "title": "Attempts"
+     },
+     "error": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Error"
+     },
+     "result": {
+      "additionalProperties": true,
+      "type": "object",
+      "title": "Result"
+     },
+     "started_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Started At"
+     },
+     "finished_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Finished At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "step_key",
+     "kind",
+     "stage",
+     "status",
+     "attempts",
+     "error",
+     "result",
+     "started_at",
+     "finished_at"
+    ],
+    "title": "StepOut"
+   },
+   "StepStatus": {
+    "type": "string",
+    "enum": [
+     "pending",
+     "running",
+     "succeeded",
+     "failed",
+     "cancelled"
+    ],
+    "title": "StepStatus"
+   },
+   "SystemStatus": {
+    "properties": {
+     "ai_configured": {
+      "type": "boolean",
+      "title": "Ai Configured"
+     },
+     "exports": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Exports"
+     }
+    },
+    "type": "object",
+    "required": [
+     "ai_configured",
+     "exports"
+    ],
+    "title": "SystemStatus"
+   },
+   "Usage": {
+    "properties": {
+     "group_by": {
+      "type": "string",
+      "title": "Group By"
+     },
+     "rows": {
+      "items": {
+       "$ref": "#/components/schemas/UsageRow"
+      },
+      "type": "array",
+      "title": "Rows"
+     },
+     "total": {
+      "$ref": "#/components/schemas/UsageRow"
+     },
+     "prices_checked": {
+      "type": "string",
+      "format": "date",
+      "title": "Prices Checked"
+     },
+     "note": {
+      "type": "string",
+      "title": "Note"
+     }
+    },
+    "type": "object",
+    "required": [
+     "group_by",
+     "rows",
+     "total",
+     "prices_checked",
+     "note"
+    ],
+    "title": "Usage"
+   },
+   "UsageRow": {
+    "properties": {
+     "key": {
+      "type": "string",
+      "title": "Key"
+     },
+     "calls": {
+      "type": "integer",
+      "title": "Calls"
+     },
+     "failures": {
+      "type": "integer",
+      "title": "Failures"
+     },
+     "input_tokens": {
+      "type": "integer",
+      "title": "Input Tokens"
+     },
+     "output_tokens": {
+      "type": "integer",
+      "title": "Output Tokens"
+     },
+     "cached_tokens": {
+      "type": "integer",
+      "title": "Cached Tokens"
+     },
+     "cost_usd": {
+      "type": "number",
+      "title": "Cost Usd"
+     },
+     "average_ms": {
+      "type": "integer",
+      "title": "Average Ms"
+     }
+    },
+    "type": "object",
+    "required": [
+     "key",
+     "calls",
+     "failures",
+     "input_tokens",
+     "output_tokens",
+     "cached_tokens",
+     "cost_usd",
+     "average_ms"
+    ],
+    "title": "UsageRow"
+   },
+   "UserOut": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "email": {
+      "type": "string",
+      "title": "Email"
+     },
+     "role": {
+      "$ref": "#/components/schemas/Role"
+     },
+     "clients": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Clients"
+     }
+    },
+    "type": "object",
+    "required": [
+     "name",
+     "email",
+     "role",
+     "clients"
+    ],
+    "title": "UserOut"
+   },
+   "ValidationError": {
+    "properties": {
+     "loc": {
+      "items": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "integer"
+        }
+       ]
+      },
+      "type": "array",
+      "title": "Location"
+     },
+     "msg": {
+      "type": "string",
+      "title": "Message"
+     },
+     "type": {
+      "type": "string",
+      "title": "Error Type"
+     },
+     "input": {
+      "title": "Input"
+     },
+     "ctx": {
+      "type": "object",
+      "title": "Context"
+     }
+    },
+    "type": "object",
+    "required": [
+     "loc",
+     "msg",
+     "type"
+    ],
+    "title": "ValidationError"
+   },
+   "VersionIn": {
+    "properties": {
+     "version_no": {
+      "type": "integer",
+      "title": "Version No"
+     }
+    },
+    "type": "object",
+    "required": [
+     "version_no"
+    ],
+    "title": "VersionIn"
+   },
+   "VersionOut": {
+    "properties": {
+     "version_no": {
+      "type": "integer",
+      "title": "Version No"
+     },
+     "payload": {
+      "additionalProperties": true,
+      "type": "object",
+      "title": "Payload"
+     },
+     "problems": {
+      "items": {
+       "$ref": "#/components/schemas/ProblemOut"
+      },
+      "type": "array",
+      "title": "Problems"
+     },
+     "created_by": {
+      "type": "string",
+      "title": "Created By"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Created At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "version_no",
+     "payload",
+     "problems",
+     "created_by",
+     "created_at"
+    ],
+    "title": "VersionOut"
+   },
+   "WorkItemStatus": {
+    "type": "string",
+    "enum": [
+     "PENDING_REVIEW",
+     "CLARIFICATION",
+     "ESCALATED",
+     "APPROVED",
+     "REJECTED",
+     "PUBLISHED_SIMULATED",
+     "SUPERSEDED"
+    ],
+    "title": "WorkItemStatus"
+   },
+   "WorkItemType": {
+    "type": "string",
+    "enum": [
+     "listing_fix",
+     "review_reply",
+     "post",
+     "hours_post"
+    ],
+    "title": "WorkItemType"
+   }
+  }
+ }
+}

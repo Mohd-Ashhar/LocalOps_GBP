@@ -1,0 +1,77 @@
+@import "tailwindcss";
+@import "@fontsource-variable/bricolage-grotesque";
+@import "@fontsource-variable/hanken-grotesk";
+
+/* Colours come from the fruit: rind for structure, pulp only for evidence and things that need a person. */
+@theme {
+  --color-*: initial;
+  --color-white: #ffffff;
+  --color-paper: #f6f4f8;
+  --color-ink: #251a2c;
+  --color-quiet: #655a6e;
+  --color-line: #dfd8e5;
+  --color-rind: #45204a;
+  --color-rind-deep: #351739;
+  --color-rind-soft: #efe6f1;
+  --color-pulp: #ffc72e;
+  --color-pulp-soft: #fff3cf;
+  --color-pulp-ink: #6b4b00;
+  --color-leaf: #1f7050;
+  --color-leaf-soft: #e0f1e9;
+  --color-alarm: #b3202f;
+  --color-alarm-soft: #fbe6e7;
+
+  --font-sans: "Hanken Grotesk Variable", system-ui, sans-serif;
+  --font-display: "Bricolage Grotesque Variable", system-ui, sans-serif;
+  --radius-md: 0.375rem;
+}
+
+@layer base {
+  body {
+    @apply bg-paper font-sans text-[15px] leading-normal text-ink antialiased;
+  }
+  h1,
+  h2,
+  h3 {
+    @apply font-display text-balance;
+  }
+  button:not(:disabled),
+  select,
+  summary {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-rind);
+    outline-offset: 2px;
+  }
+  .on-rind :focus-visible {
+    outline-color: var(--color-pulp);
+  }
+  dialog::backdrop {
+    background: rgb(37 26 44 / 45%);
+  }
+  table {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@layer components {
+  /* The highlighter: the exact words that led to a decision. */
+  .marked {
+    background: linear-gradient(transparent 12%, var(--color-pulp) 12%, var(--color-pulp) 90%, transparent 90%);
+    padding-inline: 0.12em;
+    margin-inline: -0.12em;
+    border-radius: 2px;
+    color: inherit;
+  }
+  .field {
+    @apply rounded-md border border-line bg-white px-3 py-2 text-ink;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
