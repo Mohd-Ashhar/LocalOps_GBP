@@ -301,7 +301,9 @@ def reply_step(ctx: RunContext, subject: dict[str, Any], last_try: bool) -> Save
 
 
 def _unchecked(drafts: list[Any]) -> str | None:
-    return NOT_CHECKED if any(p.code == NOT_CHECKED for draft in drafts for p in draft.problems) else None
+    """Why the check for meaning did not run on one of these drafts, or nothing if it ran on all of them."""
+    missing = [problem for draft in drafts for problem in draft.problems if problem.code == NOT_CHECKED]
+    return (missing[0].cause or NOT_CHECKED) if missing else None
 
 
 def _save_drafts(

@@ -59,4 +59,4 @@ def check_meaning(
 
 def unchecked(failure: LlmFailure) -> Problem:
     """A check that did not run is a problem to resolve, never a pass."""
-    return Problem(NOT_CHECKED, f"The AI check for meaning did not run: {explain(failure.kind)}")
+    return Problem(NOT_CHECKED, f"The AI check for meaning did not run: {explain(failure.kind)}", failure.kind)

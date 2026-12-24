@@ -89,3 +89,9 @@ Found while working on 25, and fixed:
   predictions of that run. For all 16 earlier runs the recount equals the figures that were saved.
 - Two tests depended on the order in which threads finished. The scripted model now gives the same words for the same
   request.
+
+Found by hand while verifying, and fixed:
+
+- When the budget ran out exactly at the check for meaning, the run said only that the check did not run. Resume then
+  gave it no more money, so it would have stopped at the same place again. The run now names the budget, and Resume
+  raises it.

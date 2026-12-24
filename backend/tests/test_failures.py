@@ -172,6 +172,15 @@ def test_a_run_that_reached_its_budget_can_be_resumed(db):
     assert len(everything) == 7 and all(text for _, text, _ in everything.values())
 
 
+def test_a_budget_that_ends_at_the_last_check_is_named_and_raised_too(db):
+    load_world(db)
+    status, run_id, _ = go(db, SensibleModel({"check": ["budget_reached"] * 99}))
+    before = run_row(db, run_id)
+    assert (status, "budget of this run is used up" in before.error) == (RunStatus.PARTIAL, True)
+    assert finish(db, run_id) is RunStatus.SUCCEEDED
+    assert run_row(db, run_id).budget_usd > before.budget_usd
+
+
 def test_resuming_reads_the_failed_reviews_and_writes_their_replies_again(db):
     load_world(db)
     rewrite_review(db, "r-nail", SUBTLE)

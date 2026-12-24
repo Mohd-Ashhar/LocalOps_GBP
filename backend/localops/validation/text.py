@@ -2,7 +2,7 @@
 
 import re
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import lru_cache
 from typing import Any
 
@@ -28,6 +28,7 @@ NUMBER = re.compile(r"\d[\d,.:%-]*(?:-?[a-z]+)?", re.I)
 class Problem:
     code: str
     message: str
+    cause: str | None = field(default=None, compare=False)  # the kind of AI failure behind it. Not saved
 
     def as_dict(self) -> dict[str, str]:
         return {"code": self.code, "message": self.message}
