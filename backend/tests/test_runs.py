@@ -4,7 +4,8 @@ from datetime import timedelta
 from decimal import Decimal
 
 import pytest
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
+from sqlalchemy.exc import StatementError
 
 from localops.approvals.queue import Proposal, propose
 from localops.db.models import (
@@ -259,3 +260,9 @@ def test_an_unchanged_proposal_gets_no_new_version(db):
         assert propose(session, run.id, new) == "unchanged"
         item = session.scalars(select(WorkItem)).one()
         assert (item.current_version, item.context) == (1, new.context)  # the evidence is still refreshed
+
+
+def test_database_errors_do_not_repeat_personal_data(db):
+    with pytest.raises(StatementError) as error, db() as session:
+        session.execute(text("SELECT :name FROM no_such_table"), {"name": "Asha Private"})
+    assert "Asha Private" not in str(error.value)

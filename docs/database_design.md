@@ -1,0 +1,40 @@
+# Database design
+
+PostgreSQL 17, changed only through the Alembic migrations in `backend/migrations`. The tables are defined in [models.py](../backend/localops/db/models.py).
+
+The source database is separate. LocalOps opens it with `default_transaction_read_only=on` and runs only the SELECT statements listed in [source.py](../backend/localops/ingest/source.py).
+
+| Area | Tables |
+|---|---|
+| Access | `users`, `user_clients`, `sessions`, `audit_events` |
+| Source copy | `ingest_runs`, `clients`, `locations`, `listings`, `reviews`, `offers` |
+| Listings | `listing_matches`, `audit_findings`, `listing_scores` |
+| Reviews | `review_analyses`, `analysis_cache`, `location_summaries` |
+| Content | `offer_specs`, `planned_posts`, `post_exclusions` |
+| Questions for clients | `advisories` |
+| Approval | `work_items`, `work_item_versions`, `work_item_events`, `publish_jobs` |
+| Runs and AI | `workflow_runs`, `workflow_steps`, `llm_calls` |
+| Evaluation, in its own `eval` schema | `labels`, `eval_runs`, `eval_results` |
+
+```mermaid
+erDiagram
+  clients ||--o{ locations : has
+  clients ||--o{ workflow_runs : has
+  locations ||--o{ work_items : about
+  workflow_runs ||--o{ workflow_steps : contains
+  workflow_runs ||--o{ llm_calls : pays_for
+  work_items ||--|{ work_item_versions : keeps
+  work_items ||--|{ work_item_events : records
+  work_items ||--o{ publish_jobs : simulated_by
+```
+
+## Choices worth knowing
+
+- **One approval model.** Listing fixes, replies, posts and hours notices are all `work_items`, so they share one queue, one history and one set of rules.
+- **Text lives in versions.** `work_items` holds the status and evidence. `work_item_versions` holds the text and its check results, and is only added to. (`work_item_id`, `version_no`) is unique.
+- **Clients cannot mix.** Work and result rows carry `client_id`. Rows about a location point to it by (`client_id`, `location_id`) together, so the database itself refuses a row that names another client's location.
+- **The database checks the basics:** allowed statuses, ratings from 1 to 5, end dates on or after start dates.
+- **Ingest can be repeated.** Rows are compared by key and content hash. A second ingest of the same data changes nothing.
+- **Results belong to a run.** Screens and exports read the latest finished run for each part, so an audit alone does not hide last week's posts.
+- **Labels are kept apart.** Only `evaluation/` may read the `eval` schema, and a test fails if other code mentions it.
+- **`analysis_cache`** holds Claude's own earlier answers, keyed by model, prompt version, business type, rating and text. It never holds labels.
