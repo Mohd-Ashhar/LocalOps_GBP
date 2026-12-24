@@ -89,7 +89,7 @@ export function HowDecided({ of }: { of: Decided }) {
               <p>{reading.summary}</p>
               <p className="text-quiet">
                 {reading.intents.map(plain).join(", ") || "Nothing clear"}.{" "}
-                {reading.certainty === "unclear" ? `Unsure${reading.uncertainty_reason ? `: ${reading.uncertainty_reason}` : ""}.` : "Sure."}
+                {reading.certainty === "unclear" ? `Unsure${reading.uncertainty_reason ? `: ${reading.uncertainty_reason.replace(/\.$/, "")}` : ""}.` : "Sure."}
               </p>
               <p className="text-[13px] text-quiet">
                 {reading.model}, prompt {reading.prompt_version}

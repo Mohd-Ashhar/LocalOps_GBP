@@ -1,6 +1,7 @@
 #!/bin/sh
 # Records docs/demo.mp4 on a throwaway copy of your local data, so your real queue is not changed.
-# Needs: a finished full run, demo users, a built front end (npm run build) and ffmpeg.
+# Needs: a finished full run, demo users, a built front end (npm run build), ffmpeg and a Claude API key.
+# One edit in the video is read by Claude, which costs about $0.0002.
 set -e
 cd "$(dirname "$0")/.."
 OUT="${1:-docs/demo.mp4}"

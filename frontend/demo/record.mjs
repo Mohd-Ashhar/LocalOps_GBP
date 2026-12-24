@@ -79,9 +79,9 @@ await text.fill(`${original} Get 90% off everything!`);
 await page.getByRole("article").getByRole("listitem").filter({ hasText: "90" }).first().waitFor();
 await say("An invented discount is caught as you type.");
 await text.fill(`${original} See you there.`);
-await page.getByText("Passes every check").waitFor();
 await press(button("Save edit"));
-await say("A good edit is checked again and saved as a new version.");
+await page.getByText("Passes every check").waitFor({ timeout: 30_000 }); // Claude reads the edited text
+await say("Saving asks the AI to read the new words too. The AI's first version is kept.");
 await press(button("Approve"));
 
 await page.evaluate(() => scrollTo(0, 0));
@@ -99,7 +99,7 @@ await press(link("Content"));
 await say("Four weeks of posts. Days without an offer stay empty.");
 await press(link("Operations"));
 await page.getByRole("region", { name: /^AI cost/ }).scrollIntoViewIfNeeded();
-await say("The estimated AI cost of every run so far, by task, model, client and day.");
+await say("The estimated AI cost of every run so far, by workflow, task, model, client and day.");
 await pause(1);
 
 await context.close();
