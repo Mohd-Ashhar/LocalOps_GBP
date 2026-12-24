@@ -1,0 +1,88 @@
+import re
+from pathlib import Path
+
+import pytest
+
+import localops
+from localops.approvals.publisher import build_request
+from localops.db.models import WorkItem, WorkItemVersion
+from localops.domain.enums import IssueType
+from localops.listings.normalize import describe_hours, read_hours, read_special_hours
+from tests.factories import HOURS, location
+
+OFFICIAL = location().model_dump(include={"name", "address", "phone", "website", "hours", "categories"})
+
+
+def fix(issue, value):
+    item = WorkItem(type="listing_fix", context={"issue_type": issue, "official": OFFICIAL}, lane="high")
+    return build_request(item, WorkItemVersion(payload={"correct_value": value, "suggested_fix": "Do this"}))
+
+
+def post(kind, cta="Shop"):
+    offer = {"kind": kind, "title": "Rye week", "start_date": "2026-12-28", "end_date": "2027-01-10"}
+    item = WorkItem(type="post", context={"offer": offer}, lane="ready")
+    payload = {"text": "Hello", "cta": cta, "post_date": "2026-12-28"}
+    return build_request(item, WorkItemVersion(payload=payload))["body"]
+
+
+def test_every_issue_type_has_a_next_step():
+    values = {
+        IssueType.HOURS: "mon-fri 08:00-22:00",
+        IssueType.HOLIDAY_HOURS: "2027-01-01 10:00-18:00",
+        IssueType.MISSING_HOLIDAY_HOURS: "2027-01-01 closed",
+        IssueType.ADDRESS: OFFICIAL["address"],
+    }
+    for issue in IssueType:
+        request = fix(issue, values.get(issue, "value"))
+        assert (request["method"] and request["body"]) or request["steps"], issue
+
+
+def test_changed_days_are_merged_into_the_full_week():
+    periods = fix(IssueType.HOURS, "mon-tue 08:00-22:00, sun closed")["body"]["regularHours"]["periods"]
+    assert len(periods) == 6
+    assert periods[0] == {
+        "openDay": "MONDAY",
+        "openTime": {"hours": 8, "minutes": 0},
+        "closeDay": "MONDAY",
+        "closeTime": {"hours": 22, "minutes": 0},
+    }
+    assert periods[2]["openTime"] == {"hours": 9, "minutes": 0}
+
+
+def test_addresses_are_split_the_way_google_wants():
+    address = fix(IssueType.ADDRESS, OFFICIAL["address"])["body"]["storefrontAddress"]
+    assert address == {
+        "regionCode": "IN",
+        "postalCode": "560901",
+        "locality": "Bengaluru",
+        "addressLines": ["10 90 Feet Road", "Riverside"],
+    }
+
+
+def test_promotions_keep_their_button():
+    body = post("promotion")
+    assert body["topicType"] == "STANDARD"  # Google ignores the button on OFFER posts
+    assert body["callToAction"]["actionType"] == "SHOP"
+    assert "url" not in post("general", "Call now")["callToAction"]
+    assert post("event")["event"]["schedule"]["endDate"] == {"year": 2027, "month": 1, "day": 10}
+
+
+@pytest.mark.parametrize("hours", [HOURS, HOURS | {"sun": "closed"}, HOURS | {"wed": "10:00-12:00"}])
+def test_hours_survive_being_written_and_read(hours):
+    assert read_hours(describe_hours(hours)) == hours
+
+
+@pytest.mark.parametrize("text", ["", "always open", "mon 25:00-26:00", "fri-mon 09:00-10:00", "xyz 09:00-10:00"])
+def test_unreadable_hours_are_rejected(text):
+    assert read_hours(text) is None
+    assert read_special_hours(text) is None
+
+
+def test_there_is_no_way_to_reach_google():
+    """Only the AI gateway may use the network, and only for Claude."""
+    root = Path(localops.__file__).parent
+    network = re.compile(
+        r"^\s*(?:import|from)\s+(?:requests|httpx|urllib\.request|aiohttp|googleapiclient|google)\b", re.M
+    )
+    for path in root.rglob("*.py"):
+        assert not network.search(path.read_text()), path

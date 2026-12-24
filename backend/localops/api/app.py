@@ -1,0 +1,46 @@
+"""The web API. Start it with `uv run uvicorn localops.api.app:app`."""
+
+import uuid
+
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
+from sqlalchemy import text
+
+from localops.api import errors
+from localops.api.access import Db
+from localops.api.routes import ROUTERS
+from localops.settings import get_settings
+
+app = FastAPI(
+    title="Passionfruit LocalOps", version="1.0.0", openapi_url="/api/v1/openapi.json", docs_url="/api/v1/docs"
+)
+errors.install(app)
+for router in ROUTERS:
+    app.include_router(router, prefix="/api/v1")
+
+
+@app.middleware("http")
+async def protect(request: Request, call_next):
+    request.state.request_id = str(uuid.uuid4())
+    origin = request.headers.get("origin")
+    changes_something = request.method not in ("GET", "HEAD", "OPTIONS")
+    if changes_something and origin and origin not in get_settings().allowed_origins:
+        # Stops another website from acting with a signed-in person's cookie.
+        body = {
+            "code": "wrong_origin",
+            "message": "This request came from another website",
+            "details": {},
+            "request_id": request.state.request_id,
+        }
+        return JSONResponse(body, status_code=403)
+    response = await call_next(request)
+    response.headers["X-Request-ID"] = request.state.request_id
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+@app.get("/api/v1/health", tags=["operations"])
+def health(session: Db) -> dict[str, str]:
+    session.execute(text("SELECT 1"))
+    return {"status": "ok"}

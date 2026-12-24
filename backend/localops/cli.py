@@ -121,6 +121,37 @@ def _print_run(session, run_id) -> None:
         typer.secho(f"  {error}", fg=typer.colors.RED)
 
 
+@app.command("seed-users")
+def seed_users():
+    """Create the three demo users, or reset their passwords from .env."""
+    from localops.api.access import hasher
+    from localops.db.models import User, UserClient
+    from localops.settings import get_settings
+
+    settings = get_settings()
+    known = _client_ids("all")
+    # The CSM sees two clients and the viewer one, so the access rules can be tried out.
+    people = [
+        ("admin@localops.example", "Demo Admin", "admin", settings.demo_admin_password, []),
+        ("csm@localops.example", "Demo CSM", "csm", settings.demo_csm_password, known[:2]),
+        ("viewer@localops.example", "Demo Viewer", "viewer", settings.demo_viewer_password, known[:1]),
+    ]
+    if not all(password and password.get_secret_value() for *_, password, _ in people):
+        raise _stop("Set DEMO_ADMIN_PASSWORD, DEMO_CSM_PASSWORD and DEMO_VIEWER_PASSWORD in .env first")
+    with session_scope() as session:
+        for email, name, role, password, clients in people:
+            user = session.scalars(select(User).filter_by(email=email)).one_or_none()
+            if user is None:
+                user = User(email=email, name=name, role=role, password_hash="")
+                session.add(user)
+            user.password_hash = hasher.hash(password.get_secret_value())
+            session.flush()
+            for client_id in clients:
+                session.merge(UserClient(user_id=user.id, client_id=client_id))
+            typer.echo(f"{email}: {role}, {', '.join(clients) or 'all clients'}")
+    typer.echo("Passwords are the DEMO_* values in .env")
+
+
 @app.command()
 def worker():
     """Run queued work, such as runs started from the web app."""

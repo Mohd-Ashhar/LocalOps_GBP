@@ -159,7 +159,12 @@ def _fix_proposal(ctx: RunContext, finding: Finding) -> Proposal:
         title=f"{issue}: {ctx.locations[finding.location_id].area}",
         lane=finding.severity,
         payload={"correct_value": finding.correct_value, "suggested_fix": finding.suggested_fix},
-        context=finding.model_dump(mode="json"),
+        context=finding.model_dump(mode="json")
+        | {
+            "official": ctx.locations[finding.location_id].model_dump(
+                include={"name", "address", "phone", "website", "hours", "categories"}
+            )
+        },
     )
 
 

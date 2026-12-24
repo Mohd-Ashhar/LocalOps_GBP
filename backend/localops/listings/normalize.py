@@ -3,6 +3,7 @@
 import re
 import unicodedata
 from dataclasses import dataclass
+from datetime import date
 from urllib.parse import urlsplit
 
 from localops.domain.models import DAYS
@@ -66,3 +67,33 @@ def describe_hours(hours: dict[str, str], days: list[str] | None = None) -> str:
         else:
             groups.append(([day], value))
     return ", ".join(f"{d[0]}-{d[-1]} {v}" if len(d) > 1 else f"{d[0]} {v}" for d, v in groups)
+
+
+def read_hours(text: str) -> dict[str, str] | None:
+    """The reverse of describe_hours: 'mon-fri 08:00-22:00' becomes one entry per day. None if unreadable."""
+    found: dict[str, str] = {}
+    for part in filter(None, (piece.strip().casefold() for piece in text.split(","))):
+        days, _, value = part.partition(" ")
+        first, _, last = days.partition("-")
+        last = last or first
+        if first not in DAYS or last not in DAYS or not is_valid_hours(value):
+            return None
+        if DAYS.index(first) > DAYS.index(last):
+            return None
+        found |= dict.fromkeys(DAYS[DAYS.index(first) : DAYS.index(last) + 1], value)
+    return found or None
+
+
+def read_special_hours(text: str) -> dict[date, str] | None:
+    """Reads '2027-01-01 10:00-18:00' as a date and its hours. None if unreadable."""
+    found: dict[date, str] = {}
+    for part in filter(None, (piece.strip().casefold() for piece in text.split(","))):
+        day, _, value = part.partition(" ")
+        try:
+            parsed = date.fromisoformat(day)
+        except ValueError:
+            return None
+        if not is_valid_hours(value):
+            return None
+        found[parsed] = value
+    return found or None

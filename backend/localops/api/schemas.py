@@ -1,0 +1,409 @@
+"""What the API accepts and returns. The front end generates its types from these."""
+
+import uuid
+from datetime import date, datetime
+from typing import Any, Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from localops.domain.enums import (
+    Decision,
+    Part,
+    Role,
+    RunStatus,
+    Severity,
+    StepStatus,
+    WorkItemStatus,
+    WorkItemType,
+)
+
+
+class Out(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+
+class SignIn(BaseModel):
+    email: str = Field(max_length=200)
+    password: str = Field(max_length=200)
+
+
+class ClientRef(Out):
+    client_id: str
+    client_name: str
+
+
+class Me(Out):
+    name: str
+    email: str
+    role: Role
+    clients: list[ClientRef]
+
+
+class ProblemOut(Out):
+    code: str
+    message: str
+
+
+class ItemSummary(Out):
+    id: uuid.UUID
+    type: WorkItemType
+    client_id: str
+    location_id: str
+    location_name: str
+    title: str
+    lane: str
+    priority: int
+    status: WorkItemStatus
+    current_version: int
+    problems: int
+    bulk_ok: bool
+    preview: str
+    due: date | None
+    updated_at: datetime
+
+
+class ItemPage(Out):
+    items: list[ItemSummary]
+    total: int
+    counts: dict[str, int]
+
+
+class VersionOut(Out):
+    version_no: int
+    payload: dict[str, Any]
+    problems: list[ProblemOut]
+    created_by: str
+    created_at: datetime
+
+
+class EventOut(Out):
+    action: str
+    from_status: str | None
+    to_status: str
+    to_version: int
+    user: str
+    reason: str | None
+    created_at: datetime
+
+
+class RequestPreview(Out):
+    kind: Literal["api", "manual"]
+    method: str | None
+    url: str | None
+    body: dict[str, Any] | None
+    steps: list[str]
+    notes: list[str]
+
+
+class ItemDetail(Out):
+    item: ItemSummary
+    context: dict[str, Any]
+    payload: dict[str, Any]
+    problems: list[ProblemOut]
+    blocked: bool
+    needs_confirmation: str | None
+    allowed_actions: list[str]
+    versions: list[VersionOut]
+    events: list[EventOut]
+    request: RequestPreview
+    published_at: datetime | None
+
+
+class ActionIn(BaseModel):
+    action: Literal["edit", "approve", "reject", "ask", "answer", "escalate", "reopen"]
+    version_no: int
+    reason: str | None = Field(default=None, max_length=1000)
+    payload: dict[str, Any] | None = None
+
+
+class PayloadIn(BaseModel):
+    payload: dict[str, Any]
+
+
+class CheckOut(Out):
+    problems: list[ProblemOut]
+    blocked: bool
+
+
+class VersionIn(BaseModel):
+    version_no: int
+
+
+class ChosenItem(BaseModel):
+    id: uuid.UUID
+    version_no: int
+
+
+class BulkIn(BaseModel):
+    items: list[ChosenItem] = Field(min_length=1, max_length=200)
+
+
+class BulkResult(Out):
+    id: uuid.UUID
+    approved: bool
+    message: str | None
+
+
+class RunIn(BaseModel):
+    client_id: str
+    as_of: date
+    parts: list[Part] = Field(min_length=1)
+
+
+class RunOut(Out):
+    id: uuid.UUID
+    client_id: str
+    as_of: date
+    parts: list[Part]
+    status: RunStatus
+    error: str | None
+    created_at: datetime
+    started_at: datetime | None
+    finished_at: datetime | None
+    requested_by: str
+    steps_done: int
+    steps_failed: int
+    steps_total: int
+    ai_calls: int
+    ai_cost_usd: float
+
+
+class StepOut(Out):
+    step_key: str
+    kind: str
+    stage: int
+    status: StepStatus
+    attempts: int
+    error: str | None
+    result: dict[str, Any]
+    started_at: datetime | None
+    finished_at: datetime | None
+
+
+class RunDetail(Out):
+    run: RunOut
+    steps: list[StepOut]
+
+
+class LastRun(Out):
+    id: uuid.UUID
+    status: RunStatus
+    as_of: date
+    created_at: datetime
+
+
+class ClientOverview(Out):
+    client_id: str
+    client_name: str
+    locations: int
+    waiting: int
+    escalated: int
+    with_problems: int
+    average_score: int | None
+    last_run: LastRun | None
+    ai_cost_usd: float
+
+
+class Overview(Out):
+    clients: list[ClientOverview]
+    attention: list[ItemSummary]
+    waiting_by_type: dict[str, int]
+    approved: int
+    published: int
+
+
+class LocationOut(Out):
+    location_id: str
+    client_id: str
+    name: str
+    address: str
+    phone: str
+    website: str
+    status: str
+    hours: dict[str, str]
+    categories: list[str]
+    summary: dict[str, Any] | None
+
+
+class ClientDetail(Out):
+    client_id: str
+    client_name: str
+    brand_voice: str
+    never_say: list[str]
+    escalation_contact: str | None
+    rules: dict[str, Any]
+    locations: list[LocationOut]
+
+
+class FindingOut(Out):
+    work_item_id: uuid.UUID | None
+    issue_type: str
+    field: str
+    severity: Severity
+    current_value: str
+    correct_value: str
+    suggested_fix: str
+    method: str
+    confirm_with_client: bool
+
+
+class ListingOut(Out):
+    client_id: str
+    location_id: str
+    location_name: str
+    listing_id: str | None
+    listing_name: str | None
+    match: str
+    match_reason: str
+    score: int | None
+    components: dict[str, float | None]
+    comparison: list[dict[str, Any]]
+    findings: list[FindingOut]
+
+
+class AdvisoryOut(Out):
+    client_id: str
+    location_id: str | None
+    listing_id: str | None
+    topic: str
+    observation: str
+    question: str
+
+
+class ListingsPage(Out):
+    listings: list[ListingOut]
+    advisories: list[AdvisoryOut]
+    formula: dict[str, Any]
+
+
+class ReviewOut(Out):
+    review_id: str
+    client_id: str
+    location_id: str
+    location_name: str
+    rating: int
+    text: str
+    author: str
+    posted_at: datetime
+    replied: bool
+    decision: Decision
+    theme: str
+    intents: list[str]
+    reason: str
+    decided_by: str
+    work_item_id: uuid.UUID | None
+    work_item_status: WorkItemStatus | None
+
+
+class ReviewsPage(Out):
+    reviews: list[ReviewOut]
+    total: int
+    counts: dict[str, int]
+
+
+class CalendarPost(Out):
+    work_item_id: uuid.UUID
+    client_id: str
+    location_id: str
+    location_name: str
+    offer_id: str
+    offer_title: str
+    kind: str
+    post_date: date
+    text: str
+    cta: str
+    status: WorkItemStatus
+    problems: int
+    needs_confirmation: str | None
+
+
+class OfferOut(Out):
+    offer_id: str
+    client_id: str
+    title: str
+    details: str
+    kind: str
+    start_date: date
+    end_date: date
+    allowed_days: list[str]
+    location_ids: list[str]
+
+
+class ExclusionOut(Out):
+    client_id: str
+    offer_id: str | None
+    location_id: str | None
+    week: int | None
+    reason_code: str
+    reason: str
+
+
+class ContentPage(Out):
+    posts: list[CalendarPost]
+    offers: list[OfferOut]
+    exclusions: list[ExclusionOut]
+    advisories: list[AdvisoryOut]
+
+
+class UsageRow(Out):
+    key: str
+    calls: int
+    failures: int
+    input_tokens: int
+    output_tokens: int
+    cached_tokens: int
+    cost_usd: float
+    average_ms: int
+
+
+class Usage(Out):
+    group_by: str
+    rows: list[UsageRow]
+    total: UsageRow
+    prices_checked: date
+    note: str
+
+
+class EvaluationOut(Out):
+    id: uuid.UUID
+    created_at: datetime
+    suite: str
+    dataset_version: str
+    models: dict[str, Any]
+    prompt_versions: dict[str, Any]
+    metrics: dict[str, Any]
+    gates: list[dict[str, Any]]
+    passed: bool
+    cost_usd: float
+
+
+class EvaluationResult(Out):
+    item_id: str
+    expected: str | None
+    actual: str
+    correct: bool | None
+    weight: int
+    detail: dict[str, Any]
+
+
+class EvaluationDetail(Out):
+    evaluation: EvaluationOut
+    results: list[EvaluationResult]
+
+
+class UserOut(Out):
+    name: str
+    email: str
+    role: Role
+    clients: list[str]
+
+
+class SettingsOut(Out):
+    ai_configured: bool
+    users: list[UserOut]
+    config: dict[str, Any]
+
+
+class SystemStatus(Out):
+    ai_configured: bool
+    exports: list[str]
