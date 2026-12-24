@@ -33,23 +33,31 @@ def database():
         pytest.skip("The local database is not running. Start it with: docker compose up -d db")
     with admin:
         admin.execute(f"CREATE DATABASE {TEST_DATABASE}")
+        # Test data need not survive a power cut, so nothing waits for the disk.
+        admin.execute(f"ALTER DATABASE {TEST_DATABASE} SET synchronous_commit TO off")
         command.upgrade(Config(str(ROOT / "alembic.ini")), "head")
         yield
         get_engine().dispose()
         admin.execute(f"DROP DATABASE {TEST_DATABASE} WITH (FORCE)")
 
 
-@pytest.fixture
-def db(database):
-    """An empty database for each test."""
+def _empty_the_database() -> None:
     from sqlalchemy import text
 
     from localops.db.models import Base
-    from localops.db.session import get_engine, session_scope
+    from localops.db.session import get_engine
 
     names = ", ".join(str(table) for table in Base.metadata.sorted_tables)
     with get_engine().begin() as connection:
         connection.execute(text(f"TRUNCATE {names} RESTART IDENTITY CASCADE"))
+
+
+@pytest.fixture
+def db(database):
+    """An empty database for each test."""
+    from localops.db.session import session_scope
+
+    _empty_the_database()
     return session_scope
 
 
@@ -66,16 +74,42 @@ def claude():
     app.dependency_overrides.clear()
 
 
-@pytest.fixture
-def world(db, claude):
-    """Two clients with a finished run each. The CSM and the viewer may only see T1."""
+@pytest.fixture(scope="session")
+def finished_world(database):
+    """Every row of the example world. It is built once, because copying it back is much faster."""
+    from localops.db.models import Base
+    from localops.db.session import get_engine, session_scope
     from tests.people import add_people
     from tests.test_runs import go
     from tests.world import load_world
 
-    load_world(db)
-    go(db)
-    go(db, client_id="T2")
-    with db() as session:
+    _empty_the_database()
+    load_world(session_scope)
+    go(session_scope)
+    go(session_scope, client_id="T2")
+    with session_scope() as session:
         add_people(session)
+    with get_engine().begin() as connection:
+        cursor = connection.connection.cursor()
+        rows = {}
+        for table in Base.metadata.sorted_tables:
+            with cursor.copy(f"COPY {table} TO STDOUT (FORMAT binary)") as copy:
+                rows[table] = b"".join(copy)
+    return rows
+
+
+@pytest.fixture
+def world(db, claude, finished_world):
+    """Two clients with a finished run each. The CSM and the viewer may only see T1."""
+    from localops.db.session import get_engine
+
+    with get_engine().begin() as connection:
+        cursor = connection.connection.cursor()
+        cursor.execute("SET LOCAL session_replication_role = replica")  # the rows can go back in any order
+        for table, rows in finished_world.items():
+            with cursor.copy(f"COPY {table} FROM STDIN (FORMAT binary)") as copy:
+                copy.write(rows)
+            for key in (column.name for column in table.primary_key if column.identity):
+                sequence = f"pg_get_serial_sequence('{table}', '{key}')"
+                cursor.execute(f"SELECT setval({sequence}, max({key})) FROM {table}")
     return db

@@ -150,18 +150,20 @@ def upgraded():
     config = Config(str(ROOT / "alembic.ini"))
     with admin:
         admin.execute(f"CREATE DATABASE {NAME}")
-        engine = create_engine(f"postgresql+psycopg://localops:localops@{SERVER}/{NAME}")
-        config.attributes["engine"] = engine
-        command.upgrade(config, "0002")
-        with psycopg.connect(f"{address}/{NAME}") as old:
-            for row in OLD_ROWS:
-                statement, *values = row if isinstance(row, tuple) else (row,)
-                old.execute(statement, values or None)
-        command.upgrade(config, "head")
-        with psycopg.connect(f"{address}/{NAME}", autocommit=True) as connection:
-            yield connection
-        engine.dispose()
-        admin.execute(f"DROP DATABASE {NAME} WITH (FORCE)")
+        try:
+            engine = create_engine(f"postgresql+psycopg://localops:localops@{SERVER}/{NAME}")
+            config.attributes["engine"] = engine
+            command.upgrade(config, "0002")
+            with psycopg.connect(f"{address}/{NAME}") as old:
+                for row in OLD_ROWS:
+                    statement, *values = row if isinstance(row, tuple) else (row,)
+                    old.execute(statement, values or None)
+            command.upgrade(config, "head")
+            with psycopg.connect(f"{address}/{NAME}", autocommit=True) as connection:
+                yield connection
+            engine.dispose()
+        finally:
+            admin.execute(f"DROP DATABASE {NAME} WITH (FORCE)")
 
 
 def test_old_reviews_get_the_risk_that_follows_from_their_intents(upgraded):
