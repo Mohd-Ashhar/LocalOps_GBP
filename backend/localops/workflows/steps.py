@@ -30,6 +30,7 @@ from localops.content.copy import (
 )
 from localops.content.copy import key as post_key
 from localops.content.facts import facts_for
+from localops.content.offers import missing_details
 from localops.content.read_offer import cross_check
 from localops.content.schedule import build_plan
 from localops.db.models import (
@@ -380,6 +381,8 @@ def plan_posts_step(ctx: RunContext, subject: dict[str, Any], last_try: bool) ->
     questions = []
     failed = None
     for spec in specs:
+        if missing_details(spec):
+            continue  # the plan asks the client, so there is nothing to read twice
         try:
             differences = cross_check(spec, ctx.ai, ctx.call(spec.offer_id))
         except LlmFailure as failure:

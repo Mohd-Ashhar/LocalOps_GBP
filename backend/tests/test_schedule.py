@@ -127,3 +127,66 @@ def test_a_location_never_gets_two_posts_on_one_day():
     offers = [offer(offer_id=f"of-{n}") for n in range(3)]
     dates = [slot.post_date for slot in plan(offers).slots]
     assert len(dates) == len(set(dates))
+
+
+# --- Offers we cannot use yet ---------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("changes", "missing"),
+    [
+        ({"title": "  "}, "a title"),
+        ({"details": ""}, "the offer details"),
+        ({"location_ids": []}, "the locations it applies to"),
+        ({"title": "Festive hours", "details": "Shorter day on the 1st."}, "the opening times and their date"),
+        ({"title": "", "details": ""}, "a title and the offer details"),
+    ],
+)
+def test_an_incomplete_offer_becomes_a_question_instead_of_a_post(changes, missing):
+    result = plan([offer(**changes)])
+    assert result.slots == []
+    (excluded,) = [e for e in result.exclusions if e.offer_id]
+    assert (excluded.reason_code, missing in excluded.reason) == ("incomplete_offer", True)
+    (question,) = [a for a in result.advisories if a.topic == "incomplete offer"]
+    assert missing in question.question
+
+
+def test_an_expired_offer_is_not_worth_a_question():
+    result = plan([offer(details="", start_date=date(2026, 11, 1), end_date=date(2026, 11, 9))])
+    assert "incomplete offer" not in {a.topic for a in result.advisories}
+
+
+# --- Two offers at once, closed locations and holiday hours ---------------------------------------
+
+
+def test_overlapping_promotions_are_kept_apart_and_raised_with_the_client():
+    second = offer(offer_id="of-9", title="Bun week", details="Buy one bun, get one free.")
+    result = plan([offer(), second])
+    days = [slot.post_date for slot in result.slots]
+    assert len(days) == len(set(days)) == 6
+    (question,) = [a for a in result.advisories if a.topic == "overlapping promotions"]
+    assert "combine" in question.question
+
+
+def test_promotions_that_only_touch_different_weeks_raise_nothing():
+    later = offer(offer_id="of-9", title="Bun week", start_date=date(2027, 1, 11), end_date=date(2027, 1, 17))
+    assert "overlapping promotions" not in {a.topic for a in plan([offer(), later]).advisories}
+
+
+def test_special_hours_open_a_day_that_is_normally_closed():
+    fridays_off = location(hours=HOURS | {"fri": "closed"})
+    notice = offer(
+        offer_id="of-9",
+        title="New Year hours",
+        details="All shops open 10:00-14:00 on 1 Jan.",
+        start_date=date(2027, 1, 1),
+        end_date=date(2027, 1, 1),
+    )
+    (slot,) = plan([notice], [fridays_off]).slots
+    assert slot.post_date == date(2027, 1, 1)
+
+
+def test_a_client_with_only_closed_locations_gets_no_posts():
+    result = plan([offer()], [location(status="closed")])
+    assert result.slots == []
+    assert "location_closed" in {e.reason_code for e in result.exclusions}

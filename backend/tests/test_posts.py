@@ -4,8 +4,8 @@ from datetime import date
 
 import pytest
 
-from localops.content.copy import cta_for, group_slots, write_posts
-from localops.content.facts import check_post, check_post_date, facts_for
+from localops.content.copy import buttons_for, check_button, cta_for, group_slots, write_posts
+from localops.content.facts import check_post, check_post_date, check_still_offered, facts_for
 from localops.content.offers import expected_special_hours, parse_offer
 from localops.content.read_offer import OfferReading, compare
 from localops.domain.enums import Cta, OfferKind
@@ -126,6 +126,31 @@ def test_an_edited_date_is_checked_again():
     assert check_post_date(date(2026, 12, 30), SALE, closed_wednesdays, {})
 
 
+def still_offered(now, place=None) -> set[str]:
+    return {problem.code for problem in check_still_offered(SALE, now, place or location())}
+
+
+def test_a_post_follows_the_offer_as_it_is_today():
+    assert still_offered(SALE) == set()
+    for change in (
+        {"details": "Up to 20% off selected rye loaves."},
+        {"title": "Bun week"},
+        {"start_date": date(2026, 12, 30)},
+        {"end_date": date(2027, 1, 3)},
+    ):
+        assert still_offered(parse_offer(offer(**change))) == {"offer_changed"}, change
+    assert still_offered(None) == {"offer_withdrawn"}
+
+
+def test_a_post_needs_an_open_location_that_the_offer_still_covers():
+    assert still_offered(SALE, location(status="closed")) == {"location_closed"}
+    assert still_offered(parse_offer(offer(location_ids=["T1-02"]))) == {"offer_location"}
+
+
+def test_adding_a_location_elsewhere_does_not_matter_here():
+    assert still_offered(parse_offer(offer(location_ids=["T1-01", "T1-02"]))) == set()
+
+
 # --- Writing --------------------------------------------------------------------------------------
 
 
@@ -226,6 +251,14 @@ def test_slots_are_grouped_by_week_and_offer():
 def test_the_button_comes_from_config():
     assert cta_for("G2", OfferKind.PROMOTION) is Cta.BOOK
     assert cta_for("G9", OfferKind.PROMOTION) is Cta.SHOP
+
+
+def test_only_buttons_that_suit_the_offer_can_be_chosen():
+    assert buttons_for("G2", OfferKind.PROMOTION) == [Cta.BOOK, Cta.LEARN_MORE, Cta.CALL]
+    assert buttons_for("G1", OfferKind.PROMOTION) == [Cta.LEARN_MORE, Cta.CALL]
+    assert check_button(Cta.CALL, "G1", OfferKind.PROMOTION) == []
+    (problem,) = check_button(Cta.SHOP, "G2", OfferKind.HOURS_NOTICE)
+    assert problem.code == "button" and "Learn more or Call now" in problem.message
 
 
 # --- Second reading of the offer ------------------------------------------------------------------

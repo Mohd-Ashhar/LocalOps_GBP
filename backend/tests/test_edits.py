@@ -1,17 +1,24 @@
 """An edited text gets every check that a generated one gets, and an unchecked text never looks checked."""
 
+from datetime import UTC, date, datetime
+
 import pytest
 from sqlalchemy import select
 
-from localops.db.models import ClientRow, LlmCall, OfferRow, WorkItem, WorkItemVersion
+from localops.db.models import ClientRow, LlmCall, LocationRow, OfferRow, WorkItem, WorkItemVersion
 from localops.domain.enums import WorkItemStatus as S
+from localops.ingest.snapshot import Snapshot, save_snapshot
 from localops.settings import load_config
 from tests.people import act, item_id, sign_in
 from tests.test_runs import go
-from tests.world import EDITED_SALE, SensibleModel
+from tests.world import EDITED_SALE, SensibleModel, source_rows
 
 pytestmark = pytest.mark.db
 FINE = {"text": "Thank you, this made our whole week."}
+
+
+def act_publish(client, item, version=1):
+    return client.post(f"/api/v1/work-items/{item}/publish", json={"version_no": version})
 
 
 def codes(answer) -> list[str]:
@@ -73,7 +80,7 @@ def test_an_answer_from_before_the_last_run_is_not_reused(world, claude):
     client, item = sign_in("csm"), item_id(world, "r-praise-1")
     old = client.get(f"/api/v1/work-items/{item}").json()["payload"]
     writer = SensibleModel()
-    writer.count = 50  # so that it chooses other words this time
+    writer.opening = "Written again. "
     go(world, writer, parts=["reviews"])
     claude.calls.clear()
     assert act(client, item, "edit", version=2, payload=old).status_code == 200
@@ -184,6 +191,74 @@ def test_facts_that_changed_since_the_check_stop_approval(world):
     refused = act(client, item_id(world, "r-praise-1"), "approve")
     assert refused.json()["code"] == "has_problems"
     assert "never says" in refused.json()["message"]
+
+
+# --- A post and the offer behind it ---------------------------------------------------------------
+
+
+@pytest.fixture
+def post(world):
+    """The first post in the queue, and a way to change what the client's records say about it."""
+    client = sign_in("csm")
+    item = client.get("/api/v1/work-items?type=post").json()["items"][0]
+
+    def change(table, key, **values):
+        with world() as session:
+            row = session.get_one(table, key)
+            for name, value in values.items():
+                setattr(row, name, value)
+
+    return client, item, change
+
+
+def test_an_unchanged_offer_lets_a_post_through(post):
+    client, item, _ = post
+    assert act(client, item["id"], "approve").json()["item"]["status"] == S.APPROVED
+    assert act_publish(client, item["id"]).status_code == 200
+
+
+@pytest.mark.parametrize(
+    ("table", "key", "values", "words"),
+    [
+        (OfferRow, "of-1", {"details": "Up to 20% off selected rye loaves."}, "changed this offer"),
+        (OfferRow, "of-1", {"end_date": date(2027, 1, 9)}, "end date"),
+        (OfferRow, "of-1", {"location_ids": ["T1-02"]}, "no longer includes"),
+        (OfferRow, "of-1", {"withdrawn_at": datetime(2026, 12, 25, tzinfo=UTC)}, "withdrawn"),
+        (LocationRow, "T1-01", {"status": "closed"}, "closed"),
+    ],
+)
+def test_a_post_whose_facts_changed_goes_no_further(post, table, key, values, words):
+    client, item, change = post
+    act(client, item["id"], "approve")
+    change(table, key, **values)
+    late = act_publish(client, item["id"])
+    assert (late.status_code, late.json()["code"]) == (422, "has_problems")
+    assert words in late.json()["message"]
+    act(client, item["id"], "reopen", reason="The offer changed")
+    assert act(client, item["id"], "approve").json()["code"] == "has_problems"
+    payload = {"text": EDITED_SALE, "cta": "Shop", "post_date": item["due"]}
+    assert act(client, item["id"], "edit", payload=payload).json()["blocked"]
+
+
+def test_an_edited_button_has_to_suit_the_offer(post):
+    client, item, _ = post
+    detail = client.get(f"/api/v1/work-items/{item['id']}").json()
+    assert detail["buttons"] == ["Shop", "Learn more", "Call now"]
+    payload = {"text": EDITED_SALE, "cta": "Book", "post_date": item["due"]}
+    assert codes(act(client, item["id"], "edit", payload=payload)) == ["button", "not_checked"]
+
+
+def test_an_offer_missing_from_the_source_is_withdrawn_and_can_return(world, post):
+    client, item, _ = post
+    rows = source_rows()
+    without = rows | {"offers": [row for row in rows["offers"] if row["offer_id"] != "of-1"]}
+    with world() as session:
+        save_snapshot(session, without)
+    assert "withdrawn" in act(client, item["id"], "approve").json()["message"]
+    with world() as session:
+        assert [o.offer_id for o in Snapshot(session).offers] == ["of-2"]
+        save_snapshot(session, rows)
+    assert act(client, item["id"], "approve").json()["item"]["status"] == S.APPROVED
 
 
 def test_someone_else_saving_during_the_check_wins(world, claude):

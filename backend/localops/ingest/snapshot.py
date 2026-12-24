@@ -5,7 +5,7 @@ import json
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -56,9 +56,17 @@ def save_snapshot(session: Session, data: dict[str, list[dict[str, Any]]]) -> In
             rows.append({**raw, "content_hash": content_hash(raw)})
         read[name] = len(rows)
         changed[name] = _upsert(session, table, rows) if rows else 0
+    _mark_withdrawn(session, [row["offer_id"] for row in data["offers"]])
     run.rows_read, run.rows_changed = read, changed
     run.finished_at = datetime.now(UTC)
     return run
+
+
+def _mark_withdrawn(session: Session, current: list[str]) -> None:
+    """An offer that left the calendar stays on file, because old plans refer to it, but is not used again."""
+    listed = OfferRow.offer_id.in_(current)
+    session.execute(update(OfferRow).where(listed, OfferRow.withdrawn_at.is_not(None)).values(withdrawn_at=None))
+    session.execute(update(OfferRow).where(~listed, OfferRow.withdrawn_at.is_(None)).values(withdrawn_at=func.now()))
 
 
 def _upsert(session: Session, table: Any, rows: list[dict[str, Any]]) -> int:
@@ -90,13 +98,13 @@ class Snapshot:
     """Everything the engines need, loaded once per run."""
 
     def __init__(self, session: Session) -> None:
-        def load(name: str, order: str) -> list[Any]:
+        def load(name: str, order: str, *where: Any) -> list[Any]:
             table, model = TABLES[name]
-            rows = session.scalars(select(table).order_by(getattr(table, order)))
+            rows = session.scalars(select(table).where(*where).order_by(getattr(table, order)))
             return [model.model_validate(row) for row in rows]
 
         self.clients: dict[str, Client] = {c.client_id: c for c in load("clients", "client_id")}
         self.locations: list[Location] = load("locations", "location_id")
         self.listings: list[Listing] = load("listings", "listing_id")
         self.reviews: list[Review] = load("reviews", "review_id")
-        self.offers: list[Offer] = load("offers", "offer_id")
+        self.offers: list[Offer] = load("offers", "offer_id", OfferRow.withdrawn_at.is_(None))

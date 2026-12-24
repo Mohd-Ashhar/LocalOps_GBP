@@ -190,6 +190,7 @@ def publish(session: Session, item: WorkItem, user: User, version_no: int) -> Pu
     _check_allowed(session, item, user, "publish")
     _check_version(item, version_no)
     version = current_version(session, item)
+    _check_facts(session, item, version)
     job = PublishJob(
         work_item_id=item.id, version_no=version.version_no, request=build_request(item, version), created_by=user.id
     )
@@ -231,14 +232,18 @@ def _check_can_approve(session: Session, item: WorkItem, version: WorkItemVersio
             message = "The AI check has not read this text. Check it again, or have someone accept it with a reason"
             raise Refused("not_checked", message, problems=problems)
         raise Refused("has_problems", "Fix the listed problems before approving", problems=problems)
-    # An offer, an address or a brand rule can change between the draft and the approval.
+    _check_facts(session, item, version)
+    if needs_confirmation(item) and not reason:
+        raise Refused("confirmation_required", "Confirm this with the client first, then note who confirmed it")
+
+
+def _check_facts(session: Session, item: WorkItem, version: WorkItemVersion) -> None:
+    """An offer, a location or a brand rule can change after the draft, and again after the approval."""
     _, changed = check_with_code(session, item, version.payload, repeats=False)
     if changed:
         found = "; ".join(problem.message for problem in changed)
         details = [problem.as_dict() for problem in changed]
         raise Refused("has_problems", f"The facts have changed since this was written. {found}", problems=details)
-    if needs_confirmation(item) and not reason:
-        raise Refused("confirmation_required", "Confirm this with the client first, then note who confirmed it")
 
 
 def _save_version(session: Session, item: WorkItem, user: User, action: str, checked: Checked) -> None:

@@ -123,6 +123,22 @@ def check_post_date(day: date, spec: OfferSpec, location: Location, special: dic
     return [Problem("post_date", f"{full_date(day)} is outside the offer, or {location.name} is closed that day")]
 
 
+def check_still_offered(planned: OfferSpec, now: OfferSpec | None, location: Location) -> list[Problem]:
+    """The calendar and the locations can change after a post was planned. The post was written for the old facts."""
+    problems = []
+    if not location.is_open:
+        problems.append(Problem("location_closed", f"{location.name} is closed in the client record"))
+    if now is None:
+        return [*problems, Problem("offer_withdrawn", "The client has withdrawn this offer. Reject this post")]
+    names = {"title": "title", "terms": "wording", "start_date": "start date", "end_date": "end date"}
+    if changed := [words for name, words in names.items() if getattr(planned, name) != getattr(now, name)]:
+        message = f"The client has changed this offer ({', '.join(changed)}). Run the post plan again"
+        problems.append(Problem("offer_changed", message))
+    if location.location_id not in now.location_ids:
+        problems.append(Problem("offer_location", f"The offer no longer includes {location.name}"))
+    return problems
+
+
 def _any_in(text: str, *facts: str | None) -> bool:
     return any(_plain(fact) in text for fact in facts if fact)
 

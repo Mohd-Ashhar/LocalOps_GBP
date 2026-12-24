@@ -12,7 +12,6 @@ import { plain, showDate, showTime, TYPES } from "@/lib/format";
 type Payload = Record<string, string>;
 type Action = Schemas["ActionIn"]["action"];
 
-const CTAS = ["Learn more", "Book", "Shop", "Order online", "Call now"];
 const REASONS: Partial<Record<Action, { title: string; label: string; confirm: string }>> = {
   reject: { title: "Reject this proposal", label: "Why is it wrong or not needed?", confirm: "Reject" },
   ask: { title: "Ask a question", label: "What do you need to know first?", confirm: "Ask" },
@@ -112,6 +111,7 @@ export function ItemView({ id, onNext, onClose }: { id: string; onNext: () => vo
             payload={current}
             editable={can("edit")}
             edited={edited}
+            buttons={data.buttons}
             limit={(data.context.reply_limit as number | undefined) ?? null}
             onChange={(name, value) => setDraft({ ...current, [name]: value })}
           >
@@ -212,6 +212,7 @@ function Editor({
   payload,
   editable,
   edited,
+  buttons,
   limit,
   onChange,
   children,
@@ -221,6 +222,7 @@ function Editor({
   payload: Payload;
   editable: boolean;
   edited: boolean;
+  buttons: string[]; // the ones that suit the offer
   limit: number | null;
   onChange: (name: string, value: string) => void;
   children: ReactNode; // the state of the saved text, shown until something is edited
@@ -293,8 +295,8 @@ function Editor({
               onChange={(event) => onChange("cta", event.target.value)}
               className="field"
             >
-              {CTAS.map((cta) => (
-                <option key={cta}>{cta}</option>
+              {[...new Set([...buttons, payload.cta])].map((button) => (
+                <option key={button}>{button}</option>
               ))}
             </select>
           </label>

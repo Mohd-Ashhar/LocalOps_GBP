@@ -7,6 +7,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from localops.domain.enums import (
+    Cta,
     Decision,
     Part,
     Role,
@@ -108,6 +109,7 @@ class ItemDetail(Out):
     blocked: bool
     accept_role: Role | None  # who may accept this text without the AI check, while that is still open
     needs_confirmation: str | None
+    buttons: list[Cta]  # the ones that suit this post's offer
     allowed_actions: list[str]
     versions: list[VersionOut]
     events: list[EventOut]

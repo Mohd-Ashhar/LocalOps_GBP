@@ -36,11 +36,12 @@ from localops.approvals.actions import (
     who_may_accept,
     why_not_bulk,
 )
-from localops.approvals.checks import check_with_code
+from localops.approvals.checks import POSTS, check_with_code
 from localops.approvals.publisher import build_request
 from localops.approvals.queue import current_version
+from localops.content.copy import buttons_for
 from localops.db.models import LocationRow, PublishJob, User, WorkItem, WorkItemEvent, WorkItemVersion
-from localops.domain.enums import OPEN_STATUSES, WorkItemStatus, WorkItemType
+from localops.domain.enums import OPEN_STATUSES, OfferKind, WorkItemStatus, WorkItemType
 
 router = APIRouter(tags=["approvals"])
 
@@ -165,6 +166,7 @@ def _detail(session: Session, access: Scope, item: WorkItem) -> ItemDetail:
         blocked=bool(still_open),
         accept_role=who_may_accept(item) if only_unchecked(still_open) else None,
         needs_confirmation=confirm,
+        buttons=buttons_for(item.client_id, OfferKind(item.context["offer"]["kind"])) if item.type in POSTS else [],
         allowed_actions=allowed_actions(item, access.user, still_open),
         versions=[
             VersionOut(

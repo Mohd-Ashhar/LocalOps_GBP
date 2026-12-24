@@ -76,6 +76,7 @@ class SensibleModel(FakeTransport):
 
     `objections` maps a phrase to the kind of problem the meaning check reports when it sees it.
     The meaning check never answers for a text that contains `no_answer_for`.
+    Every text starts with `opening`, so that a later run can be made to choose other words.
     """
 
     def __init__(self, failures: dict[str, list[str]] | None = None) -> None:
@@ -83,6 +84,7 @@ class SensibleModel(FakeTransport):
         self.failures = failures or {}
         self.objections: dict[str, str] = {}
         self.no_answer_for: str | None = None
+        self.opening = ""
         self.count = 0
 
     def tasks(self) -> list[str]:
@@ -145,7 +147,7 @@ class SensibleModel(FakeTransport):
 
     def _unique(self, text: str) -> str:
         self.count += 1
-        return f"{_sentence(self.count)}. {text} {_sentence(self.count + 7)}."
+        return f"{self.opening}{_sentence(self.count)}. {text} {_sentence(self.count + 7)}."
 
 
 EDITED_SALE = "Riverside, look here. Up to 30% off selected rye loaves. Valid 28 December to 10 January."

@@ -199,7 +199,8 @@ def content(session: Db, access: Access, client_id: str | None = None) -> Conten
         for item, version, name in rows
     ]
     offers = []
-    for row in session.scalars(select(OfferRow).where(OfferRow.client_id.in_(ids)).order_by(OfferRow.start_date)):
+    calendar = select(OfferRow).where(OfferRow.client_id.in_(ids), OfferRow.withdrawn_at.is_(None))
+    for row in session.scalars(calendar.order_by(OfferRow.start_date)):
         spec = parse_offer(Offer.model_validate(row))
         offers.append(
             OfferOut(

@@ -199,6 +199,7 @@ class OfferRow(SnapshotMixin, Base):
     details: Mapped[str]
     start_date: Mapped[date] = mapped_column(Date)
     end_date: Mapped[date] = mapped_column(Date)
+    withdrawn_at: Mapped[datetime | None]  # when it was first missing from the client's calendar
 
 
 # --- Runs -----------------------------------------------------------------------------------------

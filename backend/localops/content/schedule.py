@@ -4,6 +4,7 @@ from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 
+from localops.content.offers import missing_details
 from localops.domain.enums import MatchOutcome, OfferKind
 from localops.domain.models import (
     DAYS,
@@ -83,6 +84,9 @@ def build_plan(
         if reason := _offer_is_outside(spec, window):
             plan.exclusions.append(Exclusion(client_id=client_id, offer_id=spec.offer_id, location_id=None, **reason))
             continue
+        if missing := " and ".join(missing_details(spec)):
+            _ask_for(plan, spec, missing)
+            continue
         for location_id in spec.location_ids:
             location = by_id[location_id]
             if reason := _location_is_ineligible(location, listing_for, uncertain):
@@ -99,6 +103,27 @@ def build_plan(
     plan.advisories += _competing_promotions(live)
     plan.slots.sort(key=lambda slot: (slot.post_date, slot.location_id, slot.offer_id))
     return plan
+
+
+def _ask_for(plan: Plan, spec: OfferSpec, missing: str) -> None:
+    name = f"'{spec.title.strip() or spec.offer_id}'"
+    plan.exclusions.append(
+        Exclusion(
+            client_id=spec.client_id,
+            offer_id=spec.offer_id,
+            location_id=None,
+            reason_code="incomplete_offer",
+            reason=f"The offer does not give {missing}. No post was written, and nothing was made up",
+        )
+    )
+    plan.advisories.append(
+        Advisory(
+            client_id=spec.client_id,
+            topic="incomplete offer",
+            observation=f"{name} is in the calendar but cannot be promoted yet.",
+            question=f"Can you send us {missing} for {name}?",
+        )
+    )
 
 
 def _offer_is_outside(spec: OfferSpec, window: list[date]) -> dict[str, str] | None:

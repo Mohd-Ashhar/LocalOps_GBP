@@ -9,8 +9,8 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from localops.approvals.queue import texts_in_queue
-from localops.content.copy import post_to_check, shared_wording
-from localops.content.facts import Facts, check_post, check_post_date, facts_for
+from localops.content.copy import check_button, post_to_check, shared_wording
+from localops.content.facts import Facts, check_post, check_post_date, check_still_offered, facts_for
 from localops.content.offers import expected_special_hours, parse_offer
 from localops.db.models import ClientRow, LocationRow, OfferRow, WorkItem, WorkItemEvent, WorkItemVersion
 from localops.domain.enums import Cta, IssueType, WorkItemType
@@ -84,8 +84,11 @@ def check_with_code(
         types = [WorkItemType.REVIEW_REPLY]
     else:
         facts = PostFacts(session, item)
-        problems = check_post(payload.text, client, facts.spec, facts.here)
-        problems += check_post_date(payload.post_date, facts.spec, facts.place, facts.hours)
+        problems = check_still_offered(facts.spec, facts.now, facts.place)
+        problems += check_post(payload.text, client, facts.spec, facts.here)
+        problems += check_button(payload.cta, item.client_id, facts.spec.kind)
+        if facts.place.is_open:
+            problems += check_post_date(payload.post_date, facts.spec, facts.place, facts.hours)
         shared, types = facts.shared_wording(), POSTS
     if repeats and not isinstance(payload, FixPayload):
         problems += _repeats(texts_in_queue(session, item.client_id, types), item.subject_key, payload.text, shared)
@@ -164,8 +167,12 @@ class PostFacts:
         places = session.scalars(select(LocationRow).where(LocationRow.client_id == item.client_id))
         self.places = [Location.model_validate(row) for row in places]
         self.place = next(place for place in self.places if place.location_id == item.location_id)
-        offers = session.scalars(select(OfferRow).where(OfferRow.client_id == item.client_id))
-        self.special = expected_special_hours([parse_offer(Offer.model_validate(row)) for row in offers])
+        rows = session.scalars(
+            select(OfferRow).where(OfferRow.client_id == item.client_id, OfferRow.withdrawn_at.is_(None))
+        )
+        offers = {row.offer_id: parse_offer(Offer.model_validate(row)) for row in rows}
+        self.now = offers.get(self.spec.offer_id)
+        self.special = expected_special_hours(list(offers.values()))
         self.hours = self.special.get(self.place.location_id, {})
         self.here: Facts = facts_for(self.spec, self.place, self.hours)
 

@@ -32,3 +32,4 @@ cta_by_kind:                    # labels map to Google's call-to-action types
   event: {default: Learn more}
   hours_notice: {default: Learn more}
   general: {default: Learn more}
+cta_always: [Learn more, Call now]   # a person may also choose these for any post

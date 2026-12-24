@@ -19,11 +19,16 @@ Severity: **C** critical, **H** high, **M** medium, **L** low.
 
 | # | Issue | Where | Sev | Why it matters | Fix | Accepted when | Status |
 |---|---|---|---|---|---|---|---|
-| 7 | When two readings disagree, the second silently wins | `reviews/classify.py` | H | Uncertainty is hidden from the CSM | Take the more cautious decision, at least "Needs a person". Store and show both readings | A conflict is visible and never a standard reply | Planned |
-| 8 | Missing evidence passes: an empty list of quotes counts as valid | `reviews/classify.py` | H | A decision may have no support in the text | No quotes, or a serious intent without its own quote, triggers a second opinion | A test for both cases | Planned |
-| 9 | There is no risk level | `review_policy.yaml` | M | Decision and risk are mixed together | A fixed table from intent to high, medium or low | Shown separately and set by code only | Planned |
-| 10 | Rules miss Hindi script, spelling variants, hidden characters and negation | `reviews/signals.py` | H | "There was no glass" can escalate, and a threat in Hindi script relies on the model alone | Clean the text first and add patterns. A negated strong match becomes weak, never ignored | Multilingual tests pass | Planned |
-| 11 | No F1, averages or false-safe rate. Prompt version is blank when readings are reused | `evaluation/` | H | High accuracy could hide a missed risk | Add them, and take versions from each result | Every number has a count beside it | Planned |
+| 7 | When two readings disagree, the second silently wins | `reviews/classify.py` | H | Uncertainty is hidden from the CSM | Take the more cautious decision, at least "Needs a person". Store and show both readings | A conflict is visible and never a standard reply | Done. The screen follows with 25 |
+| 8 | Missing evidence passes: an empty list of quotes counts as valid | `reviews/classify.py` | H | A decision may have no support in the text | No quotes, or a serious intent without its own quote, triggers a second opinion | A test for both cases | Done |
+| 9 | There is no risk level | `review_policy.yaml` | M | Decision and risk are mixed together | A fixed table from intent to high, medium or low | Shown separately and set by code only | Done. The screen follows with 25 |
+| 10 | Rules miss Hindi script, spelling variants, hidden characters and negation | `reviews/signals.py` | H | "There was no glass" can escalate, and a threat in Hindi script relies on the model alone | Clean the text first and add patterns. A negated strong match becomes weak, never ignored | Multilingual tests pass | Done |
+| 11 | No F1, averages or false-safe rate. Prompt version is blank when readings are reused | `evaluation/` | H | High accuracy could hide a missed risk | Add them, and take versions from each result | Every number has a count beside it | Done |
+
+Found while working on these, and fixed:
+
+- The checks on replies only knew English, so "hamari galti thi" (it was our fault) passed. They now know Hindi and Hinglish wordings too, and the AI check for meaning still covers the rest.
+- "We’ll refund you" passed when it was typed with a curly apostrophe, as phones do. Text is now cleaned before it is checked, which also removes hidden characters.
 
 ## Observability
 
@@ -56,7 +61,12 @@ Severity: **C** critical, **H** high, **M** medium, **L** low.
 
 | # | Issue | Where | Sev | Why it matters | Fix | Accepted when | Status |
 |---|---|---|---|---|---|---|---|
-| 24 | On an edit, the button, the location and later changes to the offer are not checked. Offers with missing details are not handled | `content/`, `approvals/checks.py` | H | A post can promote an offer that has changed | Check all three on edit and again on approval. An incomplete offer becomes a question for the client | A test for each case | Partly: approval repeats the code checks |
+| 24 | On an edit, the button, the location and later changes to the offer are not checked. Offers with missing details are not handled | `content/`, `approvals/checks.py` | H | A post can promote an offer that has changed | Check all three on edit and again on approval. An incomplete offer becomes a question for the client | A test for each case | Done |
 | 25 | Evidence is stored but only partly shown | `api/`, `frontend/` | M | A CSM cannot see why | Show the full evidence on the screens | Every decision traces to its source | Planned |
 | 26 | No automated checks on GitHub | `.github/` | M | A broken change can be merged | One workflow that runs the existing scripts, without secrets | Green on a push | Planned |
 | 27 | No documents on API integration, data retention or feature status | `docs/` | M | A handover would rely on guesses | Write them | Every feature has a status | Planned |
+
+Found while working on 24, and fixed:
+
+- Publishing did not look at the facts again, so an offer could change between approval and publishing.
+- An offer that the client removed from its calendar stayed in our copy as if it still ran. It is now marked as withdrawn.

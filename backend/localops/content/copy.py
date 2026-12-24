@@ -60,6 +60,18 @@ def cta_for(client_id: str, kind: OfferKind) -> Cta:
     return Cta(choices.get(client_id, choices["default"]))
 
 
+def buttons_for(client_id: str, kind: OfferKind) -> list[Cta]:
+    """Every button that suits this kind of offer. The first is the one we would choose."""
+    return list(dict.fromkeys([cta_for(client_id, kind), *map(Cta, load_config("content")["cta_always"])]))
+
+
+def check_button(cta: Cta, client_id: str, kind: OfferKind) -> list[Problem]:
+    allowed = buttons_for(client_id, kind)
+    if cta in allowed:
+        return []
+    return [Problem("button", f"'{cta}' does not suit this offer. Use {' or '.join(allowed)}")]
+
+
 def group_slots(slots: list[PostSlot]) -> list[list[PostSlot]]:
     """Posts for one offer in one week are written together, so the model can make them differ."""
     groups: dict[tuple, list[PostSlot]] = {}

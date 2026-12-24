@@ -83,6 +83,20 @@ def parse_offer(offer: Offer) -> OfferSpec:
     )
 
 
+def missing_details(spec: OfferSpec) -> list[str]:
+    """What the client still has to tell us before this offer can be promoted. We never fill it in ourselves."""
+    missing = []
+    if not spec.title.strip():
+        missing.append("a title")
+    if not spec.terms.strip():
+        missing.append("the offer details")
+    if not spec.location_ids:
+        missing.append("the locations it applies to")
+    if spec.kind is OfferKind.HOURS_NOTICE and not spec.special_hours:
+        missing.append("the opening times and their date")
+    return missing
+
+
 def expected_special_hours(specs: list[OfferSpec]) -> dict[str, dict[date, str]]:
     """Location -> date -> hours the client says the listing should show."""
     expected: dict[str, dict[date, str]] = {}

@@ -605,6 +605,12 @@ export interface components {
             advisories: components["schemas"]["AdvisoryOut"][];
         };
         /**
+         * Cta
+         * @description Labels map to Google's local post call-to-action types in the publisher.
+         * @enum {string}
+         */
+        Cta: "Learn more" | "Book" | "Shop" | "Order online" | "Call now";
+        /**
          * Decision
          * @description Ordered from most to least urgent. When several apply, the first one wins.
          * @enum {string}
@@ -748,6 +754,8 @@ export interface components {
             accept_role: components["schemas"]["Role"] | null;
             /** Needs Confirmation */
             needs_confirmation: string | null;
+            /** Buttons */
+            buttons: components["schemas"]["Cta"][];
             /** Allowed Actions */
             allowed_actions: string[];
             /** Versions */

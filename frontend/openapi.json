@@ -2230,6 +2230,18 @@
     ],
     "title": "ContentPage"
    },
+   "Cta": {
+    "type": "string",
+    "enum": [
+     "Learn more",
+     "Book",
+     "Shop",
+     "Order online",
+     "Call now"
+    ],
+    "title": "Cta",
+    "description": "Labels map to Google's local post call-to-action types in the publisher."
+   },
    "Decision": {
     "type": "string",
     "enum": [
@@ -2618,6 +2630,13 @@
       ],
       "title": "Needs Confirmation"
      },
+     "buttons": {
+      "items": {
+       "$ref": "#/components/schemas/Cta"
+      },
+      "type": "array",
+      "title": "Buttons"
+     },
      "allowed_actions": {
       "items": {
        "type": "string"
@@ -2664,6 +2683,7 @@
      "blocked",
      "accept_role",
      "needs_confirmation",
+     "buttons",
      "allowed_actions",
      "versions",
      "events",
