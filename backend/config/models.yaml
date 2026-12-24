@@ -19,7 +19,7 @@ tasks:
   second_opinion:   {model: claude-haiku-5-5,  effort: medium, max_tokens: 6000}  # see docs/evaluation.md
   extract_offer:    {model: claude-haiku-5-5,  effort: medium, max_tokens: 3000}
   draft_reply:      {model: claude-haiku-5-5,  effort: medium, max_tokens: 4000}
-  write_posts:      {model: claude-haiku-5-5,  effort: medium, max_tokens: 8000}
+  write_posts:      {model: claude-sonnet-5-6, effort: low,    max_tokens: 8000}  # see docs/cost_analysis.md
   check_meaning:    {model: claude-haiku-5-5,  effort: low,    max_tokens: 2000}
 
 # Set to false to stop sending a client's text to Claude. Its reviews then go to a human.
