@@ -4,10 +4,3 @@ priority:
   listing_fix: {high: 2, medium: 3, low: 5}
   post: {confirm: 3, ready: 4}
   hours_post: {confirm: 3, ready: 3}
-
-# When the AI check for meaning cannot run, the text cannot be approved until the check passes,
-# or until someone with this role accepts the text as it is and says why.
-accept_unchecked:
-  default: csm
-  healthcare: admin
-  escalated: admin

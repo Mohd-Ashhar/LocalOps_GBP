@@ -235,11 +235,27 @@ def test_refused_access_is_recorded_without_telling_the_person(world):
 
 @pytest.mark.parametrize("table", [WorkItemVersion, WorkItemEvent, AuditEvent])
 def test_the_database_refuses_to_change_history(world, table):
-    sign_in("csm")
+    sign_in("csm")  # leaves a row in the audit trail
     change = {"payload": {}} if table is WorkItemVersion else {"action": "nothing"}
     for statement in (update(table).values(change), delete(table)):
         with pytest.raises(IntegrityError, match="history and cannot be changed"), world() as session:
             session.execute(statement)
+
+
+def test_a_check_gives_its_result_once_and_cannot_touch_the_words(world):
+    item, result = item_id(world, "r-praise-1"), {"validation": "passed", "problems": []}
+    with world() as session:
+        session.add(WorkItemVersion(work_item_id=item, version_no=2, payload={"text": "Thanks"}))
+    row = update(WorkItemVersion).where(WorkItemVersion.work_item_id == item, WorkItemVersion.version_no == 2)
+    for change in ({"payload": {"text": "Mine"}}, result | {"created_by": None, "version_no": 9}, {"problems": [1]}):
+        with pytest.raises(IntegrityError, match="history and cannot be changed"), world() as session:
+            session.execute(row.values(**change))
+    with pytest.raises(IntegrityError, match="passed_without_problems"), world() as session:
+        session.execute(row.values(validation="passed", problems=[{"code": "medical", "message": "No"}]))
+    with world() as session:
+        session.execute(row.values(**result))
+    with pytest.raises(IntegrityError, match="history and cannot be changed"), world() as session:
+        session.execute(row.values(validation="pending"))
 
 
 # --- Settings -------------------------------------------------------------------------------------

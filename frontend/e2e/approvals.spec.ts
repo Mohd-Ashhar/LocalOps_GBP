@@ -69,7 +69,7 @@ test("an edit is read by the AI check, and text it could not read is never shown
   // Here the check gets no answer.
   await reply.fill("Thank you, written in a storm.");
   await page.getByRole("button", { name: "Save edit" }).click();
-  await expect(page.getByText("Not checked", { exact: true })).toBeVisible();
+  await expect(page.getByRole("article").getByText("Not checked by AI", { exact: true })).toBeVisible();
   await expect(page.getByText("Claude did not answer in time")).toBeVisible();
   await expect(page.getByText("Passes every check")).toBeHidden();
   await expect(approve).toBeDisabled();
@@ -78,10 +78,30 @@ test("an edit is read by the AI check, and text it could not read is never shown
   await expect(page.getByText("asked for the AI check again")).toBeVisible();
   await expect(approve).toBeDisabled();
 
+  // Only an admin can take that responsibility.
+  await expect(page.getByText("Only an admin can accept it without the check.")).toBeVisible();
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await signIn(page, "admin");
+  await openItem(page, "Replies", "5-star review: Lakeside");
   await page.getByRole("button", { name: "Accept without the check" }).click();
   await page.getByRole("dialog").getByRole("textbox").fill("Read it twice, it only says thank you");
   await page.getByRole("button", { name: "Accept this text" }).click();
-  await expect(page.getByText("A person read this text and accepted it as it is.")).toBeVisible();
+  await expect(page.getByText("An admin read this text and accepted it as it is.")).toBeVisible();
+  await approve.click();
+  await expect(page.getByRole("article").getByText("Approved", { exact: true })).toBeVisible();
+});
+
+test("an edit whose check was interrupted is kept, and has to be checked before approval", async ({ page }) => {
+  await signIn(page);
+  await openItem(page, "Posts", "Map week");
+  // The queue shows several posts of this offer. The interrupted one says so.
+  await page.getByRole("region", { name: "Queue" }).getByRole("button").filter({ hasText: "Being checked" }).click();
+  await expect(page.getByText("The text is saved. Its check has not finished yet.")).toBeVisible();
+  const approve = page.getByRole("button", { name: "Approve", exact: true });
+  await expect(approve).toBeDisabled();
+
+  await page.getByRole("button", { name: "Check again" }).click();
+  await expect(page.getByText("Passes every check")).toBeVisible();
   await approve.click();
   await expect(page.getByRole("article").getByText("Approved", { exact: true })).toBeVisible();
 });

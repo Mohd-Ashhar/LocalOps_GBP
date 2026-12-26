@@ -134,20 +134,25 @@ OLD_ROWS += [
 
 
 @pytest.fixture(scope="module")
-def upgraded():
-    """A database at version 0002 with old rows, brought up to date."""
-    from alembic import command
+def config():
     from alembic.config import Config
-    from sqlalchemy import create_engine
 
     from localops.settings import ROOT
+
+    return Config(str(ROOT / "alembic.ini"))
+
+
+@pytest.fixture(scope="module")
+def upgraded(config):
+    """A database at version 0002 with old rows, brought up to date."""
+    from alembic import command
+    from sqlalchemy import create_engine
 
     address = f"postgresql://localops:localops@{SERVER}"
     try:
         admin = psycopg.connect(f"{address}/postgres", autocommit=True, connect_timeout=3)
     except psycopg.OperationalError:
         pytest.skip("The local database is not running. Start it with: docker compose up -d db")
-    config = Config(str(ROOT / "alembic.ini"))
     with admin:
         admin.execute(f"CREATE DATABASE {NAME}")
         try:
@@ -188,6 +193,28 @@ def test_old_label_versions_are_worked_out_like_new_ones(upgraded):
 def test_old_edits_are_marked_as_never_checked(upgraded):
     rows = upgraded.execute("SELECT version_no, problems FROM work_item_versions ORDER BY version_no").fetchall()
     assert [[problem["code"] for problem in problems] for _, problems in rows] == [[], ["not_checked"]]
+
+
+def test_old_texts_get_the_state_that_follows_from_their_problems(upgraded):
+    rows = upgraded.execute(
+        "SELECT version_no, validation, checked_with FROM work_item_versions ORDER BY version_no"
+    ).fetchall()
+    assert rows == [(1, "passed", None), (2, "not_checked", None)]
+
+
+def test_an_unfinished_check_is_a_problem_again_after_going_back(upgraded, config):
+    from alembic import command
+
+    upgraded.execute(
+        "INSERT INTO work_item_versions (work_item_id, version_no, payload, problems) VALUES (%s, 3, '{}', '[]')",
+        [ITEM],
+    )
+    command.downgrade(config, "0007")
+    ((problems,),) = upgraded.execute("SELECT problems FROM work_item_versions WHERE version_no = 3").fetchall()
+    assert [problem["code"] for problem in problems] == ["not_checked"]
+    command.upgrade(config, "head")
+    ((state,),) = upgraded.execute("SELECT validation FROM work_item_versions WHERE version_no = 3").fetchall()
+    assert state == "not_checked"
 
 
 def test_old_calls_get_a_workflow_but_nothing_we_never_recorded(upgraded):

@@ -40,7 +40,7 @@ export function ReviewPanel({ id, client, onClose }: { id: string | null; client
               <>
                 <p className="mb-2 flex flex-wrap gap-2">
                   <StatusTag status={data.work_item_status ?? ""} />
-                  <CheckTag check={data.reply.check} />
+                  <CheckTag of={data.reply} />
                 </p>
                 <p className="max-w-prose">{data.reply.text || "No draft yet"}</p>
                 {data.reply.problems.map((problem) => (

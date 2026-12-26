@@ -27,6 +27,7 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 from localops.domain.enums import (
+    CheckState,
     Decision,
     EvalStage,
     IssueType,
@@ -520,16 +521,24 @@ class WorkItem(Base):
 
 
 class WorkItemVersion(Base):
-    """Every wording an item has had. Rows are added, never changed."""
+    """Every wording an item has had. The words never change. A pending version gets one result, once."""
 
     __tablename__ = "work_item_versions"
-    __table_args__ = (UniqueConstraint("work_item_id", "version_no"),)
+    __table_args__ = (
+        UniqueConstraint("work_item_id", "version_no"),
+        one_of("validation", CheckState),
+        CheckConstraint("validation <> 'passed' OR problems = '[]'", name="passed_without_problems"),
+    )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
     work_item_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("work_items.id", ondelete="CASCADE"))
     version_no: Mapped[int]
     payload: Mapped[dict[str, Any]]
+    # Pending unless someone says otherwise, so a text that nobody checked cannot look like one that passed.
+    validation: Mapped[str] = mapped_column(default=CheckState.PENDING, server_default=text("'pending'"))
     problems: Mapped[list[Any]] = mapped_column(JSONB, default=list)
+    # Which rules, model and prompt judged it: see validation/meaning.py. Empty for listing fixes and old rows.
+    checked_with: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
     created_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
     created_at: Mapped[datetime] = created()
 

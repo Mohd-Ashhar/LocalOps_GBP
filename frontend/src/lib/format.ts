@@ -46,7 +46,8 @@ export const LANES: Record<string, string> = {
 
 export const CHECKS: Record<string, string> = {
   passed: "Passed every check",
-  problems: "Needs editing",
+  failed: "Needs editing",
+  pending: "Being checked",
   not_checked: "Not checked by AI",
 };
 

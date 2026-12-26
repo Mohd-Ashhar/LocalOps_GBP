@@ -45,7 +45,7 @@ test("the AI's words stay beside what a person wrote, and count in the figures",
 
   await go(page, "Operations");
   const people = card(page, "What people did with the drafts, last 30 days");
-  const draft = people.getByRole("listitem").filter({ hasText: "Map week" });
+  const draft = people.getByRole("listitem").filter({ hasText: `Written by AI${written}` });
   await expect(draft).toContainText(`Written by AI${written}`);
   await expect(draft).toContainText(`Approved text${written} See you soon.`);
 

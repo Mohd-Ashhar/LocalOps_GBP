@@ -5,7 +5,7 @@ import Link from "next/link";
 
 import { Download, Section, TableBox } from "@/components/parts";
 import { Questions } from "@/components/questions";
-import { Empty, Failed, Loading, PageHead, StatusTag, Tag } from "@/components/ui";
+import { CheckWarning, Empty, Failed, Loading, PageHead, StatusTag, Tag } from "@/components/ui";
 import { api, query, type Schemas } from "@/lib/api";
 import { addDays, area, count, plain, showDate, showWeekday } from "@/lib/format";
 import { useFilters, useSession } from "@/lib/session";
@@ -184,7 +184,7 @@ function DayList({ day, posts, client }: { day: string; posts: Post[]; client: s
               </Link>
               <StatusTag status={post.status} />
               {post.needs_confirmation && <Tag tone="pulp">Confirm first</Tag>}
-              {post.problems > 0 && <Tag tone="alarm">Needs editing</Tag>}
+              {post.status !== "PUBLISHED_SIMULATED" && <CheckWarning of={post} />}
             </p>
             <p className="mt-1.5 max-w-prose">{post.text || <span className="text-quiet">No draft yet</span>}</p>
             <p className="mt-1 text-quiet">Button: {post.cta}</p>

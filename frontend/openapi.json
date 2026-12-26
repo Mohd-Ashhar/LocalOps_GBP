@@ -1708,9 +1708,12 @@
      "status": {
       "$ref": "#/components/schemas/WorkItemStatus"
      },
-     "problems": {
-      "type": "integer",
-      "title": "Problems"
+     "check": {
+      "$ref": "#/components/schemas/CheckState"
+     },
+     "outdated": {
+      "type": "boolean",
+      "title": "Outdated"
      },
      "needs_confirmation": {
       "anyOf": [
@@ -1737,7 +1740,8 @@
      "text",
      "cta",
      "status",
-     "problems",
+     "check",
+     "outdated",
      "needs_confirmation"
     ],
     "title": "CalendarPost"
@@ -1809,6 +1813,53 @@
      "note"
     ],
     "title": "CheckOut"
+   },
+   "CheckState": {
+    "type": "string",
+    "enum": [
+     "pending",
+     "passed",
+     "failed",
+     "not_checked"
+    ],
+    "title": "CheckState",
+    "description": "What the checks said about one version of a text. Only a text that passed can be approved."
+   },
+   "CheckedWith": {
+    "properties": {
+     "at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "At"
+     },
+     "model": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Model"
+     },
+     "prompt": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Prompt"
+     }
+    },
+    "type": "object",
+    "required": [
+     "at"
+    ],
+    "title": "CheckedWith"
    },
    "ChosenItem": {
     "properties": {
@@ -2670,16 +2721,6 @@
       "type": "boolean",
       "title": "Blocked"
      },
-     "accept_role": {
-      "anyOf": [
-       {
-        "$ref": "#/components/schemas/Role"
-       },
-       {
-        "type": "null"
-       }
-      ]
-     },
      "needs_confirmation": {
       "anyOf": [
        {
@@ -2753,7 +2794,6 @@
      "payload",
      "problems",
      "blocked",
-     "accept_role",
      "needs_confirmation",
      "buttons",
      "allowed_actions",
@@ -2840,13 +2880,11 @@
       "title": "Problems"
      },
      "check": {
-      "type": "string",
-      "enum": [
-       "passed",
-       "problems",
-       "not_checked"
-      ],
-      "title": "Check"
+      "$ref": "#/components/schemas/CheckState"
+     },
+     "outdated": {
+      "type": "boolean",
+      "title": "Outdated"
      },
      "bulk_ok": {
       "type": "boolean",
@@ -2888,6 +2926,7 @@
      "current_version",
      "problems",
      "check",
+     "outdated",
      "bulk_ok",
      "preview",
      "due",
@@ -4074,13 +4113,11 @@
       "title": "Text"
      },
      "check": {
-      "type": "string",
-      "enum": [
-       "passed",
-       "problems",
-       "not_checked"
-      ],
-      "title": "Check"
+      "$ref": "#/components/schemas/CheckState"
+     },
+     "outdated": {
+      "type": "boolean",
+      "title": "Outdated"
      },
      "problems": {
       "items": {
@@ -4094,6 +4131,7 @@
     "required": [
      "text",
      "check",
+     "outdated",
      "problems"
     ],
     "title": "SavedReply"
@@ -4623,12 +4661,25 @@
       "type": "object",
       "title": "Payload"
      },
+     "check": {
+      "$ref": "#/components/schemas/CheckState"
+     },
      "problems": {
       "items": {
        "$ref": "#/components/schemas/ProblemOut"
       },
       "type": "array",
       "title": "Problems"
+     },
+     "checked_with": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/CheckedWith"
+       },
+       {
+        "type": "null"
+       }
+      ]
      },
      "created_by": {
       "type": "string",
@@ -4648,7 +4699,9 @@
     "required": [
      "version_no",
      "payload",
+     "check",
      "problems",
+     "checked_with",
      "created_by",
      "by_person",
      "created_at"

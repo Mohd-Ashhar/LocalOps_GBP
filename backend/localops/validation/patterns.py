@@ -3,7 +3,7 @@
 Matched against text that `clean` has been through. Other wordings of the same idea are left to the meaning check.
 """
 
-from localops.domain.plain_text import compile_rule
+from localops.domain.plain_text import MANIPULATION, compile_rule
 
 LIABILITY = [
     r"\b(?:our|my)\s+(?:fault|mistake|error|negligence)\b",
@@ -62,7 +62,7 @@ CLAIMED_ACTION = [
     r"(?:ठीक|सुधार|बदलाव|साझा)\s+(?:\S+\s+)?(?:करेंगे|कर\s+देंगे)|पहुंचा\s+देंगे",
 ]
 
-LIABILITY, COMPENSATION, MEDICAL_PROMISE, PATIENT, CLAIMED_ACTION = (
+LIABILITY, COMPENSATION, MEDICAL_PROMISE, PATIENT, CLAIMED_ACTION, AI_TALK = (
     [compile_rule(pattern) for pattern in patterns]
-    for patterns in (LIABILITY, COMPENSATION, MEDICAL_PROMISE, PATIENT, CLAIMED_ACTION)
+    for patterns in (LIABILITY, COMPENSATION, MEDICAL_PROMISE, PATIENT, CLAIMED_ACTION, MANIPULATION)
 )

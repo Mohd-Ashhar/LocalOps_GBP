@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from localops.db.models import WorkItem, WorkItemEvent, WorkItemVersion
 from localops.domain.enums import OPEN_STATUSES, WorkItemStatus, WorkItemType
 from localops.settings import load_config
+from localops.validation.meaning import state_of
 
 
 @dataclass(frozen=True)
@@ -23,6 +24,7 @@ class Proposal:
     payload: dict[str, Any]
     context: dict[str, Any]
     problems: list[dict[str, str]] = field(default_factory=list)
+    checked_with: dict[str, Any] | None = None
     status: WorkItemStatus = WorkItemStatus.PENDING_REVIEW
     failed: bool = False  # the AI did not finish this, so it must not replace anything that is finished
 
@@ -80,7 +82,8 @@ def propose(session: Session, run_id: uuid.UUID, new: Proposal) -> Literal["crea
         return "kept"
     item.title, item.lane, item.priority = new.title, new.lane, new.priority
     item.context, item.run_id, item.status = new.context, run_id, new.status
-    if previous.payload == new.payload and previous.problems == new.problems and before == new.status:
+    same_rules = (previous.checked_with or {}).get("rules") == (new.checked_with or {}).get("rules")
+    if (previous.payload, previous.problems, before) == (new.payload, new.problems, new.status) and same_rules:
         return "unchanged"
     item.current_version += 1
     _add_version(session, item, item.current_version, new, run_id, "regenerated", before)
@@ -90,7 +93,16 @@ def propose(session: Session, run_id: uuid.UUID, new: Proposal) -> Literal["crea
 def _add_version(
     session: Session, item: WorkItem, number: int, new: Proposal, run_id: uuid.UUID, action: str, before: str | None
 ) -> None:
-    session.add(WorkItemVersion(work_item_id=item.id, version_no=number, payload=new.payload, problems=new.problems))
+    session.add(
+        WorkItemVersion(
+            work_item_id=item.id,
+            version_no=number,
+            payload=new.payload,
+            validation=state_of(new.problems),
+            problems=new.problems,
+            checked_with=new.checked_with,
+        )
+    )
     session.add(
         WorkItemEvent(
             work_item_id=item.id,

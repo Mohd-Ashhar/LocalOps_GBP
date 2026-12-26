@@ -38,6 +38,34 @@ def add_people(session) -> None:
         session.add_all(UserClient(user_id=user.id, client_id=client) for client in clients)
 
 
+def interrupt_an_edit(session) -> None:
+    """An edit whose check never finished, as when the server stops in the middle of it."""
+    from sqlalchemy import select
+
+    from localops.approvals.queue import current_version
+    from localops.db.models import User, WorkItem, WorkItemEvent, WorkItemVersion
+
+    item = session.scalars(select(WorkItem).where(WorkItem.client_id == "T2", WorkItem.type == "post").limit(1)).one()
+    now, person = current_version(session, item), session.scalars(select(User).where(User.role == "csm")).one()
+    item.current_version += 1
+    session.add(
+        WorkItemVersion(
+            work_item_id=item.id, version_no=item.current_version, payload=now.payload, created_by=person.id
+        )
+    )
+    session.add(
+        WorkItemEvent(
+            work_item_id=item.id,
+            action="edit",
+            from_status=item.status,
+            to_status=item.status,
+            from_version=now.version_no,
+            to_version=item.current_version,
+            user_id=person.id,
+        )
+    )
+
+
 def add_evaluations(session_scope) -> None:
     """Two invented results: the first contact, with a fake marked as safe, and a later run that finds it."""
     from localops.domain.enums import Decision
@@ -92,6 +120,7 @@ def main() -> None:
         execute(mine, model)
     with session_scope() as session:
         add_people(session)
+        interrupt_an_edit(session)
     add_evaluations(session_scope)
     threading.Thread(target=work_forever, args=(model, 0.2), daemon=True).start()
     uvicorn.run(app, host="127.0.0.1", port=PORT, log_level="warning")

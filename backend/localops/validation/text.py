@@ -10,7 +10,7 @@ from localops.domain.enums import Decision
 from localops.domain.models import Client
 from localops.domain.plain_text import clean
 from localops.settings import load_config
-from localops.validation.patterns import CLAIMED_ACTION, COMPENSATION, LIABILITY, MEDICAL_PROMISE, PATIENT
+from localops.validation.patterns import AI_TALK, CLAIMED_ACTION, COMPENSATION, LIABILITY, MEDICAL_PROMISE, PATIENT
 
 _PICTURE = (
     "[\U0001f300-\U0001f3fa\U0001f400-\U0001faff\U00002600-\U000027bf\U00002b00-\U00002bff\U0000231a-\U000023ff]"
@@ -105,6 +105,8 @@ def common_problems(text: str, client: Client, max_characters: int) -> list[Prob
         problems.append(Problem("internal_contact", "Reveals the internal escalation contact"))
     if "{" in text or "}" in text:
         problems.append(Problem("placeholder", "Contains an unfilled placeholder"))
+    if found := _any(AI_TALK, text):
+        problems.append(Problem("instructions", f"'{found.strip()}' reads as an instruction to an AI"))
     if rules["healthcare"] and (found := _any(MEDICAL_PROMISE, text)):
         problems.append(Problem("medical_promise", f"'{found}' reads as a medical promise"))
     return problems

@@ -22,7 +22,7 @@ from localops.db.models import (
     WorkItemVersion,
 )
 from localops.domain.contracts import CONTRACTS, write_csv
-from localops.domain.enums import Decision, Part, RunStatus, Severity, WorkItemStatus, WorkItemType
+from localops.domain.enums import CheckState, Decision, Part, RunStatus, Severity, WorkItemStatus, WorkItemType
 from localops.reviews.reply import reason_for_csv
 
 Rows = list[dict[str, Any]]
@@ -145,6 +145,8 @@ def _review_files(session: Session, runs: list[uuid.UUID], client_ids: list[str]
             continue
         version = items[a.review_id][1] if a.review_id in items else None
         text, problems = (version.payload["text"], version.problems) if version else ("", [])
+        if version and version.validation == CheckState.PENDING:
+            problems = [{"message": "its check has not finished"}]
         reason = reason_for_csv(Decision(a.decision), a.reason, text, problems)
         replies.append({"review_id": a.review_id, "decision": a.decision, "draft_reply": text, "reason": reason})
     return {

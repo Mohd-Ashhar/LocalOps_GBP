@@ -6,9 +6,9 @@ import { useEffect, useState, type ReactNode } from "react";
 import { DraftCheck, SavedCheck } from "@/components/check-state";
 import { Evidence } from "@/components/evidence";
 import { Button, Failed, LaneTag, Loading, ReasonDialog, StatusTag } from "@/components/ui";
-import { api, ApiError, type ItemDetail, type Schemas } from "@/lib/api";
+import { api, type ItemDetail, type Schemas } from "@/lib/api";
 import { compareWords } from "@/lib/diff";
-import { DID, plain, showDate, showTime, TYPES } from "@/lib/format";
+import { CHECKS, DID, plain, showDate, showTime, TYPES } from "@/lib/format";
 
 type Payload = Record<string, string>;
 type Action = Schemas["ActionIn"]["action"];
@@ -34,7 +34,11 @@ const REASONS: Partial<Record<Action, { title: string; label: string; confirm: s
 export function ItemView({ id, onNext, onClose }: { id: string; onNext: () => void; onClose: () => void }) {
   const queries = useQueryClient();
   const key = ["work-item", id];
-  const { data, error, refetch } = useQuery({ queryKey: key, queryFn: () => api.get<ItemDetail>(`/work-items/${id}`) });
+  const { data, error, refetch } = useQuery({
+    queryKey: key,
+    queryFn: () => api.get<ItemDetail>(`/work-items/${id}`),
+    refetchInterval: ({ state }) => (state.data?.item.check === "pending" ? 5000 : false),
+  });
   const [draft, setDraft] = useState<Payload | null>(null);
   const [asking, setAsking] = useState<Action | null>(null);
 
@@ -49,9 +53,9 @@ export function ItemView({ id, onNext, onClose }: { id: string; onNext: () => vo
         void queries.invalidateQueries({ queryKey: [name] });
       }
     },
-    onError: (problem) => {
+    onError: () => {
       setAsking(null);
-      if (problem instanceof ApiError && problem.status === 409) void refetch();
+      void refetch(); // someone else may have changed it, or an edit was saved and only its check was cut off
     },
   });
 
@@ -192,7 +196,7 @@ export function ItemView({ id, onNext, onClose }: { id: string; onNext: () => vo
           </div>
           {data.blocked && !edited && can("approve") && (
             <p className="mt-2 text-quiet">
-              {item.check === "problems"
+              {item.check === "failed" && !item.outdated
                 ? "Edit the text to fix the problems above. You can approve it after that."
                 : "You can approve this once the text has been checked or accepted."}
             </p>
@@ -396,6 +400,7 @@ function History({ detail }: { detail: ItemDetail }) {
         {detail.events.map((event) => {
           const version = detail.versions.find((entry) => entry.version_no === event.to_version);
           const wrote = ["created", "regenerated", "edit"].includes(event.action);
+          const checked = wrote || event.action === "recheck";
           return (
             <li key={event.created_at + event.action} className="border-l-2 border-line pl-3">
               <p>
@@ -409,6 +414,13 @@ function History({ detail }: { detail: ItemDetail }) {
                 <p className="mt-1 max-w-prose text-quiet">
                   Version {version.version_no}:{" "}
                   {String(version.payload.text ?? version.payload.correct_value ?? "") || "no text"}
+                </p>
+              )}
+              {checked && version && (
+                <p className="mt-1 max-w-prose text-quiet">
+                  {CHECKS[version.check]}
+                  {version.checked_with?.model && `, read by ${version.checked_with.model}`}
+                  {version.checked_with && ` on ${showTime(version.checked_with.at)}`}
                 </p>
               )}
             </li>

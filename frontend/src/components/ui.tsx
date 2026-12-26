@@ -51,11 +51,18 @@ export const StatusTag = ({ status }: { status: string }) => (
   <Tag tone={STATUS_TONES[status] ?? "quiet"}>{STATUSES[status] ?? plain(status)}</Tag>
 );
 
-const CHECK_TONES: Record<string, Tone> = { passed: "leaf", problems: "alarm", not_checked: "pulp" };
+const CHECK_TONES: Record<string, Tone> = { passed: "leaf", failed: "alarm", pending: "pulp", not_checked: "pulp" };
 
-export const CheckTag = ({ check }: { check: string }) => (
-  <Tag tone={CHECK_TONES[check] ?? "quiet"}>{CHECKS[check] ?? plain(check)}</Tag>
-);
+export const CheckTag = ({ of: { check, outdated } }: { of: { check: string; outdated: boolean } }) =>
+  outdated ? (
+    <Tag tone="pulp">Check again</Tag>
+  ) : (
+    <Tag tone={CHECK_TONES[check] ?? "quiet"}>{CHECKS[check] ?? plain(check)}</Tag>
+  );
+
+/** For lists, where only the texts that need something are worth a tag. */
+export const CheckWarning = ({ of }: { of: { check: string; outdated: boolean } }) =>
+  of.check === "passed" && !of.outdated ? null : <CheckTag of={of} />;
 
 const BUTTONS = {
   main: "bg-rind text-white hover:bg-rind-deep",

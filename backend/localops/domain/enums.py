@@ -155,6 +155,15 @@ class WorkItemStatus(StrEnum):
     SUPERSEDED = "SUPERSEDED"  # a later run no longer proposes it, and nobody had acted on it
 
 
+class CheckState(StrEnum):
+    """What the checks said about one version of a text. Only a text that passed can be approved."""
+
+    PENDING = "pending"  # saved, and still being checked
+    PASSED = "passed"
+    FAILED = "failed"
+    NOT_CHECKED = "not_checked"  # the AI check could not run or gave no clear answer
+
+
 OPEN_STATUSES = (WorkItemStatus.PENDING_REVIEW, WorkItemStatus.CLARIFICATION, WorkItemStatus.ESCALATED)
 
 

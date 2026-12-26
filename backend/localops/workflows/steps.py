@@ -25,6 +25,7 @@ from localops.content.copy import (
     PostDraft,
     cta_for,
     group_slots,
+    post_to_check,
     shared_wording,
     write_posts,
 )
@@ -62,9 +63,9 @@ from localops.domain.wording import spoken_date
 from localops.listings.audit import audit
 from localops.llm.gateway import LlmFailure
 from localops.reviews.classify import Analysis, analyse
-from localops.reviews.reply import Draft, Group, draft_replies, group_reviews
+from localops.reviews.reply import Draft, Group, draft_replies, group_reviews, reply_to_check
 from localops.reviews.summary import summarise
-from localops.validation.meaning import NOT_CHECKED
+from localops.validation.meaning import NOT_CHECKED, checked_with
 from localops.validation.text import Problem, brand_rules, find_repeats
 from localops.workflows.context import RunContext
 
@@ -337,6 +338,7 @@ def _reply_proposal(ctx: RunContext, analysis: Analysis, draft: Draft) -> Propos
     review: Review = ctx.reviews[draft.review_id]
     location_id = ctx.location_of[review.listing_id]
     escalated = analysis.decision is Decision.ESCALATE_NOW
+    problems = [problem.as_dict() for problem in draft.problems]
     return Proposal(
         type=WorkItemType.REVIEW_REPLY,
         subject_key=review.review_id,
@@ -345,7 +347,8 @@ def _reply_proposal(ctx: RunContext, analysis: Analysis, draft: Draft) -> Propos
         title=f"{review.rating}-star review: {ctx.locations[location_id].area}",
         lane=analysis.decision,
         payload={"text": draft.text},
-        problems=[problem.as_dict() for problem in draft.problems],
+        problems=problems,
+        checked_with=checked_with(ctx.client, reply_to_check(draft.text, review.text), problems),
         status=WorkItemStatus.ESCALATED if escalated else WorkItemStatus.PENDING_REVIEW,
         failed=bool(analysis.failure) or any(problem.code in UNFINISHED for problem in draft.problems),
         context={
@@ -505,6 +508,7 @@ def _post_proposal(ctx: RunContext, draft: PostDraft) -> Proposal:
     spec, location = ctx.specs[slot.offer_id], ctx.locations[slot.location_id]
     facts = facts_for(spec, location, ctx.special_hours.get(slot.location_id, {}))
     hours = slot.kind is OfferKind.HOURS_NOTICE
+    problems = [problem.as_dict() for problem in draft.problems]
     return Proposal(
         type=WorkItemType.HOURS_POST if hours else WorkItemType.POST,
         subject_key=post_key(slot),
@@ -513,7 +517,8 @@ def _post_proposal(ctx: RunContext, draft: PostDraft) -> Proposal:
         title=f"{spec.title}: {location.area}, {spoken_date(slot.post_date)}",
         lane="confirm" if slot.needs_confirmation else "ready",
         payload={"text": draft.text, "cta": draft.cta, "post_date": slot.post_date.isoformat()},
-        problems=[problem.as_dict() for problem in draft.problems],
+        problems=problems,
+        checked_with=checked_with(ctx.client, post_to_check(draft.text, spec, facts), problems),
         failed=any(problem.code in UNFINISHED for problem in draft.problems),
         context={
             "offer_id": spec.offer_id,

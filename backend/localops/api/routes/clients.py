@@ -1,8 +1,7 @@
 from datetime import UTC, datetime, timedelta
 
 from fastapi import APIRouter
-from sqlalchemy import case, cast, func, select
-from sqlalchemy.dialects.postgresql import JSONPATH
+from sqlalchemy import and_, case, func, or_, select
 
 from localops.api.access import Access, Db
 from localops.api.routes.work_items import summary, with_details
@@ -19,9 +18,10 @@ from localops.db.models import (
     WorkItemEvent,
     WorkItemVersion,
 )
-from localops.domain.enums import OPEN_STATUSES, Part, Role, Severity, WorkItemStatus, WorkItemType
+from localops.domain.enums import OPEN_STATUSES, CheckState, Part, Role, Severity, WorkItemStatus, WorkItemType
+from localops.domain.models import Client
 from localops.exports import latest_runs
-from localops.validation.meaning import NOT_CHECKED
+from localops.validation.meaning import rules_version
 from localops.validation.text import brand_rules
 
 router = APIRouter(tags=["clients"])
@@ -33,9 +33,19 @@ def overview(session: Db, access: Access) -> Overview:
     ids = list(access.client_ids)
     is_open = WorkItem.status.in_(OPEN_STATUSES)
     is_fix = WorkItem.type == WorkItemType.LISTING_FIX
-    # The same split as `check_state`: something to fix, or only the AI check that is missing.
-    has_problem = WorkItemVersion.problems.path_exists(cast(f'$[*] ? (@.code != "{NOT_CHECKED}")', JSONPATH))
-    not_checked = func.jsonb_array_length(WorkItemVersion.problems) > 0
+    clients_now = session.scalars(
+        select(ClientRow).where(ClientRow.client_id.in_(ids)).order_by(ClientRow.client_name)
+    ).all()
+    # Something to fix, or only the AI check that is missing. A check under older rules no longer counts.
+    has_problem = WorkItemVersion.validation == CheckState.FAILED
+    unread = WorkItemVersion.validation.in_([CheckState.PENDING, CheckState.NOT_CHECKED])
+    outdated = [
+        and_(
+            WorkItem.client_id == client.client_id,
+            WorkItemVersion.checked_with["rules"].astext != rules_version(Client.model_validate(client)),
+        )
+        for client in clients_now
+    ]
     counts = {
         row.client_id: row
         for row in session.execute(
@@ -44,7 +54,7 @@ def overview(session: Db, access: Access) -> Overview:
                 func.count().filter(is_open).label("waiting"),
                 func.count().filter(WorkItem.status == WorkItemStatus.ESCALATED).label("escalated"),
                 func.count().filter(is_open, has_problem).label("with_problems"),
-                func.count().filter(is_open, ~has_problem, not_checked).label("not_checked"),
+                func.count().filter(is_open, ~has_problem, or_(unread, *outdated)).label("not_checked"),
                 func.count().filter(is_open, is_fix).label("open_fixes"),
                 func.count().filter(is_open, is_fix, WorkItem.lane == Severity.HIGH).label("serious_fixes"),
             )
@@ -77,9 +87,7 @@ def overview(session: Db, access: Access) -> Overview:
         .group_by(LlmCall.client_id)
     )
     clients = []
-    for client in session.scalars(
-        select(ClientRow).where(ClientRow.client_id.in_(ids)).order_by(ClientRow.client_name)
-    ):
+    for client in clients_now:
         key = client.client_id
         run = session.scalars(
             select(WorkflowRun).where(WorkflowRun.client_id == key).order_by(WorkflowRun.created_at.desc()).limit(1)

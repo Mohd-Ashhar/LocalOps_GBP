@@ -1,7 +1,8 @@
 import { Button } from "@/components/ui";
 import type { ItemDetail, Problem } from "@/lib/api";
+import { CHECKS } from "@/lib/format";
 
-const NOT_CHECKED = "not_checked";
+const isFault = (problem: Problem) => problem.code !== "not_checked";
 
 const Problems = ({ problems }: { problems: Problem[] }) => (
   <div className="border-l-4 border-alarm bg-alarm-soft px-3 py-2">
@@ -34,27 +35,31 @@ export function SavedCheck({
   onAccept: () => void;
 }) {
   const { item, problems, allowed_actions: allowed } = detail;
-  if (item.check === "passed") return <p className="text-leaf">Passes every check</p>;
-  if (item.check === "problems") return <Problems problems={problems.filter((one) => one.code !== NOT_CHECKED)} />;
+  if (item.check === "failed" && !item.outdated) return <Problems problems={problems.filter(isFault)} />;
   if (!detail.blocked) {
-    return <p className="text-pulp-ink">Not checked by AI. A person read this text and accepted it as it is.</p>;
+    return item.check === "passed" ? (
+      <p className="text-leaf">Passes every check</p>
+    ) : (
+      <p className="text-pulp-ink">Not checked by AI. An admin read this text and accepted it as it is.</p>
+    );
   }
   return (
     <div className="border-l-4 border-pulp bg-pulp-soft px-3 py-2 text-pulp-ink">
-      <p className="font-semibold">Not checked</p>
-      {problems.map((problem) => (
-        <p key={problem.message}>{problem.message}.</p>
-      ))}
+      <p className="font-semibold">{item.outdated ? "The rules changed" : CHECKS[item.check]}</p>
+      {item.outdated && <p>The rules or facts for this text have changed since it was checked.</p>}
+      {item.check === "pending" && <p>The text is saved. Its check has not finished yet.</p>}
+      {item.check === "not_checked" && problems.map((problem) => <p key={problem.message}>{problem.message}.</p>)}
       {allowed.includes("recheck") && (
         <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2">
           <Button disabled={busy} onClick={onRecheck}>
             {busy ? "Checking" : "Check again"}
           </Button>
-          {allowed.includes("accept_unchecked") ? (
+          {allowed.includes("accept_unchecked") && (
             <Button look="link" disabled={busy} onClick={onAccept}>
               Accept without the check
             </Button>
-          ) : (
+          )}
+          {item.check === "not_checked" && !allowed.includes("accept_unchecked") && (
             <span>Only an admin can accept it without the check.</span>
           )}
         </div>

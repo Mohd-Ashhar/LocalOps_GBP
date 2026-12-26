@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from localops.api.access import Access, Db
 from localops.api.errors import not_found
-from localops.api.routes.work_items import check_state, with_details
+from localops.api.routes.work_items import with_details
 from localops.api.schemas import (
     AdvisoryOut,
     CalendarPost,
@@ -24,11 +24,13 @@ from localops.api.schemas import (
     ReviewsPage,
     SavedReply,
 )
+from localops.approvals.checks import rules_changed
 from localops.approvals.queue import current_version
 from localops.content.offers import parse_offer
 from localops.db.models import (
     AdvisoryRow,
     AuditFinding,
+    ClientRow,
     ListingMatchRow,
     ListingRow,
     ListingScoreRow,
@@ -189,14 +191,15 @@ def read_review(session: Db, access: Access, review_id: str) -> ReviewDetail:
         **{column: getattr(analysis, column) for column in same},
         signals=analysis.rule_signals,
         as_of=session.get_one(WorkflowRun, analysis.run_id).as_of,
-        reply=_saved_reply(current_version(session, item)) if item else None,
+        reply=_saved_reply(current_version(session, item), session.get_one(ClientRow, owner)) if item else None,
     )
 
 
-def _saved_reply(version: WorkItemVersion) -> SavedReply:
+def _saved_reply(version: WorkItemVersion, client: ClientRow) -> SavedReply:
     return SavedReply(
         text=version.payload["text"],
-        check=check_state(version),
+        check=version.validation,
+        outdated=rules_changed(client, version),
         problems=[ProblemOut(**problem) for problem in version.problems],
     )
 
@@ -225,10 +228,11 @@ def content(session: Db, access: Access, client_id: str | None = None) -> Conten
             text=version.payload["text"],
             cta=version.payload["cta"],
             status=item.status,
-            problems=len(version.problems),
+            check=version.validation,
+            outdated=rules_changed(client, version),
             needs_confirmation=item.context["needs_confirmation"],
         )
-        for item, version, name in rows
+        for item, version, name, client in rows
     ]
     offers = []
     calendar = select(OfferRow).where(OfferRow.client_id.in_(ids), OfferRow.withdrawn_at.is_(None))

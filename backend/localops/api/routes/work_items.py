@@ -14,6 +14,7 @@ from localops.api.schemas import (
     ActionIn,
     BulkIn,
     BulkResult,
+    CheckedWith,
     CheckOut,
     EventOut,
     ItemDetail,
@@ -26,47 +27,42 @@ from localops.api.schemas import (
     VersionOut,
 )
 from localops.approvals.actions import (
+    CHECKED,
     act,
     allowed_actions,
     approve_many,
-    check_before_locking,
+    edit_and_check,
     lock_item,
-    only_unchecked,
-    open_problems,
     publish,
-    who_may_accept,
+    readiness,
     why_not_bulk,
 )
-from localops.approvals.checks import POSTS, check_with_code
+from localops.approvals.checks import POSTS, check_with_code, rules_changed
 from localops.approvals.publisher import build_request
 from localops.approvals.queue import current_version
 from localops.content.copy import buttons_for
 from localops.db.models import ClientRow, LocationRow, PublishJob, User, WorkItem, WorkItemEvent, WorkItemVersion
-from localops.domain.enums import OPEN_STATUSES, OfferKind, Role, WorkItemStatus, WorkItemType
+from localops.domain.enums import OPEN_STATUSES, CheckState, OfferKind, Role, WorkItemStatus, WorkItemType
 
 router = APIRouter(tags=["approvals"])
 
 
 def with_details() -> Select[Any]:
-    """Items joined to their current wording and location name."""
+    """Items joined to their current wording, location name and client."""
     return (
-        select(WorkItem, WorkItemVersion, LocationRow.name)
+        select(WorkItem, WorkItemVersion, LocationRow.name, ClientRow)
         .join(
             WorkItemVersion,
             and_(WorkItemVersion.work_item_id == WorkItem.id, WorkItemVersion.version_no == WorkItem.current_version),
         )
         .join(LocationRow, LocationRow.location_id == WorkItem.location_id)
+        .join(ClientRow, ClientRow.client_id == WorkItem.client_id)
     )
 
 
-def check_state(version: WorkItemVersion) -> str:
-    if not version.problems:
-        return "passed"
-    return "not_checked" if only_unchecked(version.problems) else "problems"
-
-
-def summary(item: WorkItem, version: WorkItemVersion, location_name: str) -> ItemSummary:
+def summary(item: WorkItem, version: WorkItemVersion, location_name: str, client: ClientRow) -> ItemSummary:
     payload = version.payload
+    outdated = rules_changed(client, version)
     preview = payload.get("text") or payload.get("suggested_fix") or ""
     due = payload.get("post_date")
     return ItemSummary(
@@ -81,8 +77,9 @@ def summary(item: WorkItem, version: WorkItemVersion, location_name: str) -> Ite
         status=item.status,
         current_version=item.current_version,
         problems=len(version.problems),
-        check=check_state(version),
-        bulk_ok=why_not_bulk(item, version) is None,
+        check=version.validation,
+        outdated=outdated,
+        bulk_ok=why_not_bulk(item, version) is None and not outdated,
         preview=preview,
         due=date.fromisoformat(due) if due else None,
         updated_at=item.updated_at,
@@ -121,8 +118,8 @@ def list_items(
     if lane:
         query = query.where(WorkItem.lane == lane)
     if has_problems is not None:
-        length = func.jsonb_array_length(WorkItemVersion.problems)
-        query = query.where(length > 0 if has_problems else length == 0)
+        passed = WorkItemVersion.validation == CheckState.PASSED
+        query = query.where(~passed if has_problems else passed)
     total = session.scalar(select(func.count()).select_from(query.subquery()))
     due = WorkItemVersion.payload["post_date"].astext
     rows = session.execute(
@@ -145,7 +142,7 @@ def _detail(session: Session, access: Scope, item: WorkItem) -> ItemDetail:
     session.flush()
     session.refresh(item)
     version = current_version(session, item)
-    still_open = open_problems(session, item, version)
+    check = readiness(session, item, version)
     names = dict(session.execute(select(User.id, User.name)).all())
     versions = session.scalars(
         select(WorkItemVersion)
@@ -160,24 +157,27 @@ def _detail(session: Session, access: Scope, item: WorkItem) -> ItemDetail:
     confirm = item.context.get("needs_confirmation")
     if item.context.get("confirm_with_client"):
         confirm = "Confirm this with the client before approving it."
+    client = session.get_one(ClientRow, item.client_id)
     return ItemDetail(
-        item=summary(item, version, place.name),
+        # Here the offer and the location are compared as well, which would be slow for a whole list.
+        item=summary(item, version, place.name, client).model_copy(update={"outdated": check.outdated}),
         context=item.context,
         payload=version.payload,
         problems=[ProblemOut(**p) for p in version.problems],
-        blocked=bool(still_open),
-        accept_role=who_may_accept(item) if only_unchecked(still_open) else None,
+        blocked=not check.ready,
         needs_confirmation=confirm,
         buttons=buttons_for(item.client_id, OfferKind(item.context["offer"]["kind"])) if item.type in POSTS else [],
-        allowed_actions=allowed_actions(item, access.user, still_open),
-        escalation_owner=session.get_one(ClientRow, item.client_id).escalation_contact
+        allowed_actions=allowed_actions(item, access.user, check),
+        escalation_owner=client.escalation_contact
         if item.status == WorkItemStatus.ESCALATED and access.user.role != Role.VIEWER
         else None,
         versions=[
             VersionOut(
                 version_no=v.version_no,
                 payload=v.payload,
+                check=v.validation,
                 problems=[ProblemOut(**p) for p in v.problems],
+                checked_with=CheckedWith.model_validate(v.checked_with) if v.checked_with else None,
                 created_by=names.get(v.created_by, "LocalOps"),
                 by_person=v.created_by is not None,
                 created_at=v.created_at,
@@ -217,11 +217,17 @@ def check_item(session: Db, access: Editor, item_id: uuid.UUID, body: PayloadIn)
 
 
 @router.post("/work-items/{item_id}/actions")
-def take_action(session: Db, access: Editor, ai: Ai, item_id: uuid.UUID, body: ActionIn) -> ItemDetail:
-    item = _get(session, access, item_id)
-    checked = check_before_locking(session, item, access.user, body.action, body.version_no, body.payload, ai)
-    item = _get(session, access, item_id, lock=True)
-    act(session, item, access.user, body.action, body.version_no, body.reason, checked)
+def take_action(
+    session: Db, access: Editor, ai: Ai, item_id: uuid.UUID, body: ActionIn, request: Request
+) -> ItemDetail:
+    item = _get(session, access, item_id, lock=body.action not in CHECKED)
+    if body.action in CHECKED:
+        edit_and_check(item_id, access.user, body.action, body.version_no, body.payload, ai)
+        return _detail(session, access, item)
+    act(session, item, access.user, body.action, body.version_no, body.reason)
+    if body.action == "accept_unchecked":
+        what = {"work_item": str(item.id), "version": item.current_version, "reason": body.reason}
+        record(session, request, "check_overridden", access.user, item.client_id, **what)
     return _detail(session, access, item)
 
 

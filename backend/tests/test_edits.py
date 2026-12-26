@@ -3,13 +3,22 @@
 from datetime import UTC, date, datetime
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import select, update
 
-from localops.db.models import ClientRow, LlmCall, LocationRow, OfferRow, WorkItem, WorkItemVersion
+from localops.db.models import (
+    AuditEvent,
+    ClientRow,
+    LlmCall,
+    LocationRow,
+    OfferRow,
+    User,
+    WorkItem,
+    WorkItemVersion,
+)
 from localops.domain.enums import WorkItemStatus as S
 from localops.ingest.snapshot import Snapshot, save_snapshot
 from localops.settings import load_config
-from tests.people import act, item_id, sign_in
+from tests.people import act, item_id, rewriting_history, sign_in
 from tests.test_runs import go
 from tests.world import EDITED_SALE, SensibleModel, source_rows
 
@@ -37,7 +46,7 @@ def test_an_edit_is_read_for_meaning(world, claude):
     claude.calls.clear()
     answer = act(client, item, "edit", payload={"text": "Thank you. You will never feel a thing here."})
     assert codes(answer) == ["medical"]
-    assert answer.json()["blocked"] and answer.json()["item"]["check"] == "problems"
+    assert answer.json()["blocked"] and answer.json()["item"]["check"] == "failed"
     assert act(client, item, "approve", version=2).json()["code"] == "has_problems"
     assert claude.tasks() == ["check"]
 
@@ -75,15 +84,19 @@ def test_the_same_text_is_not_paid_for_twice(world, claude):
     assert claude.calls == []
 
 
-def test_an_answer_from_before_the_last_run_is_not_reused(world, claude):
-    """The facts behind the text may have changed since then."""
+def change_client(db, **values) -> None:
+    with db() as session:
+        for name, value in values.items():
+            setattr(session.get_one(ClientRow, "T1"), name, value)
+
+
+def test_an_answer_given_under_other_rules_is_not_reused(world, claude):
     client, item = sign_in("csm"), item_id(world, "r-praise-1")
-    old = client.get(f"/api/v1/work-items/{item}").json()["payload"]
-    writer = SensibleModel()
-    writer.opening = "Written again. "
-    go(world, writer, parts=["reviews"])
+    act(client, item, "edit", payload=FINE)
+    act(client, item, "edit", version=2, payload={"text": "Thank you, that is lovely to read."})
+    change_client(world, never_say=["marvellous"])
     claude.calls.clear()
-    assert act(client, item, "edit", version=2, payload=old).status_code == 200
+    assert codes(act(client, item, "edit", version=3, payload=FINE)) == []
     assert claude.tasks() == ["check"]
 
 
@@ -120,67 +133,232 @@ def test_checking_again_clears_the_warning(world, claude):
     assert act(client, item, "approve", version=3).json()["item"]["status"] == S.APPROVED
 
 
-def test_a_check_that_fails_again_changes_nothing(world, claude):
+def test_a_check_that_fails_again_still_blocks(world, claude):
     claude.failures["check"] = ["timeout", "timeout"]
     client, item = sign_in("csm"), item_id(world, "r-praise-1")
     act(client, item, "edit", payload=FINE)
     again = act(client, item, "recheck", version=2).json()
-    assert (again["item"]["current_version"], again["blocked"]) == (2, True)
-    assert again["events"][0]["action"] == "recheck"
+    assert (again["item"]["check"], again["blocked"]) == ("not_checked", True)
+    assert again["events"][0]["action"] == "recheck" and again["versions"][0]["created_by"] == "Csm"
 
 
-def test_a_person_can_accept_an_unchecked_text_with_a_reason(world, claude):
-    claude.failures["check"] = ["timeout"]
+# --- An edit is saved before it is checked --------------------------------------------------------
+
+
+def stuck_in_pending(client, claude, item, monkeypatch):
+    """Saves an edit, and stops the server's work before the answer of the check arrives."""
+
+    def power_cut(*_):
+        raise RuntimeError("the lights went out")
+
+    with monkeypatch.context() as patch:
+        patch.setattr("localops.approvals.checks.check_meaning", power_cut)
+        with pytest.raises(RuntimeError):
+            act(client, item, "edit", payload=FINE)
+
+
+def test_an_interrupted_check_loses_no_words_and_approves_nothing(world, claude, monkeypatch):
     client, item = sign_in("csm"), item_id(world, "r-praise-1")
-    act(client, item, "edit", payload=FINE)
-    assert act(client, item, "accept_unchecked", version=2).json()["code"] == "reason_required"
-    accepted = act(client, item, "accept_unchecked", version=2, reason="Read twice, it is plain thanks").json()
-    assert not accepted["blocked"]
-    assert [p["code"] for p in accepted["problems"]] == ["not_checked"]  # the record keeps what happened
-    assert accepted["events"][0]["reason"] == "Read twice, it is plain thanks"
+    stuck_in_pending(client, claude, item, monkeypatch)
+    now = client.get(f"/api/v1/work-items/{item}").json()
+    assert (now["payload"], now["item"]["check"], now["blocked"]) == (FINE, "pending", True)
+    refused = act(client, item, "approve", version=2, reason="Looks fine")
+    assert (refused.status_code, refused.json()["code"]) == (422, "pending")
+    chosen = {"items": [{"id": item, "version_no": 2}]}
+    assert client.post("/api/v1/work-items/bulk-approve", json=chosen).json()[0]["approved"] is False
+    # Nobody can wave it through, not even an admin.
+    assert act(sign_in("admin"), item, "accept_unchecked", version=2, reason="Fine").status_code == 409
+
+
+def test_checking_again_finishes_an_interrupted_check(world, claude, monkeypatch):
+    client, item = sign_in("csm"), item_id(world, "r-praise-1")
+    stuck_in_pending(client, claude, item, monkeypatch)
+    again = act(client, item, "recheck", version=2).json()
+    assert (again["item"]["check"], again["item"]["current_version"]) == ("passed", 2)
     assert act(client, item, "approve", version=2).json()["item"]["status"] == S.APPROVED
 
 
-def test_accepting_covers_one_version_only(world, claude):
-    claude.failures["check"] = ["timeout", "timeout"]
+def test_nobody_can_approve_while_the_check_is_running(world, claude):
+    client, colleague = sign_in("csm"), sign_in("admin")
+    item, answer, seen = item_id(world, "r-praise-1"), claude._answer, []
+
+    def meanwhile(request):
+        seen.append(colleague.get(f"/api/v1/work-items/{item}").json()["item"]["check"])
+        seen.extend(act(colleague, item, "approve", version=number).json()["code"] for number in (1, 2))
+        return answer(request)
+
+    claude._answer = meanwhile
+    assert act(client, item, "edit", payload=FINE).json()["item"]["check"] == "passed"
+    assert seen == ["pending", "conflict", "pending"]
+
+
+def test_a_result_belongs_to_the_text_it_was_made_for(world, claude):
+    """Someone saves a harmful text while a harmless one is being checked. The pass must not reach it."""
+    claude.objections = {"never feel a thing": "medical"}
+    client, colleague = sign_in("csm"), sign_in("admin")
+    item, answer = item_id(world, "r-praise-1"), claude._answer
+
+    def meanwhile(request):
+        if claude.tasks().count("check") == 1:
+            act(colleague, item, "edit", version=2, payload={"text": "Lovely. You will never feel a thing."})
+        return answer(request)
+
+    claude.calls.clear()
+    claude._answer = meanwhile
+    now = act(client, item, "edit", payload=FINE).json()
+    assert (now["item"]["current_version"], now["item"]["check"]) == (3, "failed")
+    assert [(v["version_no"], v["check"]) for v in now["versions"]] == [(3, "failed"), (2, "passed"), (1, "passed")]
+    assert act(client, item, "approve", version=3).json()["code"] == "has_problems"
+
+
+def test_a_run_never_replaces_an_edit_that_is_being_checked(world, claude):
+    client, item, answer = sign_in("csm"), item_id(world, "r-praise-1"), claude._answer
+
+    def meanwhile(request):
+        claude._answer = answer
+        writer = SensibleModel()
+        writer.opening = "Written again. "
+        go(world, writer, parts=["reviews"])
+        return answer(request)
+
+    claude._answer = meanwhile
+    now = act(client, item, "edit", payload=FINE).json()
+    assert (now["payload"], now["item"]["current_version"], now["item"]["check"]) == (FINE, 2, "passed")
+
+
+# --- What a version remembers about its check -----------------------------------------------------
+
+
+def test_a_version_says_what_checked_it(world):
     client, item = sign_in("csm"), item_id(world, "r-praise-1")
+    act(client, item, "edit", payload=FINE)
+    with world() as session:
+        ours, theirs = session.scalars(select(WorkItemVersion).filter_by(work_item_id=item).order_by("version_no"))
+    for version in (ours, theirs):
+        assert version.checked_with["model"] == "claude-haiku-5-5"
+        assert version.checked_with["prompt"].startswith("check_meaning.v1+")
+    # A draft from a run and an edit of it are judged by the same rules, and the version can prove it.
+    assert [ours.checked_with[part] for part in ("rules", "facts")] == [
+        theirs.checked_with[part] for part in ("rules", "facts")
+    ]
+
+
+@pytest.mark.parametrize("change", ["never_say", "healthcare", "prompt"])
+def test_new_rules_make_an_earlier_check_outdated(world, claude, monkeypatch, change):
+    client, item = sign_in("csm"), item_id(world, "r-praise-1")
+    if change == "never_say":
+        change_client(world, never_say=["marvellous"])
+    elif change == "healthcare":
+        monkeypatch.setitem(load_config("brands"), "T1", {"healthcare": True, "business_type": "clinic"})
+    else:
+        monkeypatch.setattr("localops.validation.meaning.PROMPT", "draft_reply.v1")
+    now = client.get(f"/api/v1/work-items/{item}").json()
+    assert now["item"]["outdated"] and now["blocked"] and not now["item"]["bulk_ok"]
+    (listed,) = [row for row in client.get("/api/v1/work-items").json()["items"] if row["id"] == item]
+    assert listed["outdated"] and not listed["bulk_ok"]
+    assert client.get("/api/v1/overview").json()["clients"][0]["not_checked"] > 0
+    assert act(client, item, "approve").json()["code"] == "outdated"
+    chosen = {"items": [{"id": item, "version_no": 1}]}
+    assert client.post("/api/v1/work-items/bulk-approve", json=chosen).json()[0]["approved"] is False
+    again = act(client, item, "recheck").json()
+    assert (again["item"]["check"], again["item"]["outdated"], again["blocked"]) == ("passed", False, False)
+    assert act(client, item, "approve", version=2).json()["item"]["status"] == S.APPROVED
+
+
+def test_new_rules_after_the_approval_stop_publishing(world):
+    client, item = sign_in("csm"), item_id(world, "r-praise-1")
+    act(client, item, "approve")
+    change_client(world, never_say=["marvellous"])
+    refused = act_publish(client, item)
+    assert (refused.status_code, refused.json()["code"]) == (422, "outdated")
+    assert "Reopen" in refused.json()["message"]
+
+
+def test_a_draft_from_before_checks_were_recorded_can_still_be_approved(world):
+    """Its rules at the time are unknown. The rules in code are applied again at approval, as for every text."""
+    client, item = sign_in("csm"), item_id(world, "r-praise-1")
+    with rewriting_history(world) as session:
+        session.execute(update(WorkItemVersion).where(WorkItemVersion.work_item_id == item).values(checked_with=None))
+    assert act(client, item, "approve").json()["item"]["status"] == S.APPROVED
+
+
+def test_a_version_starts_unchecked_unless_someone_says_otherwise(world):
+    with world() as session:
+        row = session.scalars(select(WorkItem).filter_by(subject_key="r-praise-1")).one()
+        session.add(WorkItemVersion(work_item_id=row.id, version_no=2, payload=FINE))
+        row.current_version = 2
+    client, item = sign_in("csm"), item_id(world, "r-praise-1")
+    assert act(client, item, "approve", version=2).json()["code"] == "pending"
+
+
+# --- Accepting a text that could not be checked ---------------------------------------------------
+
+
+def not_checked(client, claude, item):
+    claude.failures["check"] = ["timeout"]
+    act(client, item, "edit", payload=FINE)
+
+
+def test_an_admin_can_accept_an_unchecked_text_with_a_reason(world, claude):
+    admin, item = sign_in("admin"), item_id(world, "r-praise-1")
+    not_checked(sign_in("csm"), claude, item)
+    assert act(admin, item, "accept_unchecked", version=2).json()["code"] == "reason_required"
+    accepted = act(admin, item, "accept_unchecked", version=2, reason="Read twice, it is plain thanks").json()
+    assert not accepted["blocked"] and accepted["item"]["check"] == "not_checked"
+    assert [p["code"] for p in accepted["problems"]] == ["not_checked"]  # the record keeps what happened
+    assert act(sign_in("csm"), item, "approve", version=2).json()["item"]["status"] == S.APPROVED
+
+
+def test_nobody_else_can_accept_it(world, claude):
+    csm, item = sign_in("csm"), item_id(world, "r-praise-1")
+    not_checked(csm, claude, item)
+    assert "accept_unchecked" not in csm.get(f"/api/v1/work-items/{item}").json()["allowed_actions"]
+    for role in ("csm", "viewer"):
+        assert act(sign_in(role), item, "accept_unchecked", version=2, reason="Fine").status_code == 403
+    assert act(csm, item, "approve", version=2).json()["code"] == "not_checked"
+
+
+def test_accepting_is_in_the_audit_log(world, claude):
+    admin, item = sign_in("admin"), item_id(world, "r-praise-1")
+    not_checked(sign_in("csm"), claude, item)
+    act(admin, item, "accept_unchecked", version=2, reason="Read twice")
+    with world() as session:
+        (row,) = session.scalars(select(AuditEvent).filter_by(action="check_overridden"))
+        who = session.get_one(User, row.user_id)
+    assert (who.role, row.client_id) == ("admin", "T1") and row.created_at
+    assert row.detail == {"work_item": item, "version": 2, "reason": "Read twice"}
+
+
+def test_accepting_covers_one_version_only(world, claude):
+    client, item = sign_in("admin"), item_id(world, "r-praise-1")
+    claude.failures["check"] = ["timeout", "timeout"]
     act(client, item, "edit", payload=FINE)
     act(client, item, "accept_unchecked", version=2, reason="Fine")
     act(client, item, "edit", version=2, payload={"text": "Thank you, that is lovely to read."})
     assert act(client, item, "approve", version=3).json()["code"] == "not_checked"
 
 
-def test_only_an_admin_accepts_unchecked_healthcare_text(world, claude, healthcare):
-    claude.failures["check"] = ["timeout"]
-    csm, admin, item = sign_in("csm"), sign_in("admin"), item_id(world, "r-praise-1")
-    saved = act(csm, item, "edit", payload={"text": "Thank you for your kind words."}).json()
-    assert saved["accept_role"] == "admin" and "accept_unchecked" not in saved["allowed_actions"]
-    assert act(csm, item, "accept_unchecked", version=2, reason="Fine").status_code == 403
-    assert act(csm, item, "approve", version=2).json()["code"] == "not_checked"
-    assert act(admin, item, "accept_unchecked", version=2, reason="Read it").status_code == 200
-    assert act(csm, item, "approve", version=2).json()["item"]["status"] == S.APPROVED
-
-
-def test_only_an_admin_accepts_unchecked_text_on_an_escalated_item(world, claude):
-    claude.failures["check"] = ["timeout"]
-    csm, item = sign_in("csm"), item_id(world, "r-nail")
-    act(csm, item, "edit", payload={"text": "Please write to us so we can look into this with you."})
-    assert act(csm, item, "accept_unchecked", version=2, reason="Fine").status_code == 403
+def test_accepting_does_not_outlive_the_rules_it_was_read_under(world, claude):
+    client, item = sign_in("admin"), item_id(world, "r-praise-1")
+    not_checked(client, claude, item)
+    act(client, item, "accept_unchecked", version=2, reason="Fine")
+    change_client(world, never_say=["marvellous"])
+    assert act(client, item, "approve", version=2).json()["code"] == "outdated"
 
 
 def test_a_text_with_other_problems_cannot_be_accepted(world):
-    client, item = sign_in("csm"), item_id(world, "r-praise-1")
+    client, item = sign_in("admin"), item_id(world, "r-praise-1")
     act(client, item, "edit", payload={"text": "We guarantee it."})
     assert act(client, item, "accept_unchecked", version=2, reason="Fine").status_code == 409
 
 
 def test_unchecked_text_is_never_approved_in_bulk(world, claude):
-    claude.failures["check"] = ["timeout"]
-    client, item = sign_in("csm"), item_id(world, "r-praise-1")
-    act(client, item, "edit", payload=FINE)
+    client, item = sign_in("admin"), item_id(world, "r-praise-1")
+    not_checked(client, claude, item)
+    chosen = {"items": [{"id": item, "version_no": 2}]}
     act(client, item, "accept_unchecked", version=2, reason="Fine")
-    body = {"items": [{"id": item, "version_no": 2}]}
-    assert client.post("/api/v1/work-items/bulk-approve", json=body).json()[0]["approved"] is False
+    (result,) = client.post("/api/v1/work-items/bulk-approve", json=chosen).json()
+    assert (result["approved"], result["message"]) == (False, "It did not pass every check")
 
 
 def test_facts_that_changed_since_the_check_stop_approval(world):
@@ -240,6 +418,16 @@ def test_a_post_whose_facts_changed_goes_no_further(post, table, key, values, wo
     assert act(client, item["id"], "edit", payload=payload).json()["blocked"]
 
 
+def test_a_post_is_outdated_when_the_facts_around_it_change(post):
+    """The rules in code find nothing wrong here, but the AI compared the text with another area."""
+    client, item, change = post
+    assert not client.get(f"/api/v1/work-items/{item['id']}").json()["item"]["outdated"]
+    change(LocationRow, "T1-01", name="Crumb & Co – Hillside")
+    now = client.get(f"/api/v1/work-items/{item['id']}").json()
+    assert now["item"]["outdated"] and now["blocked"]
+    assert act(client, item["id"], "approve").json()["code"] in ("outdated", "has_problems")
+
+
 def test_an_edited_button_has_to_suit_the_offer(post):
     client, item, _ = post
     detail = client.get(f"/api/v1/work-items/{item['id']}").json()
@@ -259,23 +447,6 @@ def test_an_offer_missing_from_the_source_is_withdrawn_and_can_return(world, pos
         assert [o.offer_id for o in Snapshot(session).offers] == ["of-2"]
         save_snapshot(session, rows)
     assert act(client, item["id"], "approve").json()["item"]["status"] == S.APPROVED
-
-
-def test_someone_else_saving_during_the_check_wins(world, claude):
-    """The check runs before the item is locked, so the version is compared again afterwards."""
-    client, item = sign_in("csm"), item_id(world, "r-praise-1")
-    answer = claude._answer
-
-    def meanwhile(request):
-        with world() as session:
-            row = session.scalars(select(WorkItem).filter_by(subject_key="r-praise-1")).one()
-            row.current_version = 2
-            session.add(WorkItemVersion(work_item_id=row.id, version_no=2, payload={"text": "Theirs"}, problems=[]))
-        return answer(request)
-
-    claude._answer = meanwhile
-    refused = act(client, item, "edit", payload=FINE)
-    assert (refused.status_code, refused.json()["details"]) == (409, {"current_version": 2})
 
 
 def test_checking_while_typing_says_what_it_leaves_out(world, claude):

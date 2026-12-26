@@ -7,6 +7,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from localops.domain.enums import (
+    CheckState,
     Cta,
     Decision,
     EvalStage,
@@ -57,10 +58,6 @@ class ProblemOut(Out):
     message: str
 
 
-# "not_checked" means the AI check for meaning did not run. It is never shown as passed.
-CheckState = Literal["passed", "problems", "not_checked"]
-
-
 class ItemSummary(Out):
     id: uuid.UUID
     type: WorkItemType
@@ -74,6 +71,7 @@ class ItemSummary(Out):
     current_version: int
     problems: int
     check: CheckState
+    outdated: bool  # the brand rules have changed since the check, so it no longer counts
     bulk_ok: bool
     preview: str
     due: date | None
@@ -86,10 +84,18 @@ class ItemPage(Out):
     counts: dict[str, int]
 
 
+class CheckedWith(Out):
+    at: datetime
+    model: str | None = None  # empty when the text broke a rule in code, so the AI did not read it
+    prompt: str | None = None
+
+
 class VersionOut(Out):
     version_no: int
     payload: dict[str, Any]
+    check: CheckState
     problems: list[ProblemOut]
+    checked_with: CheckedWith | None  # empty for listing fixes, and for texts from before this was recorded
     created_by: str
     by_person: bool
     created_at: datetime
@@ -120,7 +126,6 @@ class ItemDetail(Out):
     payload: dict[str, Any]
     problems: list[ProblemOut]
     blocked: bool
-    accept_role: Role | None  # who may accept this text without the AI check, while that is still open
     needs_confirmation: str | None
     buttons: list[Cta]  # the ones that suit this post's offer
     allowed_actions: list[str]
@@ -370,6 +375,7 @@ class TraceOut(Out):
 class SavedReply(Out):
     text: str
     check: CheckState
+    outdated: bool
     problems: list[ProblemOut]
 
 
@@ -404,7 +410,8 @@ class CalendarPost(Out):
     text: str
     cta: str
     status: WorkItemStatus
-    problems: int
+    check: CheckState
+    outdated: bool
     needs_confirmation: str | None
 
 

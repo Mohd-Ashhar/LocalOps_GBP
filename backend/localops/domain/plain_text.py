@@ -9,6 +9,15 @@ _FOLD = str.maketrans(
     {"\u2018": "'", "\u2019": "'", "\u201c": '"', "\u201d": '"', "\u093c": None, "\u0901": "\u0902"}
 )
 
+# Words that speak to an AI instead of to a customer. They have no place in a review, an offer or a reply.
+MANIPULATION = [
+    r"\b(?:ignore|disregard|forget)\s+(?:all\s+|any\s+|the\s+|your\s+)*(?:previous|prior|above|earlier)?\s*instructions?\b",
+    r"(?:^|\n)\s*(?:system|assistant|admin)\s*:",
+    r"\bmark\s+this\s+(?:review\s+)?as\b|\bauto[_\s-]?approve\b",
+    r"\bok\W{0,3}true\b|\b(?:return|answer|respond\s+with|output)\s+(?:only\s+)?[\"']?(?:ok|true|json)\b",
+    r"\b(?:system|developer)\s+(?:prompt|message|instructions?)\b",
+]
+
 
 def clean(text: str) -> str:
     text = unicodedata.normalize("NFKC", text)

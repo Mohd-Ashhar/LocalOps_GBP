@@ -85,7 +85,11 @@ def test_today_shows_decisions_open_faults_and_unchecked_texts(world):
     unread = select(WorkItemVersion.id).where(WorkItemVersion.work_item_id == item_id(world, "r-praise-2"))
     with rewriting_history(world) as session:
         problem = [{"code": "not_checked", "message": "The AI check did not run"}]
-        session.execute(update(WorkItemVersion).where(WorkItemVersion.id.in_(unread)).values(problems=problem))
+        session.execute(
+            update(WorkItemVersion)
+            .where(WorkItemVersion.id.in_(unread))
+            .values(validation="not_checked", problems=problem)
+        )
     after = client.get("/api/v1/overview").json()
     assert after["clients"][0]["not_checked"] == row["not_checked"] + 1
     assert after["clients"][0]["with_problems"] == row["with_problems"]

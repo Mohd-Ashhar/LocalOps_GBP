@@ -5,20 +5,27 @@ from datetime import date
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from localops.approvals.queue import texts_in_queue
 from localops.content.copy import check_button, post_to_check, shared_wording
 from localops.content.facts import Facts, check_post, check_post_date, check_still_offered, facts_for
 from localops.content.offers import expected_special_hours, parse_offer
-from localops.db.models import ClientRow, LocationRow, OfferRow, WorkItem, WorkItemEvent, WorkItemVersion
+from localops.db.models import ClientRow, LocationRow, OfferRow, WorkItem, WorkItemVersion
 from localops.domain.enums import Cta, IssueType, Workflow, WorkItemType
 from localops.domain.models import Client, Location, Offer, OfferSpec
 from localops.listings.normalize import phone_digits, read_hours, read_special_hours
 from localops.llm.gateway import CallContext, Gateway, LlmFailure
 from localops.reviews.reply import reply_to_check
-from localops.validation.meaning import KINDS, NOT_CHECKED, check_meaning, unchecked
+from localops.validation.meaning import (
+    NOT_CHECKED,
+    check_meaning,
+    checked_with,
+    facts_version,
+    rules_version,
+    unchecked,
+)
 from localops.validation.text import Problem, check_reply, find_repeats
 
 POSTS = [WorkItemType.POST, WorkItemType.HOURS_POST]
@@ -53,21 +60,57 @@ PAYLOADS: dict[str, type[Payload]] = {
 
 @dataclass(frozen=True)
 class Checked:
-    """A payload that has been through every check it needs, ready to be saved as a version."""
+    """The result of every check that a text needs."""
 
-    payload: dict[str, Any]
     problems: list[dict[str, str]]
+    checked_with: dict[str, Any] | None = None  # empty for listing fixes, which code alone can check
 
 
-def check_in_full(session: Session, item: WorkItem, raw: dict[str, Any], gateway: Gateway | None) -> Checked:
+def clean_payload(item: WorkItem, raw: dict[str, Any]) -> dict[str, Any]:
+    """A payload of the wrong shape raises ValidationError."""
+    return PAYLOADS[item.type].model_validate(raw).model_dump(mode="json")
+
+
+def check_in_full(session: Session, item: WorkItem, payload: dict[str, Any], gateway: Gateway | None) -> Checked:
     """Runs the free checks, then the paid reading for meaning. It can take seconds, so never hold a lock here."""
-    payload, problems = check_with_code(session, item, raw)
-    if item.type != WorkItemType.LISTING_FIX:
-        if problems:
-            problems.append(Problem(NOT_CHECKED, "The AI check for meaning runs once the other problems are fixed"))
-        else:
-            problems = _read_for_meaning(session, item, payload, gateway)
-    return Checked(payload, [problem.as_dict() for problem in problems])
+    _, found = check_with_code(session, item, payload)
+    if item.type == WorkItemType.LISTING_FIX:
+        return Checked([problem.as_dict() for problem in found])
+    question = _question(session, item, payload["text"])
+    if found:
+        found.append(Problem(NOT_CHECKED, "The AI check for meaning runs once the other problems are fixed"))
+    else:
+        found = _read_for_meaning(session, item, question, gateway)
+    problems = [problem.as_dict() for problem in found]
+    return Checked(problems, checked_with(_client(session, item), question, problems))
+
+
+def rules_changed(client: ClientRow, version: WorkItemVersion) -> bool:
+    """True when this text was checked under other brand rules, or with another prompt or model, than today's."""
+    known = version.checked_with
+    return bool(known) and known["rules"] != rules_version(Client.model_validate(client))
+
+
+def is_outdated(session: Session, item: WorkItem, version: WorkItemVersion) -> bool:
+    """`rules_changed`, or the offer or the location behind the text changed. Listing fixes and texts from before
+    this was recorded have nothing to compare, so only the rules in code are applied to them again."""
+    if not version.checked_with:
+        return False
+    facts = facts_version(_question(session, item, version.payload["text"]))
+    client = session.get_one(ClientRow, item.client_id)
+    return rules_changed(client, version) or version.checked_with["facts"] != facts
+
+
+def _client(session: Session, item: WorkItem) -> Client:
+    return Client.model_validate(session.get_one(ClientRow, item.client_id))
+
+
+def _question(session: Session, item: WorkItem, text: str) -> dict[str, str]:
+    """What the check for meaning is asked about this text."""
+    if item.type == WorkItemType.REVIEW_REPLY:
+        return reply_to_check(text, item.context["text"])
+    facts = PostFacts(session, item)
+    return post_to_check(text, facts.spec, facts.here)
 
 
 def check_with_code(
@@ -75,7 +118,7 @@ def check_with_code(
 ) -> tuple[dict[str, Any], list[Problem]]:
     """Returns the cleaned payload and its problems. A payload of the wrong shape raises ValidationError."""
     payload = PAYLOADS[item.type].model_validate(raw)
-    client = Client.model_validate(session.get_one(ClientRow, item.client_id))
+    client = _client(session, item)
     if isinstance(payload, FixPayload):
         problems = _check_fix(payload, item)
     elif isinstance(payload, ReplyPayload):
@@ -96,17 +139,11 @@ def check_with_code(
 
 
 def _read_for_meaning(
-    session: Session, item: WorkItem, payload: dict[str, Any], gateway: Gateway | None
+    session: Session, item: WorkItem, question: dict[str, str], gateway: Gateway | None
 ) -> list[Problem]:
-    text = payload["text"]
-    if (earlier := _earlier_verdict(session, item, text)) is not None:
+    client = _client(session, item)
+    if (earlier := _earlier_verdict(session, item, client, question)) is not None:
         return earlier
-    if item.type == WorkItemType.REVIEW_REPLY:
-        question = reply_to_check(text, item.context["text"])
-    else:
-        facts = PostFacts(session, item)
-        question = post_to_check(text, facts.spec, facts.here)
-    client = Client.model_validate(session.get_one(ClientRow, item.client_id))
     context = CallContext(
         client_id=item.client_id,
         location_id=item.location_id,
@@ -121,30 +158,27 @@ def _read_for_meaning(
         return [unchecked(failure)]
 
 
-def _earlier_verdict(session: Session, item: WorkItem, text: str) -> list[Problem] | None:
-    """The answer from an earlier version with the same words, so the same question is not paid for twice.
+def _earlier_verdict(
+    session: Session, item: WorkItem, client: Client, question: dict[str, str]
+) -> list[Problem] | None:
+    """The AI's answer about an earlier version with the same words, under the same rules and facts.
 
-    Versions from before the last run do not count, because the facts behind them may have changed.
+    So the same question is not paid for twice.
     """
-    last_run = (
-        select(func.max(WorkItemEvent.to_version))
-        .where(WorkItemEvent.work_item_id == item.id, WorkItemEvent.user_id.is_(None))
-        .scalar_subquery()
-    )
-    versions = session.scalars(
+    known = WorkItemVersion.checked_with
+    version = session.scalars(
         select(WorkItemVersion)
         .where(
             WorkItemVersion.work_item_id == item.id,
-            WorkItemVersion.version_no >= last_run,
-            WorkItemVersion.payload["text"].astext == text,
+            WorkItemVersion.payload["text"].astext == question["text"],
+            known["rules"].astext == rules_version(client),
+            known["facts"].astext == facts_version(question),
+            known["model"].astext.is_not(None),  # only there when the AI has read the text
         )
         .order_by(WorkItemVersion.version_no.desc())
-    )
-    for version in versions:
-        # Any other kind of problem means that the reading for meaning did not run.
-        if all(problem["code"] in KINDS for problem in version.problems):
-            return [Problem(**problem) for problem in version.problems]
-    return None
+        .limit(1)
+    ).one_or_none()
+    return [Problem(**problem) for problem in version.problems] if version else None
 
 
 def _check_fix(payload: FixPayload, item: WorkItem) -> list[Problem]:

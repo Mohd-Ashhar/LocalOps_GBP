@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 
 import { Meter, Section, TableBox } from "@/components/parts";
-import { CheckTag, Empty, Failed, LaneTag, Loading, StatusTag } from "@/components/ui";
+import { CheckWarning, Empty, Failed, LaneTag, Loading, StatusTag } from "@/components/ui";
 import { api, query, type Schemas } from "@/lib/api";
 import { count, DID, plain, showCost, showDate, showTime, TYPES } from "@/lib/format";
 import { useFilters } from "@/lib/session";
@@ -35,7 +35,7 @@ export default function TodayPage() {
         {[
           sum("escalated") && `${sum("escalated")} escalated.`,
           sum("with_problems") && `${sum("with_problems")} must be edited before approval.`,
-          sum("not_checked") && `${sum("not_checked")} not checked by AI.`,
+          sum("not_checked") && `${sum("not_checked")} waiting for a check.`,
           sum("open_fixes") && `${count(sum("open_fixes"), "listing fault")} open, ${sum("serious_fixes")} serious.`,
           !client && data.approved && `${data.approved} approved and ready to publish.`,
         ]
@@ -83,7 +83,7 @@ export default function TodayPage() {
                   <span className="flex flex-wrap items-center gap-2">
                     <span className="font-semibold">{item.title}</span>
                     <LaneTag lane={item.lane} />
-                    {item.check !== "passed" && <CheckTag check={item.check} />}
+                    <CheckWarning of={item} />
                   </span>
                   <span className="mt-1 line-clamp-2 text-quiet">
                     {TYPES[item.type]}: {item.preview || "no draft yet"}

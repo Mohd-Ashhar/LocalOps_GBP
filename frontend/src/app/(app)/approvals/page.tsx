@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { ItemView } from "@/components/item-view";
 import { Tabs } from "@/components/parts";
-import { Button, CheckTag, Empty, Failed, LaneTag, Loading, PageHead, StatusTag, Tag } from "@/components/ui";
+import { Button, CheckWarning, Empty, Failed, LaneTag, Loading, PageHead, StatusTag, Tag } from "@/components/ui";
 import { api, query, type ItemSummary, type Schemas } from "@/lib/api";
 import { LANES, showWeekday, STATUSES, TYPES } from "@/lib/format";
 import { useFilters, useSession } from "@/lib/session";
@@ -260,7 +260,7 @@ function QueueRow({
           <LaneTag lane={item.lane} />
           {!["PENDING_REVIEW", "ESCALATED"].includes(item.status) && <StatusTag status={item.status} />}
           {item.status === "ESCALATED" && item.lane !== "escalate_now" && <StatusTag status={item.status} />}
-          {item.check !== "passed" && <CheckTag check={item.check} />}
+          <CheckWarning of={item} />
           {item.due && <Tag>{showWeekday(item.due)}</Tag>}
           <span className="sr-only">{TYPES[item.type]}</span>
         </span>

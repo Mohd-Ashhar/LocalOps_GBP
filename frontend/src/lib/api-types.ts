@@ -617,8 +617,9 @@ export interface components {
             /** Cta */
             cta: string;
             status: components["schemas"]["WorkItemStatus"];
-            /** Problems */
-            problems: number;
+            check: components["schemas"]["CheckState"];
+            /** Outdated */
+            outdated: boolean;
             /** Needs Confirmation */
             needs_confirmation: string | null;
         };
@@ -641,6 +642,24 @@ export interface components {
             blocked: boolean;
             /** Note */
             note: string | null;
+        };
+        /**
+         * CheckState
+         * @description What the checks said about one version of a text. Only a text that passed can be approved.
+         * @enum {string}
+         */
+        CheckState: "pending" | "passed" | "failed" | "not_checked";
+        /** CheckedWith */
+        CheckedWith: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Model */
+            model?: string | null;
+            /** Prompt */
+            prompt?: string | null;
         };
         /** ChosenItem */
         ChosenItem: {
@@ -961,7 +980,6 @@ export interface components {
             problems: components["schemas"]["ProblemOut"][];
             /** Blocked */
             blocked: boolean;
-            accept_role: components["schemas"]["Role"] | null;
             /** Needs Confirmation */
             needs_confirmation: string | null;
             /** Buttons */
@@ -1014,11 +1032,9 @@ export interface components {
             current_version: number;
             /** Problems */
             problems: number;
-            /**
-             * Check
-             * @enum {string}
-             */
-            check: "passed" | "problems" | "not_checked";
+            check: components["schemas"]["CheckState"];
+            /** Outdated */
+            outdated: boolean;
             /** Bulk Ok */
             bulk_ok: boolean;
             /** Preview */
@@ -1453,11 +1469,9 @@ export interface components {
         SavedReply: {
             /** Text */
             text: string;
-            /**
-             * Check
-             * @enum {string}
-             */
-            check: "passed" | "problems" | "not_checked";
+            check: components["schemas"]["CheckState"];
+            /** Outdated */
+            outdated: boolean;
             /** Problems */
             problems: components["schemas"]["ProblemOut"][];
         };
@@ -1664,8 +1678,10 @@ export interface components {
             payload: {
                 [key: string]: unknown;
             };
+            check: components["schemas"]["CheckState"];
             /** Problems */
             problems: components["schemas"]["ProblemOut"][];
+            checked_with: components["schemas"]["CheckedWith"] | null;
             /** Created By */
             created_by: string;
             /** By Person */

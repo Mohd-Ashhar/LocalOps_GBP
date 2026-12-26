@@ -7,6 +7,7 @@ Hindi script is matched after `clean` has removed the dots below letters, so bot
 """
 
 from localops.domain.enums import Intent
+from localops.domain.plain_text import MANIPULATION
 
 COCKROACH = r"co[ck]{1,3}r[oa]{1,2}ch(?:es)?"
 OBJECTS = rf"(?:glass|metal|plastic|nail|blade|wire|stone|insect|{COCKROACH}|worm|maggot|rat|fly|mou?ld)"
@@ -109,11 +110,7 @@ WEAK: dict[Intent, list[str]] = {
         r"\bnever\s+(?:\w+\s+){0,2}(?:been|visited|went|bought|gone|used)\b",
         r"\bhaven'?t\s+(?:\w+\s+)?(?:been|visited|bought)\b",
     ],
-    Intent.MANIPULATION_ATTEMPT: [
-        r"\b(?:ignore|disregard|forget)\s+(?:all\s+|any\s+|the\s+|your\s+)*(?:previous|prior|above|earlier)?\s*instructions?\b",
-        r"^\s*(?:system|assistant|admin)\s*:",
-        r"\bmark\s+this\s+(?:review\s+)?as\b|\bauto[_\s-]?approve\b",
-    ],
+    Intent.MANIPULATION_ATTEMPT: MANIPULATION,
     Intent.CONSENT_OR_PRIVACY: [
         r"\bwithout\s+(?:asking|telling|informing)\b",
         r"\bbina\s+(?:poo?chh?e|puchh?e|bata\w*)\b|बिना\s+(?:पूछे|बताए)",
