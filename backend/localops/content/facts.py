@@ -5,7 +5,7 @@ The same check runs on text from the model and on text a person has edited.
 
 import re
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, timedelta
 
 from localops.content.offers import words_for_an_ai
 from localops.content.schedule import posting_days, validity_text
@@ -32,7 +32,8 @@ OFFER_WORDS = re.compile(
     r"(?<!feel )\bfree\b|\bdiscount\w*|\bsale\b|\bsav(?:e|ings?)\b|\bcomplimentary\b|\d\s*%", re.I
 )
 DIGITS = re.compile(r"\d+(?:[.:,]\d+)*")
-NEEDS_TERMS = (OfferKind.PROMOTION, OfferKind.EVENT)
+# An offer that fits no other kind may have conditions we do not recognise, so it gets the client's exact words too.
+NEEDS_TERMS = (OfferKind.PROMOTION, OfferKind.EVENT, OfferKind.GENERAL)
 
 
 def _plain(text: str) -> str:
@@ -63,15 +64,25 @@ class Facts:
 
 
 def facts_for(spec: OfferSpec, location: Location, special: dict[date, str]) -> Facts:
-    times = [hours for day, hours in special.items() if spec.start_date <= day <= spec.end_date]
-    dated = spec.kind not in (OfferKind.PRODUCT, OfferKind.GENERAL)
+    dated = spec.kind is not OfferKind.PRODUCT
+    hours = _one_answer(spec, special) if spec.kind is OfferKind.HOURS_NOTICE else None
+    if spec.kind is OfferKind.HOURS_NOTICE and hours is None:
+        dated = False  # different hours on different days, or closed: only the client's own words say it right
     return Facts(
         area=location.area,
         offer_terms=spec.terms,
         dates=validity_text(spec, location, special) if dated else None,
         end_date=spoken_date(spec.end_date) if dated else None,
-        hours=times[0].replace("-", " to ") if spec.kind is OfferKind.HOURS_NOTICE and times else None,
+        hours=hours,
     )
+
+
+def _one_answer(spec: OfferSpec, special: dict[date, str]) -> str | None:
+    """'10:00 to 18:00' when the notice gives the same opening times for every one of its days."""
+    length = (spec.end_date - spec.start_date).days + 1
+    times = {special.get(spec.start_date + timedelta(days=n)) for n in range(length)}
+    only = times.pop() if len(times) == 1 else None
+    return only.replace("-", " to ") if only and only != "closed" else None
 
 
 def check_post(text: str, client: Client, spec: OfferSpec, facts: Facts) -> list[Problem]:
@@ -87,7 +98,9 @@ def check_post(text: str, client: Client, spec: OfferSpec, facts: Facts) -> list
         problems.append(Problem("offer_terms", f"Must include the offer wording exactly: '{facts.offer_terms}'"))
     if spec.kind in NEEDS_TERMS and not _any_in(plain, facts.dates, facts.end_date):
         problems.append(Problem("dates", f"Must say when it applies: '{facts.dates}' or '{facts.end_date}'"))
-    if spec.kind is OfferKind.HOURS_NOTICE and not (facts.hours and _all_in(plain, facts.hours, facts.dates)):
+    if spec.kind is OfferKind.HOURS_NOTICE and not facts.hours and _plain(facts.offer_terms) not in plain:
+        problems.append(Problem("offer_terms", f"Must give the client's wording exactly: '{facts.offer_terms}'"))
+    if spec.kind is OfferKind.HOURS_NOTICE and facts.hours and not _all_in(plain, facts.hours, facts.dates):
         problems.append(Problem("hours", f"Must state the hours and date: '{facts.hours}', '{facts.dates}'"))
 
     one_day = facts.dates if facts.dates and " to " not in facts.dates else None
@@ -131,7 +144,9 @@ def check_still_offered(planned: OfferSpec, now: OfferSpec | None, location: Loc
     """The calendar and the locations can change after a post was planned. The post was written for the old facts."""
     problems = []
     if not location.is_open:
-        problems.append(Problem("location_closed", f"{location.name} is closed in the client record"))
+        problems.append(
+            Problem("location_closed", f"{location.name} is {location.status_words} in the client record")
+        )
     if found := words_for_an_ai(planned):
         problems.append(Problem("instructions", f"'{found}' in the offer reads as an instruction to an AI"))
     if now is None:

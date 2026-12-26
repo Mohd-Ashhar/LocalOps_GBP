@@ -25,7 +25,7 @@ REQUIRED = {
     OfferKind.EVENT: ["area", "offer_terms", "dates"],
     OfferKind.HOURS_NOTICE: ["area", "hours", "dates"],
     OfferKind.PRODUCT: ["area"],
-    OfferKind.GENERAL: ["area"],
+    OfferKind.GENERAL: ["area", "offer_terms", "dates"],
 }
 
 
@@ -140,6 +140,8 @@ def _write(
     shift = slots[0].week - 1  # the same location gets a different way in each week
     ending = slots[0].angle == config["angles"]["last"]
     required = ["end_date" if ending and name == "dates" else name for name in REQUIRED[spec.kind]]
+    if spec.kind is OfferKind.HOURS_NOTICE and not facts[slots[0].location_id].hours:
+        required = ["area", "offer_terms"]
     # Giving the dates twice in one post reads badly, so only one of the two is offered.
     hidden = {"dates" if ending else "end_date", *required}
     optional = [name for name in facts[slots[0].location_id].placeholders() if name not in hidden]

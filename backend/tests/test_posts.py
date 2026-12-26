@@ -111,6 +111,23 @@ def test_an_hours_notice_states_the_hours_and_the_day():
     assert "hours" in codes("Riverside, we are open 10:00 to 15:00 on 1 January.", NOTICE, facts)
 
 
+def test_a_day_the_shop_is_closed_is_told_in_the_clients_own_words():
+    notice = parse_offer(offer(title="Republic Day", details="Closed on 6 January."))
+    facts = facts_for(notice, location(), expected_special_hours([notice])["T1-01"])
+    assert set(facts.placeholders()) == {"area", "offer_terms"}
+    assert codes("Riverside, a short note. Closed on 6 January.", notice, facts) == set()
+    assert "offer_terms" in codes("Riverside, we are open as usual.", notice, facts)
+
+
+def test_an_offer_of_no_known_kind_keeps_the_clients_exact_words():
+    brunch = parse_offer(offer(title="Weekend brunch", details="Brunch special, Saturday and Sunday only."))
+    assert brunch.kind is OfferKind.GENERAL
+    facts = facts_for(brunch, location(), {})
+    good = "Riverside, come and eat. Brunch special, Saturday and Sunday only. Until 10 January."
+    assert codes(good, brunch, facts) == set()
+    assert {"offer_terms", "dates"} <= codes("Riverside, brunch is on every day.", brunch, facts)
+
+
 def test_an_event_names_only_the_days_the_location_is_open():
     camp = parse_offer(offer(title="Baking workshop", details="Free, walk-ins welcome.", start_date=date(2027, 1, 9)))
     closed_sundays = location(hours=location().hours | {"sun": "closed"})

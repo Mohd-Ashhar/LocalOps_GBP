@@ -3,7 +3,7 @@ from datetime import date, timedelta
 import pytest
 
 from localops.content.facts import check_post_date
-from localops.content.offers import expected_special_hours, parse_offer
+from localops.content.offers import expected_special_hours, missing_details, parse_offer
 from localops.content.schedule import build_plan, posting_days, validity_text
 from localops.domain.enums import OfferKind
 from localops.listings.match import match_all
@@ -27,6 +27,17 @@ def plan(offers, locations=None, listings=None):
         ("Baking workshop", "Free to join, walk-ins welcome.", OfferKind.EVENT),
         ("New Year hours", "All shops open 10:00-14:00 on 1 Jan.", OfferKind.HOURS_NOTICE),
         ("Hello", "We love our regulars.", OfferKind.GENERAL),
+        ("Flat Rs 500 off", "On bags above Rs 5000.", OfferKind.PROMOTION),
+        ("Half price", "Half price on all pastries.", OfferKind.PROMOTION),
+        ("Combo", "Coffee and cake for ₹199.", OfferKind.PROMOTION),
+        ("Card week", "10% cashback with bank cards.", OfferKind.PROMOTION),
+        ("Happy hours", "2 for 1 on all buns.", OfferKind.PROMOTION),
+        ("Latte art class", "Learn it with our baristas.", OfferKind.EVENT),
+        ("Live music night", "An acoustic set.", OfferKind.EVENT),
+        ("First class service", "We care about every order.", OfferKind.GENERAL),
+        ("New sugar-free range", "Sugar-free cookies.", OfferKind.PRODUCT),
+        ("New Year wishes", "Thank you for this year.", OfferKind.GENERAL),
+        ("Republic Day", "All shops closed on 26 January.", OfferKind.HOURS_NOTICE),
     ],
 )
 def test_offer_kinds(title, details, kind):
@@ -41,6 +52,74 @@ def test_special_hours_take_their_year_from_the_offer_dates():
         end_date=date(2027, 1, 1),
     )
     assert expected_special_hours([parse_offer(notice)]) == {"T1-01": {date(2027, 1, 1): "10:00-14:00"}}
+
+
+@pytest.mark.parametrize(
+    ("title", "details", "hours"),
+    [
+        ("Republic Day hours", "All stores open 10:00-18:00 on 26 Jan.", {26: "10:00-18:00"}),
+        ("Holiday timings", "We are open 10am to 6pm on 26th January.", {26: "10:00-18:00"}),
+        ("Republic Day hours", "On Jan 26 stores open 10:00 – 18:00.", {26: "10:00-18:00"}),
+        ("Republic Day", "Closed on 26 January.", {26: "closed"}),
+        ("Closed on Republic Day", "See you the day after.", {26: "closed"}),
+        ("Festive hours", "Open 9:00-18:00 on 25 and 26 Jan.", {25: "09:00-18:00", 26: "09:00-18:00"}),
+        ("Repair work", "We are closed from 4 to 6 Jan.", {4: "closed", 5: "closed", 6: "closed"}),
+        (
+            "Republic Day hours",
+            "Closed on 26 Jan. Open 10:00-14:00 on 25 Jan.",
+            {25: "10:00-14:00", 26: "closed"},
+        ),
+    ],
+)
+def test_special_hours_are_read_in_many_wordings(title, details, hours):
+    notice = parse_offer(offer(title=title, details=details, end_date=date(2027, 1, 31)))
+    assert notice.kind is OfferKind.HOURS_NOTICE
+    assert notice.special_hours == {f"2027-01-{day:02}": times for day, times in hours.items()}
+    assert (notice.start_date.day, notice.end_date.day) == (min(hours), max(hours))
+
+
+@pytest.mark.parametrize(
+    ("title", "details"),
+    [
+        ("Extended hours", "Open till 23:00 from 10 to 15 Jan."),
+        ("Republic Day hours", "Open 10-6 on 26 Jan."),
+        ("Republic Day hours", "Open 10:00-18:00, or 11:00-17:00, on 26 Jan."),
+        ("Republic Day hours", "Open 10:00-18:00 on 26 Feb."),
+        ("A note", "All shops closed on 26 February."),
+    ],
+)
+def test_hours_with_more_than_one_meaning_are_asked_about(title, details):
+    spec = parse_offer(offer(title=title, details=details, end_date=date(2027, 1, 31)))
+    assert spec.kind is OfferKind.HOURS_NOTICE
+    assert spec.special_hours == {}
+    assert missing_details(spec) == ["the opening times and their date"]
+
+
+def test_the_times_of_an_event_are_not_opening_hours():
+    spec = parse_offer(offer(title="Baking workshop", details="Open to all, 10:00-12:00 on 9 Jan."))
+    assert (spec.kind, spec.special_hours) == (OfferKind.EVENT, {})
+
+
+@pytest.mark.parametrize(
+    ("details", "days"),
+    [
+        ("10% off, Monday to Thursday.", "mon tue wed thu"),
+        ("10% off, Mon-Thu.", "mon tue wed thu"),
+        ("10% off on weekends.", "sat sun"),
+        ("10% off, weekdays only.", "mon tue wed thu fri"),
+        ("Free cookie every Friday.", "fri"),
+        ("10% off on Tue, Thu & Sat.", "tue thu sat"),
+        ("10% off, Fri to Mon.", "mon fri sat sun"),
+        ("10% off every day except Sunday.", "mon tue wed thu fri sat"),
+        ("10% off, not valid on weekends.", "mon tue wed thu fri"),
+        ("10% off every day, including Sundays.", "mon tue wed thu fri sat sun"),
+        ("10% off from Friday 1 January.", "mon tue wed thu fri sat sun"),
+        ("Black Friday: 10% off.", "mon tue wed thu fri sat sun"),
+        ("10% off.", "mon tue wed thu fri sat sun"),
+    ],
+)
+def test_the_days_an_offer_is_limited_to(details, days):
+    assert parse_offer(offer(details=details)).allowed_days == days.split()
 
 
 def test_an_hours_notice_we_cannot_read_is_flagged_not_guessed():

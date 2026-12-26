@@ -18,6 +18,8 @@ from localops.domain.models import (
 from localops.domain.wording import full_date, spoken_date
 from localops.settings import load_config
 
+MAX_DAYS_NAMED = 3  # an event with more days is given as "from ... to ..."
+
 
 @dataclass
 class Plan:
@@ -46,6 +48,9 @@ def valid_days(spec: OfferSpec, location: Location, days: list[date], special_ho
         day
         for day in days
         if spec.start_date <= day <= spec.end_date
+        and (
+            spec.kind is not OfferKind.HOURS_NOTICE or not spec.special_hours or day.isoformat() in spec.special_hours
+        )
         and weekday(day) in spec.allowed_days
         and is_open_on(location, day, special_hours)
     ]
@@ -163,7 +168,8 @@ def _location_is_ineligible(
     if not location.is_open:
         return {
             "reason_code": "location_closed",
-            "reason": f"{location.name} is closed in the client record, although the offer includes it",
+            "reason": f"{location.name} is {location.status_words} in the client record,"
+            " although the offer includes it",
         }
     if location.location_id in listing_for or load_config("content")["include_locations_without_listing"]:
         return None
@@ -256,10 +262,14 @@ def _angle(kind: OfferKind, index: int, total: int, days_left: int) -> str:
     return angles["middle"][(index - 1) % len(angles["middle"])]
 
 
+def _event_days(spec: OfferSpec) -> list[date]:
+    return [day for day in offer_days(spec) if weekday(day) in spec.allowed_days]
+
+
 def closed_event_days(spec: OfferSpec, location: Location, special: dict[date, str]) -> list[date]:
     if spec.kind is not OfferKind.EVENT:
         return []
-    return [day for day in offer_days(spec) if not is_open_on(location, day, special)]
+    return [day for day in _event_days(spec) if not is_open_on(location, day, special)]
 
 
 def _confirmation(spec: OfferSpec, location: Location, special: dict[date, str]) -> str | None:
@@ -350,8 +360,9 @@ def _competing_promotions(live: list[tuple[OfferSpec, Location]]) -> list[Adviso
 def validity_text(spec: OfferSpec, location: Location, special: dict[date, str]) -> str:
     """The dates as a reader should see them. Used to fill the {dates} placeholder."""
     if spec.kind is OfferKind.EVENT:
-        days = [day for day in offer_days(spec) if is_open_on(location, day, special)]
-        return " and ".join(f"{day:%A} {spoken_date(day)}" for day in days)
+        days = [day for day in _event_days(spec) if is_open_on(location, day, special)]
+        if len(days) <= MAX_DAYS_NAMED:
+            return " and ".join(f"{day:%A} {spoken_date(day)}" for day in days)
     if spec.start_date == spec.end_date:
         return spoken_date(spec.start_date)
     return f"{spoken_date(spec.start_date)} to {spoken_date(spec.end_date)}"

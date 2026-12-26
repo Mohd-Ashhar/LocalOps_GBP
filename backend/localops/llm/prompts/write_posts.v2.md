@@ -16,7 +16,7 @@ Use every placeholder in `required_placeholders`. Those in `optional_placeholder
 
 Apart from placeholders, use only what `offer_title` and `offer_details` say. Do not write any date, day, month, time, price, percentage or number yourself, and no "today", "this weekend" or "limited time". Do not add benefits, ingredients, prices, stock levels, conditions, opening times, services or local landmarks that the brief does not mention. Do not describe the team, the service, the menu, or how customers are treated. When `kind` is `product`, never say or suggest that it is ending. If the brief gives you little to say, write a shorter post: two plain sentences are better than a detail you had to invent. Write about what is offered, never about the wording of the offer: no "one word matters here", "the word to notice" or "what sets the scope".
 
-When `kind` is `product` or `general`, describe the product in your own words using the details given. You may leave `{offer_terms}` out.
+When `kind` is `product`, describe the product in your own words using the details given. You may leave `{offer_terms}` out.
 
 # Writing
 
