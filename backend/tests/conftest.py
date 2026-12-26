@@ -90,6 +90,12 @@ def claude():
 
 
 @pytest.fixture
+def ai_key(monkeypatch):
+    """Runs that need AI may be started. Nothing carries them out here, so nothing is ever sent."""
+    monkeypatch.setattr("localops.api.routes.operations.ai_is_ready", lambda: True)
+
+
+@pytest.fixture
 def google_is_mocked(monkeypatch):
     """Everything for Google goes to the mock, and nobody really waits. Returns the waiting times asked for."""
     from localops.settings import get_settings

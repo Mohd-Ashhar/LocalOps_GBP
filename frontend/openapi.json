@@ -1384,6 +1384,114 @@
     }
    }
   },
+  "/api/v1/usage/google": {
+   "get": {
+    "tags": [
+     "figures"
+    ],
+    "summary": "Google Usage",
+    "description": "Only for the mode that is switched on, so that figures of the mock never look like Google's.",
+    "operationId": "google_usage_api_v1_usage_google_get",
+    "parameters": [
+     {
+      "name": "client_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Client Id"
+      }
+     },
+     {
+      "name": "days",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 365,
+       "minimum": 1,
+       "default": 30,
+       "title": "Days"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/GoogleUsage"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/usage/assistants": {
+   "get": {
+    "tags": [
+     "figures"
+    ],
+    "summary": "Assistant Usage",
+    "description": "Admins see everyone's assistants, and others only their own. Most calls are not about one client.",
+    "operationId": "assistant_usage_api_v1_usage_assistants_get",
+    "parameters": [
+     {
+      "name": "days",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 365,
+       "minimum": 1,
+       "default": 30,
+       "title": "Days"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AssistantUsage"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/runs": {
    "get": {
     "tags": [
@@ -2225,6 +2333,42 @@
     ],
     "title": "AdvisoryOut"
    },
+   "AssistantUsage": {
+    "properties": {
+     "rows": {
+      "items": {
+       "$ref": "#/components/schemas/RequestRow"
+      },
+      "type": "array",
+      "title": "Rows"
+     },
+     "total": {
+      "$ref": "#/components/schemas/RequestRow"
+     },
+     "problems": {
+      "items": {
+       "$ref": "#/components/schemas/Counted"
+      },
+      "type": "array",
+      "title": "Problems"
+     },
+     "confirmations": {
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "type": "object",
+      "title": "Confirmations"
+     }
+    },
+    "type": "object",
+    "required": [
+     "rows",
+     "total",
+     "problems",
+     "confirmations"
+    ],
+    "title": "AssistantUsage"
+   },
    "BulkIn": {
     "properties": {
      "items": {
@@ -2886,6 +3030,29 @@
      "advisories"
     ],
     "title": "ContentPage"
+   },
+   "Counted": {
+    "properties": {
+     "key": {
+      "type": "string",
+      "title": "Key"
+     },
+     "label": {
+      "type": "string",
+      "title": "Label"
+     },
+     "count": {
+      "type": "integer",
+      "title": "Count"
+     }
+    },
+    "type": "object",
+    "required": [
+     "key",
+     "label",
+     "count"
+    ],
+    "title": "Counted"
    },
    "Cta": {
     "type": "string",
@@ -3876,6 +4043,98 @@
     ],
     "title": "GoogleOut",
     "description": "The connection of one client. It never holds a token."
+   },
+   "GoogleUsage": {
+    "properties": {
+     "mode": {
+      "type": "string",
+      "enum": [
+       "off",
+       "mock",
+       "live"
+      ],
+      "title": "Mode"
+     },
+     "rows": {
+      "items": {
+       "$ref": "#/components/schemas/RequestRow"
+      },
+      "type": "array",
+      "title": "Rows"
+     },
+     "total": {
+      "$ref": "#/components/schemas/RequestRow"
+     },
+     "errors": {
+      "items": {
+       "$ref": "#/components/schemas/Counted"
+      },
+      "type": "array",
+      "title": "Errors"
+     },
+     "syncs": {
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "type": "object",
+      "title": "Syncs"
+     },
+     "average_sync_seconds": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Average Sync Seconds"
+     },
+     "last_sync_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Last Sync At"
+     },
+     "publishing": {
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "type": "object",
+      "title": "Publishing"
+     },
+     "average_seconds_to_live": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Average Seconds To Live"
+     }
+    },
+    "type": "object",
+    "required": [
+     "mode",
+     "rows",
+     "total",
+     "errors",
+     "syncs",
+     "average_sync_seconds",
+     "last_sync_at",
+     "publishing",
+     "average_seconds_to_live"
+    ],
+    "title": "GoogleUsage",
+    "description": "Google's own errors. Errors of the AI are in Usage."
    },
    "HTTPValidationError": {
     "properties": {
@@ -5122,6 +5381,50 @@
      "notes"
     ],
     "title": "RequestPreview"
+   },
+   "RequestRow": {
+    "properties": {
+     "key": {
+      "type": "string",
+      "title": "Key"
+     },
+     "calls": {
+      "type": "integer",
+      "title": "Calls"
+     },
+     "failed": {
+      "$ref": "#/components/schemas/Share"
+     },
+     "retried": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Share"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "average_ms": {
+      "type": "integer",
+      "title": "Average Ms"
+     },
+     "slow_ms": {
+      "type": "integer",
+      "title": "Slow Ms"
+     }
+    },
+    "type": "object",
+    "required": [
+     "key",
+     "calls",
+     "failed",
+     "retried",
+     "average_ms",
+     "slow_ms"
+    ],
+    "title": "RequestRow",
+    "description": "Requests of one kind: from us to Google, or from an AI assistant to us."
    },
    "ReviewDetail": {
     "properties": {

@@ -89,3 +89,13 @@ test("publish an approved reply, and call it published only when Google shows it
   await item.getByText(/^History/).click();
   await expect(item.getByText("found it live on Google")).toBeVisible();
 });
+
+test("operations count what was asked of Google, apart from the AI", async ({ page }) => {
+  await signIn(page, "admin");
+  await page.goto("/operations?client=DEMO");
+  const google = page.getByRole("region", { name: "Google, last 30 days" });
+  await expect(google.getByText("Mock: a test server, not Google")).toBeVisible();
+  await expect(google.getByRole("row", { name: /^Publish a reply/ }).getByRole("cell").nth(1)).toHaveText("1");
+  await expect(google.getByText("1 (1 live)")).toBeVisible();
+  await expect(page.getByRole("region", { name: "AI cost, last 30 days" }).getByRole("cell", { name: "Publish a reply" })).toHaveCount(0);
+});

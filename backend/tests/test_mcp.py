@@ -89,12 +89,6 @@ def sample_calls(db) -> list[tuple[str, dict]]:
     ]
 
 
-@pytest.fixture
-def ai_key(monkeypatch):
-    """Runs that need AI may be started. Nothing carries them out here, so nothing is ever sent."""
-    monkeypatch.setattr("localops.api.routes.operations.ai_is_ready", lambda: True)
-
-
 # --- What is offered ------------------------------------------------------------------------------
 
 

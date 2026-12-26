@@ -57,6 +57,7 @@ const PROOF: Record<string, string> = {
   reviews_to_keep: "Reviews on this copy",
   photo_count: "Photos",
   last_photo_date: "Last photo",
+  changed_by_google: "Changed by Google itself",
 };
 
 /** The facts a finding rests on, as the audit saved them. */
@@ -69,6 +70,7 @@ export function proofOf(evidence: Record<string, unknown>): [string, string][] {
 
 function sayValue(name: string, value: unknown): string {
   if (name.endsWith("_date")) return showDate(String(value));
+  if (value === true) return "Yes";
   return capital(Array.isArray(value) ? value.join("; ") : String(value));
 }
 

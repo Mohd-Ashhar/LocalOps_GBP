@@ -33,4 +33,4 @@ locations:
     website: https://copperkettle.example/camp
     status: closed
 
-offers: []   # the demo script adds one that runs for the next four weeks
+offers: []   # the demo script adds one that starts today and runs for a week

@@ -640,6 +640,44 @@ class Usage(Out):
     note: str
 
 
+class RequestRow(Out):
+    """Requests of one kind: from us to Google, or from an AI assistant to us."""
+
+    key: str
+    calls: int
+    failed: Share
+    retried: Share | None  # an assistant decides for itself what to ask again
+    average_ms: int
+    slow_ms: int  # 95 of 100 were faster than this
+
+
+class Counted(Out):
+    key: str
+    label: str
+    count: int
+
+
+class GoogleUsage(Out):
+    """Google's own errors. Errors of the AI are in Usage."""
+
+    mode: Literal["off", "mock", "live"]
+    rows: list[RequestRow]
+    total: RequestRow
+    errors: list[Counted]
+    syncs: dict[str, int]  # how many runs ended in each state
+    average_sync_seconds: float | None
+    last_sync_at: datetime | None  # the last one that read everything
+    publishing: dict[str, int]  # how many requests to publish are in each state
+    average_seconds_to_live: float | None  # from sending until Google showed it
+
+
+class AssistantUsage(Out):
+    rows: list[RequestRow]
+    total: RequestRow
+    problems: list[Counted]
+    confirmations: dict[str, int]  # how many requests for a decision are in each state
+
+
 class FeedbackRow(Out):
     key: str
     decided: int

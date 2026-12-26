@@ -84,9 +84,9 @@ def test_every_route_refuses_the_wrong_client(world):
         "/clients/{client_id}/google/locations/{google_id}": {"mapping": "ignored"},
         "/confirmations/{confirmation_id}/confirm": {},
     }
-    # These only ever concern the person who is signed in. test_confirmations.py has other people try the last two.
+    # These only ever concern the person who is signed in. test_confirmations.py has other people try the last ones.
     own = {"/auth/login", "/auth/logout", "/auth/logout-all", "/auth/password", "/me"}
-    own |= {"/access-tokens", "/confirmations"}
+    own |= {"/usage/assistants", "/access-tokens", "/confirmations"}
     same_for_everyone = {"/health", "/system", "/review-policy"}
     skip = own | same_for_everyone | {"/overview", "/work-items/bulk-approve"}
     admin_only = {"/settings", "/evaluations", "/evaluations/{evaluation_id}", "/users/{user_id}/revoke-sessions"}

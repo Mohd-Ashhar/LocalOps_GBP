@@ -5,6 +5,7 @@ import { useState, type FormEvent } from "react";
 
 import { PeopleAndDrafts } from "@/components/feedback";
 import { Download, Figures, Section, TableBox, Tabs } from "@/components/parts";
+import { AssistantTraffic, GoogleTraffic } from "@/components/traffic";
 import { Button, Empty, Failed, Loading, PageHead, StatusTag } from "@/components/ui";
 import { api, query, type Run, type Schemas } from "@/lib/api";
 import { capital, count, plain, showCost, showDate, showSeconds, showShare, showTime } from "@/lib/format";
@@ -101,6 +102,8 @@ export default function OperationsPage() {
       {chosen && <RunSteps id={chosen} />}
       <Cost client={client} />
       <PeopleAndDrafts client={client} />
+      <GoogleTraffic client={client} />
+      <AssistantTraffic mine={me.role !== "admin"} />
 
       <Section title="Downloads">
         <ul className="panel grid gap-x-10 gap-y-2 md:grid-cols-2">
@@ -280,6 +283,10 @@ function RunSteps({ id }: { id: string }) {
 }
 
 const STEPS: Record<string, string> = {
+  google_locations: "Read which profiles there are",
+  google_listing: "Read each profile",
+  google_reviews: "Read reviews from Google",
+  google_figures: "Read performance",
   audit: "Audit listings",
   classify: "Read reviews",
   plan_replies: "Choose which reviews need a reply",

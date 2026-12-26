@@ -461,6 +461,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/usage/google": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Google Usage
+         * @description Only for the mode that is switched on, so that figures of the mock never look like Google's.
+         */
+        get: operations["google_usage_api_v1_usage_google_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/usage/assistants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Assistant Usage
+         * @description Admins see everyone's assistants, and others only their own. Most calls are not about one client.
+         */
+        get: operations["assistant_usage_api_v1_usage_assistants_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/runs": {
         parameters: {
             query?: never;
@@ -786,6 +826,18 @@ export interface components {
             /** Question */
             question: string;
         };
+        /** AssistantUsage */
+        AssistantUsage: {
+            /** Rows */
+            rows: components["schemas"]["RequestRow"][];
+            total: components["schemas"]["RequestRow"];
+            /** Problems */
+            problems: components["schemas"]["Counted"][];
+            /** Confirmations */
+            confirmations: {
+                [key: string]: number;
+            };
+        };
         /** BulkIn */
         BulkIn: {
             /** Items */
@@ -1032,6 +1084,15 @@ export interface components {
             exclusions: components["schemas"]["ExclusionOut"][];
             /** Advisories */
             advisories: components["schemas"]["AdvisoryOut"][];
+        };
+        /** Counted */
+        Counted: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Count */
+            count: number;
         };
         /**
          * Cta
@@ -1379,6 +1440,36 @@ export interface components {
              * @default []
              */
             locations: components["schemas"]["GoogleLocationOut"][];
+        };
+        /**
+         * GoogleUsage
+         * @description Google's own errors. Errors of the AI are in Usage.
+         */
+        GoogleUsage: {
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "off" | "mock" | "live";
+            /** Rows */
+            rows: components["schemas"]["RequestRow"][];
+            total: components["schemas"]["RequestRow"];
+            /** Errors */
+            errors: components["schemas"]["Counted"][];
+            /** Syncs */
+            syncs: {
+                [key: string]: number;
+            };
+            /** Average Sync Seconds */
+            average_sync_seconds: number | null;
+            /** Last Sync At */
+            last_sync_at: string | null;
+            /** Publishing */
+            publishing: {
+                [key: string]: number;
+            };
+            /** Average Seconds To Live */
+            average_seconds_to_live: number | null;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -1827,6 +1918,22 @@ export interface components {
             steps: string[];
             /** Notes */
             notes: string[];
+        };
+        /**
+         * RequestRow
+         * @description Requests of one kind: from us to Google, or from an AI assistant to us.
+         */
+        RequestRow: {
+            /** Key */
+            key: string;
+            /** Calls */
+            calls: number;
+            failed: components["schemas"]["Share"];
+            retried: components["schemas"]["Share"] | null;
+            /** Average Ms */
+            average_ms: number;
+            /** Slow Ms */
+            slow_ms: number;
         };
         /** ReviewDetail */
         ReviewDetail: {
@@ -3121,6 +3228,69 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Feedback"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    google_usage_api_v1_usage_google_get: {
+        parameters: {
+            query?: {
+                client_id?: string | null;
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoogleUsage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    assistant_usage_api_v1_usage_assistants_get: {
+        parameters: {
+            query?: {
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantUsage"];
                 };
             };
             /** @description Validation Error */

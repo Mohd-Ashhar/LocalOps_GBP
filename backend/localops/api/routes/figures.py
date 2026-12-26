@@ -1,28 +1,45 @@
-"""What the AI cost, and what people did with its drafts. Every figure is worked out in SQL."""
+"""What the AI cost, what people did with its drafts, and how the traffic with Google and with AI assistants went.
+
+Every figure is worked out in SQL.
+"""
 
 import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Query
-from sqlalchemy import func, or_, select
+from sqlalchemy import and_, case, func, or_, select
 
 from localops.api.access import Access, Db
 from localops.api.schemas import (
+    AssistantUsage,
     CheckFailure,
+    Counted,
     DecidedDraft,
     Escalations,
     Feedback,
     FeedbackRow,
+    GoogleUsage,
+    RequestRow,
     Share,
     UnitCost,
     Usage,
     UsageRow,
 )
 from localops.approvals import analytics
-from localops.db.models import LlmCall
-from localops.domain.enums import Role, Workflow, WorkItemType
-from localops.settings import load_config
+from localops.db.models import (
+    AccessToken,
+    Confirmation,
+    GoogleCall,
+    LlmCall,
+    PublishJob,
+    ToolCall,
+    WorkflowRun,
+    WorkItem,
+)
+from localops.domain.enums import ConfirmationState, Part, PublishState, Role, RunStatus, Workflow, WorkItemType
+from localops.google.client import EXPLAINED
+from localops.settings import get_settings, load_config
 
 router = APIRouter(tags=["figures"])
 Days = Annotated[int, Query(ge=1, le=365)]
@@ -170,3 +187,116 @@ def _feedback_row(row: Any) -> FeedbackRow:
 
 def _hours(seconds: Any) -> float | None:
     return None if seconds is None else round(float(seconds) / 3600, 1)
+
+
+# --- Google and AI assistants ---------------------------------------------------------------------
+
+
+def _requests(kind: Any, table: Any, failed: Any, retried: Any = None) -> Any:
+    """One row per kind, and one without a kind for all of them, which is there even when nothing was asked."""
+    columns = [
+        kind.label("key"),
+        func.count().label("calls"),
+        func.count().filter(failed).label("failures"),
+        func.coalesce(func.round(func.avg(table.ms)), 0).label("average"),
+        func.coalesce(func.percentile_cont(0.95).within_group(table.ms), 0).label("slow"),
+    ]
+    if retried is not None:
+        columns.append(func.count().filter(retried).label("again"))
+    return select(*columns).group_by(func.rollup(kind)).order_by(func.count().desc(), kind)
+
+
+def _request_rows(rows: Any) -> tuple[list[RequestRow], RequestRow]:
+    all_rows = [
+        RequestRow(
+            key=row.key or "total",
+            calls=row.calls,
+            failed=_share(row.failures, row.calls),
+            retried=_share(row.again, row.calls) if "again" in row._fields else None,
+            average_ms=int(row.average),
+            slow_ms=round(row.slow),
+        )
+        for row in rows
+    ]
+    return [row for row in all_rows if row.key != "total"], next(row for row in all_rows if row.key == "total")
+
+
+@router.get("/usage/google")
+def google_usage(session: Db, access: Access, client_id: str | None = None, days: Days = 30) -> GoogleUsage:
+    """Only for the mode that is switched on, so that figures of the mock never look like Google's."""
+    clients, since, mode = access.narrow(client_id), _since(days), get_settings().google_mode
+    asked = [GoogleCall.client_id.in_(clients), GoogleCall.created_at > since, GoogleCall.mode == mode]
+    failed = GoogleCall.trouble.is_not(None)
+    rows, total = _request_rows(
+        session.execute(_requests(GoogleCall.operation, GoogleCall, failed, GoogleCall.attempt > 1).where(*asked))
+    )
+    troubles = select(GoogleCall.trouble, func.count()).where(*asked, failed).group_by(GoogleCall.trouble)
+
+    sync = [
+        WorkflowRun.client_id.in_(clients),
+        WorkflowRun.created_at > since,
+        WorkflowRun.parts == [Part.GOOGLE.value],
+        WorkflowRun.finished_at.is_not(None),
+    ]
+    complete = WorkflowRun.status == RunStatus.SUCCEEDED
+    took, last = session.execute(
+        select(
+            func.avg(func.extract("epoch", WorkflowRun.finished_at - WorkflowRun.started_at)).filter(complete),
+            func.max(WorkflowRun.finished_at).filter(complete),
+        ).where(*sync)
+    ).one()
+
+    jobs = [WorkItem.client_id.in_(clients), PublishJob.created_at > since, PublishJob.mode == mode]
+    of_item = WorkItem.id == PublishJob.work_item_id
+    to_live = session.scalar(
+        select(func.avg(func.extract("epoch", PublishJob.finished_at - PublishJob.sent_at)))
+        .join(WorkItem, of_item)
+        .where(*jobs, PublishJob.status == PublishState.LIVE)
+    )
+    return GoogleUsage(
+        mode=mode,
+        rows=rows,
+        total=total,
+        errors=_counted(session, troubles, EXPLAINED),
+        syncs=_by_state(session, select(WorkflowRun.status, func.count()).where(*sync).group_by(WorkflowRun.status)),
+        average_sync_seconds=None if took is None else round(float(took), 1),
+        last_sync_at=last,
+        publishing=_by_state(
+            session,
+            select(PublishJob.status, func.count()).join(WorkItem, of_item).where(*jobs).group_by(PublishJob.status),
+        ),
+        average_seconds_to_live=None if to_live is None else round(float(to_live), 1),
+    )
+
+
+@router.get("/usage/assistants")
+def assistant_usage(session: Db, access: Access, days: Days = 30) -> AssistantUsage:
+    """Admins see everyone's assistants, and others only their own. Most calls are not about one client."""
+    since = _since(days)
+    calls = [ToolCall.created_at > since]
+    asked = [Confirmation.created_at > since]
+    if access.user.role != Role.ADMIN:
+        calls.append(ToolCall.token_id.in_(select(AccessToken.id).where(AccessToken.user_id == access.user.id)))
+        asked.append(Confirmation.user_id == access.user.id)
+    failed = ToolCall.problem.is_not(None)
+    rows, total = _request_rows(session.execute(_requests(ToolCall.name, ToolCall, failed).where(*calls)))
+    expired = and_(Confirmation.state == ConfirmationState.WAITING, Confirmation.expires_at <= func.now())
+    state = case((expired, "expired"), else_=Confirmation.state)
+    problems = select(ToolCall.problem, func.count()).where(*calls, failed).group_by(ToolCall.problem)
+    return AssistantUsage(
+        rows=rows,
+        total=total,
+        problems=_counted(session, problems, {}),
+        confirmations=_by_state(session, select(state, func.count()).where(*asked).group_by(state)),
+    )
+
+
+def _by_state(session: Any, counts: Any) -> dict[str, int]:
+    return dict(session.execute(counts.order_by(func.count().desc())).all())
+
+
+def _counted(session: Any, counts: Any, labels: Any) -> list[Counted]:
+    return [
+        Counted(key=key, label=labels.get(key, key.replace("_", " ").capitalize()), count=count)
+        for key, count in _by_state(session, counts).items()
+    ]

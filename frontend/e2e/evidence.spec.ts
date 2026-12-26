@@ -109,6 +109,7 @@ test("an admin can end someone's sessions", async ({ page, browser }) => {
 });
 
 test("every screen fits on a phone, and none of them breaks", async ({ page }) => {
+  test.slow(); // it opens eleven pages
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(`${page.url()}: ${error.message}`));
   await page.setViewportSize({ width: 390, height: 844 });
