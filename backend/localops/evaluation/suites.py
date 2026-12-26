@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 
 from localops.content.facts import Facts, check_post, facts_for
 from localops.content.offers import expected_special_hours, parse_offer
-from localops.content.schedule import offer_days, valid_days
+from localops.content.schedule import posting_days
 from localops.db.models import EvalLabel, EvalResult, EvalRun
 from localops.domain.enums import Decision, EvalStage, Workflow, WorkItemType
 from localops.evaluation.metrics import Gate, Scored, classification_metrics, review_gates
@@ -23,6 +23,7 @@ from localops.listings.audit import audit
 from localops.listings.match import match_all
 from localops.llm.gateway import Budget, CallContext, CallRecord, Gateway, Transport
 from localops.reviews.classify import analyse
+from localops.reviews.reply import shared_phones
 from localops.settings import load_config
 from localops.validation.text import brand_rules, check_reply, find_repeats
 
@@ -266,9 +267,10 @@ def outputs_suite(session: Session) -> Report:
         item, version = replies[key]
         text = version.payload["text"]
         texts[f"reply:{item.client_id}"][key] = text
-        for problem in check_reply(text, clients[item.client_id], item.context["theme"], item.context["decision"]):
+        context, place = item.context, places[item.location_id]
+        for problem in check_reply(text, clients[item.client_id], context["theme"], context["decision"], place):
             reply_problems.append(f"{key}: {problem.message}")
-    names = {r.author.split()[0] for r in snapshot.reviews if r.author.split()}
+    names = {r.author.split()[0] for r in snapshot.reviews if r.author.split()} | {*shared_phones(places.values())}
 
     post_problems = []
     hidden: dict[str, set[str]] = defaultdict(set)
@@ -284,7 +286,7 @@ def outputs_suite(session: Session) -> Report:
         hidden[f"post:{place.client_id}"] |= {*facts.placeholders().values(), spec.terms.rstrip(".")}
         for problem in check_post(row["post_text"], clients[place.client_id], spec, facts):
             post_problems.append(f"{key}: {problem.message}")
-        if not any(str(day) == row["post_date"] for day in valid_days(spec, place, offer_days(spec), hours)):
+        if not any(str(day) == row["post_date"] for day in posting_days(spec, place, hours)):
             post_problems.append(f"{key}: the date is outside the offer or on a closed day")
     for group, items in texts.items():
         ignore = names if group.startswith("reply") else hidden[group]

@@ -25,6 +25,7 @@ test("run the listing audit and read its evidence", async ({ page }) => {
   const detail = page.getByRole("article", { name: "Teal Bakery – Riverside" });
   await expect(detail.locator("mark")).toHaveText("+91 80 5550 7777");
   await expect(detail.getByText(/Completeness score: \d+ out of 100/)).toBeVisible();
+  await expect(detail.getByText(/^Held at 50 because of a serious fault: phone mismatch/)).toBeVisible();
   // Another test may have decided it already, and then the link says so.
   await expect(detail.getByRole("link", { name: /^(Decide on this fix|See the decision)$/ })).toBeVisible();
 });

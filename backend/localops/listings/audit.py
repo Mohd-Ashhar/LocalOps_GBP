@@ -19,7 +19,7 @@ from localops.domain.models import (
 from localops.domain.wording import full_date, spoken_hours
 from localops.listings.compare import compare_all
 from localops.listings.match import match_all
-from localops.listings.score import photos_are_stale, score_listing
+from localops.listings.score import cap_score, photos_are_stale, score_listing
 from localops.settings import load_config
 
 FIELD_ISSUES = {
@@ -72,9 +72,9 @@ def audit(
         for match in matches:
             listing = by_id[match.listing_id]
             comparison = compare_all(listing, location, expected if location.is_open else {})
-            result.scores.append(score_listing(listing, location, comparison, as_of))
             context = _Context(listing, location, match, comparison, reviews_by_listing[listing.listing_id])
             found = _findings_for(context, as_of)
+            result.scores.append(cap_score(score_listing(listing, location, comparison, as_of), found))
             changed = google.changed.get(match.listing_id, []) if google else []
             result.findings.extend(_ask_first(f) if f.field in changed else f for f in found)
             if not location.is_open and context.reviews:

@@ -159,6 +159,7 @@ class ListingScore(BaseModel):
     applicable: float
     components: dict[str, float | None]
     comparison: list[FieldComparison] = []
+    capped_by: IssueType | None = None  # the serious fault that holds the score down
 
 
 class OfferSpec(BaseModel):

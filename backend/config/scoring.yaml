@@ -14,6 +14,9 @@ pass_fail:
   verified: 10
   photo_count: 5
   photo_freshness: 5
+# A listing with a high-severity fault cannot score more than this, however complete the rest is. A closed location
+# that is still listed, or a number that reaches somebody else, is not a good listing with one small flaw.
+serious_fault_cap: 50
 min_photos: 10
 max_photo_age_days: 90        # from the SOW: "photos older than 90 days"
 

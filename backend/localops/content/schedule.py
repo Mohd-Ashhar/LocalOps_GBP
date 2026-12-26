@@ -63,6 +63,18 @@ def offer_days(spec: OfferSpec) -> list[date]:
     return [spec.start_date + timedelta(days=n) for n in range(length)]
 
 
+def notice_days(spec: OfferSpec) -> list[date]:
+    """The days before opening hours change or an event starts. A post on the day itself comes too late."""
+    ahead = load_config("content")["notice_days"].get(spec.kind.value, 0)
+    return [spec.start_date - timedelta(days=n) for n in range(ahead, 0, -1)]
+
+
+def posting_days(spec: OfferSpec, location: Location, special_hours: dict[date, str]) -> list[date]:
+    """Every day a post for this offer may go out. News can be shared on a day the location is closed."""
+    ahead = notice_days(spec) if location.is_open else []
+    return ahead + valid_days(spec, location, offer_days(spec), special_hours)
+
+
 def build_plan(
     client_id: str,
     specs: list[OfferSpec],
@@ -139,7 +151,7 @@ def _ask_the_client(
 def _offer_is_outside(spec: OfferSpec, window: list[date]) -> dict[str, str] | None:
     if spec.end_date < window[0]:
         return {"reason_code": "expired", "reason": f"The offer ended on {full_date(spec.end_date)}"}
-    if spec.start_date > window[-1]:
+    if min([spec.start_date, *notice_days(spec)]) > window[-1]:
         starts = full_date(spec.start_date)
         return {"reason_code": "after_window", "reason": f"The offer starts on {starts}, after this plan"}
     return None
@@ -170,7 +182,11 @@ def _place_posts(
     listing_for: dict[str, str],
     special_hours: dict[str, dict[date, str]],
 ) -> None:
-    """One post per offer, per location, per week. Posts with the fewest possible days are placed first."""
+    """One post per offer, per location, per week. News comes first, then posts with the fewest possible days.
+
+    When there is still time to announce something, that post takes the place of the one in the week it starts.
+    """
+    window = [day for week in weeks for day in week]
     wanted = []
     position: dict[str, int] = defaultdict(int)
     for spec, location in live:
@@ -182,9 +198,11 @@ def _place_posts(
             for number, week in enumerate(weeks, start=1)
             if (days := _without_uncertain_holidays(valid_days(spec, location, week, special), special))
         }
+        ahead = [day for day in notice_days(spec) if day in window]
+        starts = window.index(spec.start_date) // 7 + 1 if ahead and spec.start_date in window else None
         for number, week in enumerate(weeks, start=1):
             running = any(spec.start_date <= day <= spec.end_date for day in week)
-            if running and number not in options:
+            if running and number not in options and number != starts:
                 plan.exclusions.append(
                     Exclusion(
                         client_id=spec.client_id,
@@ -195,11 +213,16 @@ def _place_posts(
                         reason="The offer runs this week, but only on days this location is closed or not included",
                     )
                 )
-        for index, (number, days) in enumerate(options.items()):
-            wanted.append((len(days), number, order, index, len(options), spec, location, days))
+        choices = [days for number, days in options.items() if number != starts]
+        if ahead:
+            choices.insert(0, ahead)
+        for index, days in enumerate(choices):
+            is_news = bool(ahead) and index == 0
+            rank = (not is_news, len(days), days[0], order)
+            wanted.append((rank, index, len(choices), spec, location, days))
 
     taken: dict[str, list[date]] = defaultdict(list)
-    for _, number, order, index, total, spec, location, days in sorted(wanted, key=lambda w: (w[0], w[1], w[2])):
+    for (*_, order), index, total, spec, location, days in sorted(wanted, key=lambda w: w[0]):
         busy = taken[location.location_id]
         # Announce early. After that, spread locations over the week.
         preferred = days if index == 0 else days[order % len(days) :] + days[: order % len(days)]
@@ -212,7 +235,7 @@ def _place_posts(
                 listing_id=listing_for.get(location.location_id, ""),
                 offer_id=spec.offer_id,
                 kind=spec.kind,
-                week=number,
+                week=window.index(day) // 7 + 1,
                 post_date=day,
                 angle=_angle(spec.kind, index, total, days_left=(spec.end_date - day).days),
                 needs_confirmation=_confirmation(spec, location, special_hours.get(location.location_id, {})),

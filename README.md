@@ -27,14 +27,14 @@ uv run localops export --out outputs
 uv run localops evaluate --suite all
 ```
 
-A full run costs about $0.22. No call is made once total spending reaches `total_budget_usd` in [models.yaml](backend/config/models.yaml), which is $1.00 for testing, so raise it before regular use.
+A full run costs about $0.20. No call is made once total spending reaches `total_budget_usd` in [models.yaml](backend/config/models.yaml), which is $1.00 for testing, so raise it before regular use.
 
 `--as-of` is the date to treat as today. It is always explicit, so the same data gives the same audit on any day.
 
 | File | Part | Contents |
 |---|---|---|
 | `listing_audit.csv` | A | One row per listing issue |
-| `listing_scores.csv` | A | Completeness score and points per listing |
+| `listing_scores.csv` | A | Completeness score and points per listing, and the serious fault that limits it |
 | `review_replies.csv` | B | Decision, draft reply and reason for every unreplied review |
 | `weekly_summary.csv` | B | Rating trend and top three themes per location |
 | `post_plan.csv` | C | Four weeks of posts |

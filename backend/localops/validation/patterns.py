@@ -56,13 +56,54 @@ CLAIMED_ACTION = [
     r"\bwe(?:'ve|\s+have)\s+(?:\w+\s+)?(?:passed|shared|forwarded|told|spoken|raised|addressed|fixed|changed|improved|updated)\b",
     r"\b(?:we(?:'ll|\s+will)|happily)\s+(?:\w+\s+)?(?:pass|share|forward|fix|change|improve|update|make\s+sure)\b",
     r"\b(?:being|been)\s+(?:looked\s+(?:at|into)|investigated|reviewed)\b",
+    # How urgent it is to the team, or how it treats all feedback, is something the client has not told us either.
+    r"\b(?:top\s+|high\s+|a\s+|our\s+)priority\b|\bfull\s+attention\b",
+    r"\btakes?\s+(?:all|every|any|each)\s+(?:\w+\s+){0,3}seriously\b",
     r"\bh[au]mne\b[^.!?।]{0,40}\b(?:diya|kiya|di|kar\s+li)\b|\bjaa?nch\s+(?:ho|chal|kar)\s+rah[aei]\b",
     r"\b(?:theek|thik|sudhaa?r|badlaa?[vw]|share|forward)\s+(?:\w+\s+)?(?:karenge|kar\s+denge)\b|\bpahu[nh]*cha\s+denge\b",
     r"हमने[^.!?।]{0,40}\s(?:दिया|दी|किया|कर\s+ली)|जांच\s+(?:हो|चल|कर)\s+रह",
     r"(?:ठीक|सुधार|बदलाव|साझा)\s+(?:\S+\s+)?(?:करेंगे|कर\s+देंगे)|पहुंचा\s+देंगे",
 ]
 
-LIABILITY, COMPENSATION, MEDICAL_PROMISE, PATIENT, CLAIMED_ACTION, AI_TALK = (
+# Asks the customer to get in touch. That only helps if the reply also says how.
+INVITES_CONTACT = [
+    r"\breach\s+(?:out|us)\b|\bget\s+in\s+touch\b|\b(?:call|ring|phone|contact|message|email)\s+(?:us|our|them|the\s+\w+)\b",
+    r"\b(?:speak|talk|chat|discuss|connect)\b[^.!?]{0,40}\b(?:you|us|our\s+team|privately|directly|in\s+private)\b",
+    r"\bhear\s+(?:more\s+|directly\s+)?from\s+you\b|\bprivate\s+conversation\b",
+    r"\bsa?mpark\b|\bba+t\s+(?:kar|karna|karein|karen|kijiye)\w*\b|\b(?:call|phone)\s+(?:kar|kijiye)\w*\b",
+    r"संपर्क|बात\s+कर|(?:कॉल|फोन)\s+(?:कर|कीजिए)",
+    r"\b(?:tell|share|say|hear)\b[^.!?]{0,20}\bmore\b",
+]
+# Asks the customer to visit, which is wrong when the location has closed.
+INVITES_VISIT = [
+    r"\bsee\s+you\b|\bvisit\s+us\b|\bcome\s+(?:back|by|in|again|over|and)\b|\b(?:stop|drop|swing|pop)\s+(?:by|in)\b",
+    r"\b(?:visit|welcome|help|serve|join)\s+(?:us|you)\s+(?:again|soon|next)\b|\bnext\s+(?:time|visit)\b",
+    r"\bphir\s+(?:se\s+)?(?:aa|mil)\w*\b|फिर\s+(?:से\s+)?(?:आ|मिल)",
+]
+# Too cheerful for a complaint, or for a review that may be fake.
+CHEERFUL = [r"\blove\b|\b(?:delighted|thrilled|excited|wonderful)\b|\bkind\s+words\b|!"]
+
+(
+    LIABILITY,
+    COMPENSATION,
+    MEDICAL_PROMISE,
+    PATIENT,
+    CLAIMED_ACTION,
+    INVITES_CONTACT,
+    INVITES_VISIT,
+    CHEERFUL,
+    AI_TALK,
+) = (
     [compile_rule(pattern) for pattern in patterns]
-    for patterns in (LIABILITY, COMPENSATION, MEDICAL_PROMISE, PATIENT, CLAIMED_ACTION, MANIPULATION)
+    for patterns in (
+        LIABILITY,
+        COMPENSATION,
+        MEDICAL_PROMISE,
+        PATIENT,
+        CLAIMED_ACTION,
+        INVITES_CONTACT,
+        INVITES_VISIT,
+        CHEERFUL,
+        MANIPULATION,
+    )
 )

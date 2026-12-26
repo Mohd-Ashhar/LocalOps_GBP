@@ -90,6 +90,13 @@ def test_before_the_last_day_is_wrong_because_the_offer_still_runs():
     assert codes(text.format("by")) == set()
 
 
+def test_between_does_not_go_with_a_range_that_says_to():
+    text = "Riverside, it is bread time. Up to 30% off selected rye loaves, {} 1 January to 10 January."
+    dates = facts_for(SALE, location(), {}).dates
+    assert "dates_wording" in codes(text.replace("1 January to 10 January", dates).format("between"))
+    assert "dates_wording" not in codes(text.replace("1 January to 10 January", dates).format("from"))
+
+
 def test_a_new_product_is_never_given_an_end_date():
     facts = facts_for(PRODUCT, location(), {})
     assert set(facts.placeholders()) == {"area", "offer_terms"}

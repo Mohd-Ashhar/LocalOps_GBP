@@ -101,13 +101,16 @@ def listings(session: Db, access: Access, client_id: str | None = None) -> Listi
                     match=match.outcome if match else "NO_LISTING",
                     match_reason=match.reason if match else "No listing matched this location",
                     score=score.score if score else None,
+                    capped_by=score.capped_by if score else None,
                     components=score.components if score else {},
                     comparison=score.comparison if score else [],
                     findings=[finding(f) for f in findings.get((place.location_id, listing_id), [])],
                 )
             )
     scoring = load_config("scoring")
-    formula = {key: scoring[key] for key in ("graded", "pass_fail", "min_photos", "max_photo_age_days")}
+    formula = {
+        key: scoring[key] for key in ("graded", "pass_fail", "serious_fault_cap", "min_photos", "max_photo_age_days")
+    }
     return ListingsPage(listings=found, advisories=_advisories(session, runs, True), formula=formula)
 
 

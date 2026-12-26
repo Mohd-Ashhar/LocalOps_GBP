@@ -38,10 +38,15 @@ def test_days_are_counted_in_indian_time():
 
 
 def test_trend_compares_two_28_day_windows():
-    assert summary(make([1, 2, 3], 5), make([30, 31, 32], 3, prefix="p"))["rating_trend"] == "up"
-    assert summary(make([1, 2, 3], 2), make([30, 31, 32], 3, prefix="p"))["rating_trend"] == "down"
-    assert summary(make([1, 2, 3], 4), make([30, 31, 32], 4, prefix="p"))["rating_trend"] == "steady"
-    assert summary(make([1, 2], 5), make([30, 31, 32], 3, prefix="p"))["rating_trend"] == "not enough reviews"
+    now, before = [1, 2, 3, 4, 5], [30, 31, 32, 33, 34]
+    assert summary(make(now, 5), make(before, 3, prefix="p"))["rating_trend"] == "up"
+    assert summary(make(now, 2), make(before, 3, prefix="p"))["rating_trend"] == "down"
+    assert summary(make(now, 4), make(before, 4, prefix="p"))["rating_trend"] == "steady"
+    # Five reviews are needed on both sides. The averages are still shown.
+    for few, many in ((now[:4], before), (now, before[:4])):
+        row = summary(make(few, 5), make(many, 3, prefix="p"))
+        assert row["rating_trend"] == "not enough reviews"
+        assert (row["avg_rating_last_28_days"], row["avg_rating_prior_28_days"]) == (5, 3)
 
 
 def test_top_themes_leave_out_fakes_and_break_ties_by_name():

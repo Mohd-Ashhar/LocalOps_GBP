@@ -125,3 +125,20 @@ Found while working on these, and fixed:
 Found by hand with the real model, and not fixed, because it is how the model works:
 
 - Asked again about 16 drafts that had passed, the check for meaning objected to 3. See [Limits of the AI check](known_limitations.md#limits-of-the-ai-check).
+
+## Third round: results a client can use
+
+A third audit, on 26 December 2026, read the results as a client would. The rules were kept, but some texts could not be used as they were.
+
+| # | Issue | Where | Sev | Why it matters | Fix | Accepted when | Status |
+|---|---|---|---|---|---|---|---|
+| 40 | 69 of 128 replies asked the customer to get in touch and did not say how | `reviews/reply.py`, `validation/text.py` | H | The customer has nowhere to go, and every such draft needs an edit | Code fills in the official number of the location. An invitation without a number is stopped, and so is any other number | Every invitation in the output gives the right number | Done |
+| 41 | Holiday hours and events were posted on the day itself | `content/schedule.py` | H | Customers read it too late | Hours three days ahead, events five days ahead, once | The post is dated before the day, and a date someone edits is checked in the same way | Done |
+| 42 | A closed listing scored 100, and one with a wrong phone number 93 | `listings/score.py`, migration `0013` | H | The worst listings looked like the best | A serious fault holds the score at 50. The points and the reason are shown | No listing with a serious fault scores above 50 | Done |
+| 43 | The writer was told to say "this is taken seriously", and the checker was told to stop such claims | `llm/prompts` | M | A good reply could be blocked by chance | One plain sentence is allowed in both. "A priority" and "all feedback" are stopped in code | The checker accepts the sentence | Done |
+| 44 | A draft that passed under old rules stayed in place when the new one had a problem | `approvals/queue.py` | H | The queue said "passed" for a text that approval would refuse | An old pass only counts under the same rules | A flawed draft replaces it, with its problem shown | Done |
+| 45 | Three reviews were enough for a rating trend | `reviews/summary.py` | M | One angry customer turned the trend | Five in each period | Fewer show averages without a trend | Done |
+| 46 | "We would love to talk" in replies to serious complaints, and invented scenes in dental posts | `validation/patterns.py`, `content.yaml` | M | Wrong tone where it matters most | Cheerful words are stopped there. Dental posts are plain | None is left in the output | Done |
+| 47 | Replies for a closed location invited the customer back | `validation/patterns.py` | M | It sends people to a closed door | Such an invitation is stopped | None is left in the output | Done |
+
+Tried and dropped: a separate prompt for checking replies. On 126 good and 26 bad replies it missed 1 or 2 of the bad ones, and the existing prompt missed none.

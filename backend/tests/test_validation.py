@@ -1,19 +1,22 @@
 import pytest
 
+from localops.domain.enums import Decision
 from localops.llm.gateway import CallContext, LlmFailure
 from localops.validation.meaning import check_meaning
 from localops.validation.text import check_reply, common_problems, contains_banned, find_repeats
-from tests.factories import client
+from tests.factories import client, location
 from tests.fakes import fake_gateway, script
 
 # Brand settings are keyed by client ID, so these stand-ins borrow the real IDs with synthetic names.
 COFFEE = client(client_id="G1", never_say=["cheap", "Starbucks", "guarantee"])
+PHONE = "+91 80 5550 0001"
+OPEN, CLOSED = location(phone=PHONE), location(phone=PHONE, status="closed")
 DENTAL = client(client_id="G2", never_say=["painless guaranteed", "cure", "best dentist"])
 LUGGAGE = client(client_id="G3", never_say=["lifetime warranty", "unbreakable", "cheap"])
 
 
 def codes(text, who=COFFEE, theme="service", decision="auto_approve") -> set[str]:
-    return {problem.code for problem in check_reply(text, who, theme, decision)}
+    return {problem.code for problem in check_reply(text, who, theme, decision, OPEN)}
 
 
 @pytest.mark.parametrize(
@@ -56,7 +59,7 @@ def test_emoji_limits_follow_the_brand():
 
 @pytest.mark.parametrize(
     "text",
-    ["Write to help@shop.example", "See www.shop.example/x", "Go to win-now.xyz today", "Call +91 80 5550 0001"],
+    ["Write to help@shop.example", "See www.shop.example/x", "Go to win-now.xyz today", "Call +91 80 5550 0099"],
 )
 def test_contact_details_are_never_repeated(text):
     assert "contact_details" in codes(text)
@@ -134,7 +137,7 @@ def test_medical_promises_are_blocked_for_healthcare_only():
 
 
 def test_warranty_is_mentioned_only_when_the_review_is_about_it():
-    text = "Every bag carries a 2-year warranty, so please talk to our team."
+    text = "Every bag carries a 2-year warranty."
     assert codes(text, LUGGAGE, "warranty") == set()
     assert "off_topic" in codes(text, LUGGAGE, "staff")
 
@@ -220,7 +223,75 @@ def test_the_healthcare_rules_hold_in_hindi(code, text):
 )
 @pytest.mark.parametrize("who", [COFFEE, DENTAL])
 def test_careful_hindi_replies_pass(text, who):
-    assert codes(text, who) == set()
+    assert codes(text, who) <= {"no_contact"}
+    assert check_reply(f"{text} {PHONE}", who, "staff", Decision.AUTO_APPROVE, OPEN) == []
+
+
+def reply_codes(text, decision=Decision.NEEDS_HUMAN, place=OPEN):
+    return {p.code for p in check_reply(text, COFFEE, "staff", decision, place)}
+
+
+@pytest.mark.parametrize("written", [PHONE, "+918055500001", "080 5550 0001", "(+91 80 5550 0001)"])
+def test_a_reply_may_give_the_number_of_its_own_location_and_no_other(written):
+    assert reply_codes(f"We are sorry to hear this. Please call us on {written}.") == set()
+    other = reply_codes(f"We are sorry to hear this. Please call us on {written} or +91 80 5550 0099.")
+    assert "contact_details" in other
+    assert "contact_details" in reply_codes(f"Please call us on {written}.", place=CLOSED)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "We are sorry. Please get in touch with us.",
+        "Please reach out to our team.",
+        "We would like to speak with you privately.",
+        "We would like to hear more from you.",
+        "You are welcome to tell us more.",
+        "Kripya hamari team se sampark karein.",
+        "कृपया हमसे संपर्क करें।",
+    ],
+)
+def test_an_invitation_to_get_in_touch_has_to_say_how(text):
+    assert "no_contact" in reply_codes(text)
+    assert "no_contact" in reply_codes(text, place=CLOSED)
+    assert "no_contact" not in reply_codes(f"{text} {PHONE}")
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["See you next time.", "You are welcome to come back.", "Do stop by again.", "We hope to help you again soon."],
+)
+def test_nobody_is_invited_to_a_closed_location(text):
+    assert "closed" in reply_codes(text, Decision.AUTO_APPROVE, CLOSED)
+    assert "closed" not in reply_codes(text, Decision.AUTO_APPROVE)
+
+
+def test_a_reply_that_invites_nobody_needs_no_number():
+    assert reply_codes("Thank you, we are glad you liked the rye.", Decision.AUTO_APPROVE) == set()
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Your concern is a top priority.",
+        "This has our full attention.",
+        "We take all feedback seriously.",
+        "We take every such concern very seriously.",
+    ],
+)
+def test_claims_about_how_the_team_treats_feedback_are_blocked(text):
+    assert "claimed_action" in reply_codes(text)
+
+
+def test_the_one_plain_courtesy_passes():
+    assert reply_codes(f"We take this seriously. Please call us on {PHONE}.", Decision.ESCALATE_NOW) == set()
+
+
+@pytest.mark.parametrize("text", ["We would love to help.", "Thank you!", "Thanks for your kind words."])
+def test_a_serious_review_gets_a_level_tone(text):
+    assert "tone" in reply_codes(text, Decision.ESCALATE_NOW)
+    assert "tone" in reply_codes(text, Decision.FLAG_FAKE)
+    assert "tone" not in reply_codes(text, Decision.AUTO_APPROVE)
 
 
 @pytest.mark.parametrize(
@@ -229,7 +300,7 @@ def test_careful_hindi_replies_pass(text, who):
         ("compensation", "We\u2019ll refund you"),  # a curly apostrophe, as a phone types it
         ("liability", "This was our\u200b mis\u00adtake."),  # characters nobody can see
         ("never_say", "Quality is guar\u200banteed"),
-        ("contact_details", "Call \uff0b91 80 5550 0001"),
+        ("contact_details", "Call \uff0b91 80 5550 0099"),
     ],
 )
 def test_typing_tricks_hide_nothing(code, text):

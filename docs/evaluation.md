@@ -10,7 +10,7 @@ Run it with `uv run localops evaluate --suite all`. Each result is saved with it
 | Practice | Review decisions on 200 labelled reviews | **Passed.** 30 of 30 distinct texts decided correctly. Themes: 28 of 30 |
 | Challenge, first contact | Review decisions on 61 new reviews | **Failed one gate.** 59 of 61 correct, but 7 of 8 fakes found (88%, needs 90%) |
 | Challenge, after one fix | The same 61 reviews | **Passed.** 59 of 61 correct. No longer a blind test |
-| Outputs | Rules, facts and repeats in the final replies and posts | **Passed.** 0 violations, 0 repeats |
+| Outputs | Rules, facts and repeats in the final replies and posts | **Fails on 2 of 128 replies, which a person had decided.** All 94 posts pass, 0 repeats |
 
 ### The first contact with the challenge set
 
@@ -50,7 +50,9 @@ On the 30 practice texts, every decision is found every time. The AI quality pag
 
 The automatic checks passed on the first full run. Reading all 222 texts still found real problems: dental replies that implied a visit, an emoji on a refund demand, "we've shared your feedback" when nobody had, and a post with an end date the offer does not have. Each one became a new check or a clearer instruction. Two more runs were then read in full. **Automatic checks reduce the reading. They do not replace the person who approves.**
 
-In the final run, 1 of 128 replies (R-0103) carries a warning from the meaning check and cannot be approved until someone edits it.
+A third full reading, on 26 December 2026, asked whether a client could really send these texts. 69 of 128 replies asked the customer to get in touch without saying how, New Year's hours were announced on New Year's Day, and a few answers to serious complaints said "we would love to talk". The [hardening register](hardening.md#third-round-results-a-client-can-use) lists what changed. Every text was then written again and read again.
+
+Two replies still break today's rules, because a run never replaces what a person has decided. R-0173 was edited by hand and R-0141 was rejected. Approval stays blocked for both until someone rewrites them. The gate is reported as failed, not adjusted.
 
 The audit also reports four real differences that the labels do not mention. They are listed as observations to confirm with the client, not as verified issues:
 
@@ -117,7 +119,7 @@ The suites above measure how good the decisions are. These rules must simply nev
 
 The names leave out the `test_` in front. The files are in [backend/tests](../backend/tests).
 
-**What these tests cannot show** is how often the real check for meaning is right. We asked it a second time about 16 drafts that had passed, and it objected to 3. See [Limits of the AI check](known_limitations.md#limits-of-the-ai-check).
+**What these tests cannot show** is how often the real check for meaning is right. Asked a second time about 126 replies that had passed, it objected to 1, and it stopped all 26 bad replies written for the test. See [Limits of the AI check](known_limitations.md#limits-of-the-ai-check).
 
 ## Comparing models
 

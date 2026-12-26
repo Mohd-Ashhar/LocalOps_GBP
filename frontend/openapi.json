@@ -4489,6 +4489,17 @@
       ],
       "title": "Score"
      },
+     "capped_by": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Capped By"
+     },
      "components": {
       "additionalProperties": {
        "anyOf": [
@@ -4528,6 +4539,7 @@
      "match",
      "match_reason",
      "score",
+     "capped_by",
      "components",
      "comparison",
      "findings"

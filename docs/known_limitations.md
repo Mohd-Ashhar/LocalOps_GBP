@@ -24,12 +24,13 @@ LocalOps must not go live for a real client before these are done.
 - The rules and the challenge texts have the same author.
 - Four listing differences have no label. We report them, but the client has to confirm them.
 - G1-06 and G3-04 are marked closed but still receive reviews. We advise checking before closing them.
-- The completeness score is our own formula. Its weights are a judgement.
+- The completeness score is our own formula. Its weights are a judgement, and so is the limit of 50 for a listing with a serious fault.
+- A rating trend needs 5 reviews in each of two 28-day periods. Only 2 of 25 locations have that, so most show their averages without a trend.
 
 ## Limits of the AI check
 
-- **It does not always give the same answer.** We asked it again about 16 drafts that had passed, and it objected to 3. It errs on the careful side, but it can stop a good text, and it can miss a bad one. LocalOps does not ask twice about the same words under the same rules, so nobody can repeat the question until the answer is yes. The way out is to change the text.
-- **A changed brand rule makes every waiting draft of that client outdated.** Each needs "Check again", at most about $0.0002 each. From the test above, expect that some of them will then need a small edit.
+- **It does not always give the same answer.** On 26 December 2026 we asked it again about 126 replies that had passed, and it objected to 1. It also stopped all 26 bad replies that we wrote for the test. Both hold only when similar texts are checked together, as LocalOps does: with unrelated reviews mixed in one request, it objected to 36 of the 126, often for things that were not in the text. We wrote the bad replies ourselves, and they are not in the repository. LocalOps does not ask twice about the same words under the same rules, so nobody can repeat the question until the answer is yes. The way out is to change the text.
+- **A changed brand rule makes every waiting draft of that client outdated.** Each needs "Check again", at most about $0.0002 each.
 - Texts from before this was recorded do not say which rules they were checked under. Approval applies today's rules in code to them, but it cannot tell that the AI check is out of date.
 - During an outage of Claude, a CSM cannot approve new edits. They wait, or an admin accepts the text with a reason.
 - Instructions hidden in an offer or an edited text are found with English patterns. Other wordings rely on the AI check and on the person approving.
@@ -91,6 +92,8 @@ Both demo videos still show the design from before December 2026.
 - The winter menu gives 32 posts from one line of facts. They differ in wording and angle, but they share the same few facts.
 - The budgets stop new calls. Calls already running can take it slightly over.
 - If the server is killed while Claude answers, that call may be billed without appearing in our ledger. It is one call, well under a cent.
+- A closed location has no phone number to give, so its replies do not invite anyone to call. Someone has to decide who answers those customers.
+- The number in a reply comes from the client record. If the record is wrong, so is the reply.
 - Repeat detection compares wording, not meaning. Two posts that say the same thing in different words can both pass.
 - Someone who guesses passwords from many networks at once can stop a person from signing in with a new browser for 15 minutes. The browsers that person already uses keep working.
 - The owner of the database can switch off the protection of the history.

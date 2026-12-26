@@ -16,7 +16,7 @@ Haiku reads the reviews and drafts the replies. Sonnet writes only the posts, be
 
 "Rd" and "Road" count as the same, and so do "Harbour" and "Harbor", because a customer still reaches the right place. A missing word such as "Outlet" is an issue.
 
-**Completeness score:** points earned divided by points that apply, times 100. Address, phone and hours carry 15 each. Name, website, categories and verification carry 10. Photo count, recent photos and holiday hours carry 5. A wrong detail gets half.
+**Completeness score:** points earned divided by points that apply, times 100. Address, phone and hours carry 15 each. Name, website, categories and verification carry 10. Photo count, recent photos and holiday hours carry 5. A wrong detail gets half. A serious fault, such as a wrong phone number or a closed location that is still listed, holds the score at 50.
 
 ## Results
 
@@ -26,8 +26,8 @@ Haiku reads the reviews and drafts the replies. Sonnet writes only the posts, be
 | Listing issues in the CSV | 18. Four have no label, so the client should confirm them |
 | Decisions, 30 practice texts | 30 of 30, but these texts were seen during design |
 | Decisions, 61 new reviews | 59 of 61 on the first try. All 20 escalations found |
-| Replies and posts | 128 and 94, with 0 rule, fact or repeat errors. One reply needs an edit |
-| Cost of one full run | About $0.22. Posts are 87% of it |
+| Replies and posts | 128 and 94, with 0 repeats. All posts pass. 2 replies that a person had decided break today's rules and stay blocked |
+| Cost of one full run | About $0.20. Posts are 83% of it |
 
 ## What broke
 
@@ -40,6 +40,8 @@ Haiku reads the reviews and drafts the replies. Sonnet writes only the posts, be
 - Every edit is checked by code and by Claude. If Claude cannot answer, only an admin can accept the text, with a reason that goes to the audit log.
 - If a brand rule or an offer changes, the old check no longer counts.
 - An offer that gives orders to an AI becomes a question for the client.
+- A reply that asks a customer to get in touch now gives the phone number of that location, filled in by code.
+- Changed opening hours are announced three days ahead, and events five days ahead.
 - The dashboard shows what people did with the drafts. The logs hold no names or review text.
 
 ## Google and AI assistants
@@ -53,6 +55,5 @@ Haiku reads the reviews and drafts the replies. Sonnet writes only the posts, be
 - Approval from Google, then a live check on a profile we own.
 - Consent from each client to send reviews to Anthropic.
 - A test set from someone who did not build the system.
-- A steadier check for meaning. Asked again about 16 texts that had passed, Claude objected to 3.
 
 I would connect one client first, then use the edits of the CSMs to improve the prompts.

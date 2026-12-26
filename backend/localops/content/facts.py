@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from datetime import date
 
 from localops.content.offers import words_for_an_ai
-from localops.content.schedule import offer_days, valid_days, validity_text
+from localops.content.schedule import posting_days, validity_text
 from localops.domain.enums import OfferKind
 from localops.domain.models import Client, Location, OfferSpec
 from localops.domain.wording import full_date, spoken_date
@@ -96,6 +96,9 @@ def check_post(text: str, client: Client, spec: OfferSpec, facts: Facts) -> list
     ):
         problems.append(Problem("one_day", f"'{found[0]}' sounds longer than one day. Say 'on {one_day}'"))
 
+    if facts.dates and " to " in facts.dates and f"between {_plain(facts.dates)}" in plain:
+        problems.append(Problem("dates_wording", f"Say 'from {facts.dates}', not 'between {facts.dates}'"))
+
     if facts.end_date and re.search(rf"\bbefore\s+{re.escape(_plain(facts.end_date))}", plain) and not one_day:
         problems.append(Problem("last_day", f"The offer still runs on {facts.end_date}. Say 'until' or 'ends on'"))
 
@@ -119,9 +122,9 @@ def check_post(text: str, client: Client, spec: OfferSpec, facts: Facts) -> list
 
 
 def check_post_date(day: date, spec: OfferSpec, location: Location, special: dict[date, str]) -> list[Problem]:
-    if day in valid_days(spec, location, offer_days(spec), special):
+    if day in posting_days(spec, location, special):
         return []
-    return [Problem("post_date", f"{full_date(day)} is outside the offer, or {location.name} is closed that day")]
+    return [Problem("post_date", f"{full_date(day)} does not suit this offer, or {location.name} is closed that day")]
 
 
 def check_still_offered(planned: OfferSpec, now: OfferSpec | None, location: Location) -> list[Problem]:

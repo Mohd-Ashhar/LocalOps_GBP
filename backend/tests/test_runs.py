@@ -324,6 +324,22 @@ def test_an_unchanged_proposal_gets_no_new_version(db):
         assert (item.current_version, item.context) == (1, new.context)  # the evidence is still refreshed
 
 
+def test_a_flawed_draft_loses_to_a_good_one_but_not_to_one_that_passed_under_older_rules(db):
+    load_world(db)
+    review = {"rating": 5, "text": "Nice", "review_id": "k"}
+    good = Proposal(
+        WorkItemType.REVIEW_REPLY, "k", "T1", "T1-01", "Title", "auto_approve", {"text": "Good"}, review,
+        checked_with={"rules": "old", "facts": "f"},
+    )  # fmt: skip
+    flawed = replace(good, payload={"text": "Flawed"}, problems=[{"code": "x", "message": "Fix this"}])
+    with db() as session:
+        run = create_run(session, "T1", AS_OF, ["reviews"])
+        assert propose(session, run.id, good) == "created"
+        assert propose(session, run.id, flawed) == "kept"
+        # The rules have changed since, so nobody knows whether the earlier text still passes.
+        assert propose(session, run.id, replace(flawed, checked_with={"rules": "new", "facts": "f"})) == "updated"
+
+
 def test_database_errors_do_not_repeat_personal_data(db):
     with pytest.raises(StatementError) as error, db() as session:
         session.execute(text("SELECT :name FROM no_such_table"), {"name": "Asha Private"})

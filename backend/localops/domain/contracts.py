@@ -26,6 +26,7 @@ SUPPORTING_CONTRACTS: dict[str, tuple[str, ...]] = {
         "score",
         "points_earned",
         "points_applicable",
+        "capped_by",
         "name",
         "address",
         "phone",

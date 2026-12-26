@@ -571,6 +571,7 @@ class ListingScoreRow(Base):
     score: Mapped[int]
     earned: Mapped[Decimal] = mapped_column(Numeric(6, 2))
     applicable: Mapped[Decimal] = mapped_column(Numeric(6, 2))
+    capped_by: Mapped[str | None]  # the issue type of the serious fault that holds the score down
     components: Mapped[dict[str, Any]]
     comparison: Mapped[list[Any]] = mapped_column(JSONB)
 

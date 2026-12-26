@@ -7,10 +7,20 @@ from functools import lru_cache
 from typing import Any
 
 from localops.domain.enums import Decision
-from localops.domain.models import Client
+from localops.domain.models import Client, Location
 from localops.domain.plain_text import clean
 from localops.settings import load_config
-from localops.validation.patterns import AI_TALK, CLAIMED_ACTION, COMPENSATION, LIABILITY, MEDICAL_PROMISE, PATIENT
+from localops.validation.patterns import (
+    AI_TALK,
+    CHEERFUL,
+    CLAIMED_ACTION,
+    COMPENSATION,
+    INVITES_CONTACT,
+    INVITES_VISIT,
+    LIABILITY,
+    MEDICAL_PROMISE,
+    PATIENT,
+)
 
 _PICTURE = (
     "[\U0001f300-\U0001f3fa\U0001f400-\U0001faff\U00002600-\U000027bf\U00002b00-\U00002bff\U0000231a-\U000023ff]"
@@ -91,7 +101,20 @@ def instruction_in(text: str) -> str | None:
     return found.strip() if found else None
 
 
-def common_problems(text: str, client: Client, max_characters: int) -> list[Problem]:
+def _without_phone(text: str, phone: str | None) -> str:
+    """Takes out the location's own number, however it is written. Any other number stays and is reported."""
+    if not phone:
+        return text
+
+    def own(match: re.Match[str]) -> str:
+        found, official = (re.sub(r"\D", "", number)[-10:] for number in (match[0], phone))
+        return " " if found == official else match[0]
+
+    return PHONE.sub(own, text)
+
+
+def common_problems(text: str, client: Client, max_characters: int, phone: str | None = None) -> list[Problem]:
+    """`phone` is the one number the text may give: the location's own, in a reply."""
     rules = brand_rules(client.client_id)
     problems = []
     if not text.strip():
@@ -105,8 +128,9 @@ def common_problems(text: str, client: Client, max_characters: int) -> list[Prob
             problems.append(Problem("never_say", f"Uses '{phrase}', which this client never says"))
     if emojis > rules["max_emojis"]:
         problems.append(Problem("emoji", f"{emojis} emojis; this client allows {rules['max_emojis']}"))
-    if EMAIL.search(text) or LINK.search(text) or PHONE.search(text):
-        problems.append(Problem("contact_details", "Contains a link, email address or phone number"))
+    if EMAIL.search(text) or LINK.search(text) or PHONE.search(_without_phone(text, phone)):
+        allowed = f". The only number to give here is {phone}" if phone else ""
+        problems.append(Problem("contact_details", f"Contains a link, email address or phone number{allowed}"))
     if client.escalation_contact.casefold() in text.casefold():
         problems.append(Problem("internal_contact", "Reveals the internal escalation contact"))
     if "{" in text or "}" in text:
@@ -118,10 +142,25 @@ def common_problems(text: str, client: Client, max_characters: int) -> list[Prob
     return problems
 
 
-def check_reply(text: str, client: Client, theme: str, decision: str) -> list[Problem]:
+def public_phone(place: Location) -> str | None:
+    """The official number, not the one on Google, which may be wrong. A closed location has none to give."""
+    return place.phone if place.is_open and place.phone else None
+
+
+def check_reply(text: str, client: Client, theme: str, decision: str, place: Location) -> list[Problem]:
+    """`place` is the reviewed location."""
+    phone = public_phone(place)
     rules = brand_rules(client.client_id)
-    problems = common_problems(text, client, rules["reply_max_characters"])
+    problems = common_problems(text, client, rules["reply_max_characters"], phone)
     text = clean(text)
+    without_phone = _without_phone(text, phone)
+    if without_phone == text and _any(INVITES_CONTACT, text):
+        how = f"Add {phone}" if phone else "There is no number to give for this location. Leave it out"
+        problems.append(Problem("no_contact", f"Asks the customer to get in touch without saying how. {how}"))
+    if not place.is_open and (found := _any(INVITES_VISIT, text)):
+        problems.append(Problem("closed", f"'{found}' invites the customer to a location that is closed"))
+    if decision != Decision.AUTO_APPROVE and (found := _any(CHEERFUL, text)):
+        problems.append(Problem("tone", f"'{found}' is too cheerful for a serious or suspicious review"))
     if found := _any(LIABILITY, text):
         problems.append(Problem("liability", f"'{found}' admits or denies fault"))
     if found := _any(COMPENSATION, text):
@@ -135,7 +174,7 @@ def check_reply(text: str, client: Client, theme: str, decision: str) -> list[Pr
     for topic, themes in rules["topics_only_when_relevant"].items():
         if topic in text.casefold() and theme not in themes:
             problems.append(Problem("off_topic", f"Mentions the {topic}, which this review is not about"))
-    remaining = text
+    remaining = without_phone
     for allowed in rules["allowed_numbers"]:
         remaining = remaining.replace(allowed, "")
     if found := NUMBER.search(remaining):

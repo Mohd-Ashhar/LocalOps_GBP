@@ -15,7 +15,7 @@ from localops.settings import load_config
 from localops.validation.meaning import NOT_CHECKED, check_meaning, unchecked
 from localops.validation.text import Problem, brand_rules, find_repeats
 
-PROMPT = "write_posts.v1"
+PROMPT = "write_posts.v2"
 MAX_POSTS_PER_CALL = 8
 MAX_REWRITES = 2
 
@@ -135,7 +135,8 @@ def _write(
 ) -> list[PostDraft]:
     rules, config = brand_rules(client.client_id), load_config("content")
     cta = cta_for(client.client_id, spec.kind)
-    openings = config["openings"]
+    left_out = config["healthcare_leaves_out"] if rules["healthcare"] else []
+    openings = [opening for opening in config["openings"] if opening not in left_out]
     shift = slots[0].week - 1  # the same location gets a different way in each week
     ending = slots[0].angle == config["angles"]["last"]
     required = ["end_date" if ending and name == "dates" else name for name in REQUIRED[spec.kind]]

@@ -107,15 +107,16 @@ def propose(session: Session, run_id: uuid.UUID, new: Proposal) -> Literal["crea
     before = item.status
     newly_escalated = new.status == WorkItemStatus.ESCALATED and before != WorkItemStatus.ESCALATED
     worth_keeping = previous.payload.get("text") or before == WorkItemStatus.ESCALATED
-    # Under the same facts, a draft that needs editing is no improvement on one that passed.
-    worse = bool(new.problems) and not previous.problems and new.context == item.context
+    same_rules = (previous.checked_with or {}).get("rules") == (new.checked_with or {}).get("rules")
+    # Under the same facts and rules, a draft that needs editing is no improvement on one that passed. A pass under
+    # earlier rules proves nothing today, and approval would refuse that text.
+    worse = bool(new.problems) and not previous.problems and new.context == item.context and same_rules
     if (new.failed or worse) and before in OPEN_STATUSES and worth_keeping and not (newly_escalated or rewritten):
         item.run_id = run_id
         return "kept"
     item.title, item.lane, item.priority = new.title, new.lane, new.priority
     item.location_id = new.location_id
     item.context, item.run_id, item.status = new.context, run_id, new.status
-    same_rules = (previous.checked_with or {}).get("rules") == (new.checked_with or {}).get("rules")
     if (previous.payload, previous.problems, before) == (new.payload, new.problems, new.status) and same_rules:
         return "unchanged"
     item.current_version += 1

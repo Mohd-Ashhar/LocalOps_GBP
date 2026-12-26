@@ -2,6 +2,9 @@
 weeks: 4
 include_locations_without_listing: false
 ending_soon_days: 7             # only call an offer 'ending' when it is this close
+notice_days:                    # these are news before the day, so the first post goes out this many days ahead
+  hours_notice: 3
+  event: 5
 post_max_characters: 1500       # Google's limit for a local post
 post_target_characters: 320
 
@@ -25,6 +28,9 @@ openings:
   - "a small everyday scene"
   - "the date or season"
   - "a friendly instruction"
+
+# An imagined patient is not ours to describe, and "drop in" says that nobody needs an appointment.
+healthcare_leaves_out: ["a small everyday scene", "an invitation to drop in"]
 
 cta_by_kind:                    # labels map to Google's call-to-action types
   promotion: {G1: Learn more, G2: Book, default: Shop}

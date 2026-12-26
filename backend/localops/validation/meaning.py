@@ -15,7 +15,7 @@ from localops.llm.prompts import data_block, load_prompt
 from localops.settings import load_config
 from localops.validation.text import Problem, brand_rules
 
-TASK, PROMPT = "check_meaning", "check_meaning.v1"
+TASK, PROMPT = "check_meaning", "check_meaning.v2"
 BATCH = 10
 Kind = Literal["banned_meaning", "unsupported_claim", "promise", "fault", "medical", "mismatch"]
 # Problems that only this check reports. A text whose problems are all of these kinds has been read.

@@ -63,7 +63,15 @@ from localops.domain.wording import spoken_date
 from localops.listings.audit import audit
 from localops.llm.gateway import LlmFailure
 from localops.reviews.classify import Analysis, analyse
-from localops.reviews.reply import Draft, Group, draft_replies, group_reviews, reply_to_check
+from localops.reviews.reply import (
+    Draft,
+    Group,
+    draft_replies,
+    group_reviews,
+    places_of,
+    reply_to_check,
+    shared_phones,
+)
 from localops.reviews.summary import summarise
 from localops.validation.meaning import NOT_CHECKED, checked_with
 from localops.validation.text import Problem, brand_rules, find_repeats
@@ -256,7 +264,8 @@ def plan_replies_step(ctx: RunContext, subject: dict[str, Any], last_try: bool) 
     def save(session: Session) -> dict[str, Any]:
         analyses = load_analyses(session, ctx.run_id)
         unreplied = [r for r in ctx.reviews.values() if not r.replied and r.review_id in analyses]
-        groups = group_reviews(ctx.client, [(r, analyses[r.review_id]) for r in unreplied])
+        places = places_of(unreplied, ctx.location_of, ctx.locations)
+        groups = group_reviews(ctx.client, [(r, analyses[r.review_id]) for r in unreplied], places)
         seen: Counter[tuple] = Counter()
         steps = []
         for group in groups:
@@ -280,7 +289,13 @@ def reply_step(ctx: RunContext, subject: dict[str, Any], last_try: bool) -> Save
     analysis = analyses[reviews[0].review_id]
     others = {k: v for k, v in existing.items() if k not in subject["review_ids"]}
     group = Group(
-        ctx.client, analysis.decision, analysis.primary_theme, reviews[0].rating, reviews[0].text, tuple(reviews)
+        ctx.client,
+        analysis.decision,
+        analysis.primary_theme,
+        reviews[0].rating,
+        reviews[0].text,
+        tuple(reviews),
+        places_of(reviews, ctx.location_of, ctx.locations),
     )
     try:
         drafts = draft_replies(group, ctx.ai, ctx.call(Workflow.REPLIES, reviews[0].review_id), others)
@@ -296,7 +311,7 @@ def reply_step(ctx: RunContext, subject: dict[str, Any], last_try: bool) -> Save
             ctx,
             [WorkItemType.REVIEW_REPLY],
             {draft.review_id: draft for draft in drafts},
-            names,
+            [*names, *shared_phones(ctx.locations.values())],
             lambda draft: _reply_proposal(ctx, analyses[draft.review_id], draft),
         )
         return {"drafts": len(drafts), "with_problems": sum(bool(d.problems) for d in drafts), "failure": failed}

@@ -264,6 +264,27 @@ def test_wrong_scores_half_and_missing_scores_nothing():
 
 
 def test_score_is_points_earned_over_points_applicable():
-    result = score(listing(phone="", verified=False))
-    assert result.earned == 70
-    assert result.score == 74  # 70 / 95 = 73.7
+    result = score(listing(website="", categories=["Florist"]))
+    assert result.earned == 80
+    assert (result.score, result.capped_by) == (84, None)  # 80 / 95 = 84.2
+
+
+@pytest.mark.parametrize(
+    ("changes", "place", "fault"),
+    [
+        ({"phone": "+91 80 5550 0099"}, {}, "phone_mismatch"),
+        ({"verified": False}, {}, "unverified"),
+        ({}, {"status": "closed"}, "closed_still_listed"),
+    ],
+)
+def test_a_serious_fault_holds_the_score_down_and_keeps_the_points(changes, place, fault):
+    result = audit([listing(**changes)], [location(**place)], [], {}, AS_OF).scores[0]
+    assert (result.score, result.capped_by) == (50, fault)
+    assert result.earned / result.applicable > 0.85
+
+
+def test_a_score_below_the_cap_is_left_alone():
+    gaps = {"website": "", "hours": {}, "categories": [], "photo_count": 0, "last_photo_date": None}
+    result = score(listing(**gaps, address="", verified=False))
+    assert result.score < 50
+    assert result.capped_by is None

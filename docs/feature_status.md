@@ -17,7 +17,7 @@
 | Feature | Status |
 |---|---|
 | Matching listings to locations without IDs, comparison, duplicates, missing listings | Tested |
-| Completeness score | Tested. The weights are our own |
+| Completeness score, held at 50 while a serious fault is open | Tested. The weights and the limit are our own |
 | Evidence per finding, with both values as they were compared | Tested |
 | Reading listings from Google every day, with a person who confirms which profile is which | Tested against a mock |
 | Performance figures from Google | Tested against a mock |
@@ -30,7 +30,7 @@
 | Rules for danger, health, legal, refund and spam in English, Hinglish and Hindi | Tested |
 | Reading by Claude, with a second reading when in doubt | Tested with a scripted model, and measured with the real one |
 | Decision and risk level set by code from a written policy | Tested |
-| Reply drafts, with checks for claims, privacy, brand and repeats | Tested |
+| Reply drafts with the phone number of the location, and checks for claims, privacy, brand, tone and repeats | Tested |
 | Weekly summary | Tested |
 | Reading reviews from Google | Tested against a mock |
 
@@ -38,7 +38,7 @@
 
 | Feature | Status |
 |---|---|
-| Four-week schedule from offers, closed days and holiday hours | Tested |
+| Four-week schedule from offers, closed days and holiday hours, with news posted some days ahead | Tested |
 | Text by Claude, facts filled in by code | Tested |
 | Incomplete, changed or withdrawn offers, and offers that give orders to an AI | Tested |
 | Photos for posts | Not built |

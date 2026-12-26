@@ -193,6 +193,12 @@ function Score({ row, formula }: { row: Listing; formula: Formula }) {
   return (
     <section className="px-5 py-5" aria-label="Completeness score">
       <h3>Completeness score: {row.score} out of 100</h3>
+      {row.capped_by && (
+        <p className="mt-0.5 max-w-prose font-medium">
+          Held at {row.score} because of a serious fault: {issueName(row.capped_by).toLowerCase()}. The points below still count once it
+          is fixed.
+        </p>
+      )}
       <p className="mt-0.5 max-w-prose text-muted">
         Points earned divided by points that apply. A detail that is present but wrong earns half. This is our own formula, not an
         industry standard.

@@ -2,7 +2,8 @@
 
 from datetime import date
 
-from localops.domain.models import FieldComparison, Listing, ListingScore, Location
+from localops.domain.enums import Severity
+from localops.domain.models import FieldComparison, Finding, Listing, ListingScore, Location
 from localops.settings import load_config
 
 CREDIT = {"same": 1.0, "equivalent": 1.0, "different": 0.5, "missing": 0.0}
@@ -47,3 +48,12 @@ def score_listing(
         components=components,
         comparison=comparison,
     )
+
+
+def cap_score(score: ListingScore, findings: list[Finding]) -> ListingScore:
+    """Holds the score down while a serious fault is open. The points stay as they were."""
+    cap = load_config("scoring")["serious_fault_cap"]
+    serious = next((f.issue_type for f in findings if f.severity == Severity.HIGH), None)
+    if serious is None or score.score <= cap:
+        return score
+    return score.model_copy(update={"score": cap, "capped_by": serious})

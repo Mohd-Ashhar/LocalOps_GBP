@@ -105,7 +105,7 @@ def _listing_files(session: Session, runs: list[uuid.UUID]) -> dict[str, Rows]:
     findings = _rows_of(session, AuditFinding, runs)
     findings.sort(key=lambda f: (list(Severity).index(Severity(f.severity)), f.location_id, f.issue_type))
     scores = _rows_of(session, ListingScoreRow, runs, ListingScoreRow.listing_id)
-    components = CONTRACTS["listing_scores.csv"][5:]
+    components = CONTRACTS["listing_scores.csv"][6:]
     columns = CONTRACTS["listing_audit.csv"]
     return {
         "listing_audit.csv": [{column: getattr(f, column) for column in columns} for f in findings],
@@ -116,6 +116,7 @@ def _listing_files(session: Session, runs: list[uuid.UUID]) -> dict[str, Rows]:
                 "score": s.score,
                 "points_earned": _number(s.earned),
                 "points_applicable": _number(s.applicable),
+                "capped_by": s.capped_by,
                 **{name: _number(s.components.get(name)) for name in components},
             }
             for s in scores

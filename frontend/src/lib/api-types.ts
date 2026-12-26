@@ -1598,6 +1598,8 @@ export interface components {
             match_reason: string;
             /** Score */
             score: number | null;
+            /** Capped By */
+            capped_by: string | null;
             /** Components */
             components: {
                 [key: string]: number | null;

@@ -456,6 +456,7 @@ class ListingOut(Out):
     match: str
     match_reason: str
     score: int | None
+    capped_by: str | None  # the issue type of the serious fault that holds the score down
     components: dict[str, float | None]
     comparison: list[FieldComparison]
     findings: list[FindingOut]

@@ -9,7 +9,7 @@ from localops.domain.models import Location, Review
 from localops.reviews.classify import Analysis
 from localops.settings import INDIA
 
-MIN_FOR_TREND = 3
+MIN_FOR_TREND = 5  # with fewer, one angry customer is enough to turn the trend
 MIN_CHANGE = 0.3
 
 

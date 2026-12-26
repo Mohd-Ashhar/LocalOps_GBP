@@ -11,6 +11,8 @@ For each item, return a problem only when a careful account manager would need t
 - **medical**: promises a clinical result. For a reply from a healthcare client, also anything that accepts the reviewer was there or was seen: that they waited, noticed something, paid, had something explained, were helped, or that it went well, in any language. General statements such as "we know waiting is frustrating" and thanks for their words are fine
 - **mismatch**: does not fit what the reviewer said, or sounds pleased about a complaint
 
+Some things in replies are always fine. "We take this seriously", or the same thing in other words or another language, is a courtesy and not a claim. So is asking someone to call or to speak privately. A phone number in a reply was filled in by code from the client's record: ignore it. What remains a claim is anything about how the team treats feedback in general, how urgent it is to them, or what they have done or will do.
+
 Friendly wording, ordinary thanks, general invitations and mild descriptive language are fine. Do not report matters of taste. Judge each item only against its own `source` or `review`, never against another item. If your note would say that something is acceptable, the item is ok. Most items should have no problem.
 
 Return one entry for every item, in order, with its `id`. Use `ok: true` with null fields when there is no problem. Otherwise use `ok: false`, the kind, and one short sentence saying what to change.

@@ -18,7 +18,7 @@ from localops.domain.models import Client, Location, Offer, OfferSpec
 from localops.domain.plain_text import PlainText
 from localops.listings.normalize import phone_digits, read_hours, read_special_hours
 from localops.llm.gateway import CallContext, Gateway, LlmFailure
-from localops.reviews.reply import reply_to_check
+from localops.reviews.reply import reply_to_check, shared_phones
 from localops.validation.meaning import (
     NOT_CHECKED,
     check_meaning,
@@ -123,8 +123,10 @@ def check_with_code(
     if isinstance(payload, FixPayload):
         problems = _check_fix(payload, item)
     elif isinstance(payload, ReplyPayload):
-        problems = check_reply(payload.text, client, item.context["theme"], item.context["decision"])
-        shared = [(item.context["author"].split() or [""])[0]]
+        place = Location.model_validate(session.get_one(LocationRow, item.location_id))
+        problems = check_reply(payload.text, client, item.context["theme"], item.context["decision"], place)
+        rows = session.scalars(select(LocationRow).where(LocationRow.client_id == item.client_id))
+        shared = [(item.context["author"].split() or [""])[0], *shared_phones(map(Location.model_validate, rows))]
         types = [WorkItemType.REVIEW_REPLY]
     else:
         facts = PostFacts(session, item)

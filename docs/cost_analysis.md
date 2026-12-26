@@ -1,21 +1,21 @@
 # Cost analysis
 
-## One full run costs about $0.22
+## One full run costs about $0.20
 
 A full run covers three clients, 300 reviews, 128 replies and 94 posts. These figures were measured on the run that produced the files in `outputs/`.
 
 | Task | Model | Calls | Tokens in, per call | Tokens out, per call | Cost |
 |---|---|---:|---:|---:|---:|
-| Write posts | Sonnet 5.6 | 24 | 2,400 | 590 | $0.188 |
-| Write replies | Haiku 5.5 | 41 | 1,600 | 540 | $0.013 |
-| Check meaning | Haiku 5.5 | 63 | 1,700 | 140 | $0.009 |
+| Write posts | Sonnet 5.6 | 22 | 2,600 | 550 | $0.171 |
+| Write replies | Haiku 5.5 | 44 | 1,990 | 680 | $0.020 |
+| Check meaning | Haiku 5.5 | 65 | 1,800 | 120 | $0.008 |
 | Read reviews, with second opinions | Haiku 5.5 | about 34 | 2,700 | 170 | $0.006 |
 | Read offers | Haiku 5.5 | 7 | 750 | 60 | under $0.001 |
-| **Total** | | **about 169** | | | **$0.22** |
+| **Total** | | **about 172** | | | **$0.20** |
 
-The final run reused readings that were saved minutes earlier, so its own total was $0.21. The reading row is what those readings cost per call during evaluation, applied to the 31 distinct texts.
+The final run reused readings that were saved earlier, so its own total was just under $0.20. The reading row is what those readings cost per call during evaluation, applied to the 31 distinct texts.
 
-By client: Harbor Coffee $0.099, Nova Dental $0.069, Atlas Luggage $0.042. That is under one cent per location for four weeks of posts and every waiting reply.
+By client: Harbor Coffee $0.091, Nova Dental $0.060, Atlas Luggage $0.049. That is under one cent per location for four weeks of posts and every waiting reply.
 
 Prices per million tokens, checked on 10 December 2026: Haiku 5.5 costs $0.10 in and $0.50 out. Sonnet 5.6 costs $2 in and $10 out.
 
@@ -28,16 +28,16 @@ Prices per million tokens, checked on 10 December 2026: Haiku 5.5 costs $0.10 in
 
 ## Why the posts use Sonnet
 
-Posts are 87% of the cost, so this is the one choice worth questioning.
+Posts are 83% of the cost, so this is the one choice worth questioning.
 
 | Posts written by | Cost of a full run | Quality |
 |---|---:|---|
 | Haiku 5.5 | about $0.055 | Passes every check. Reads stiffly when an offer has only one line of facts, as with the 24 whitening posts |
-| Sonnet 5.6 | about $0.22 | Passes every check. Reads more naturally, and scenes fit the offer |
+| Sonnet 5.6 | about $0.20 | Passes every check. Reads more naturally, and scenes fit the offer |
 
-Posts are public and long-lived, so 16 cents for better text is a fair price. For replies the two models were close, and Sonnet cost 7 to 13 times more per call, so Haiku writes them. To switch, change `write_posts` in [models.yaml](../backend/config/models.yaml).
+Posts are public and long-lived, so 15 cents for better text is a fair price. For replies the two models were close, and Sonnet cost 7 to 13 times more per call, so Haiku writes them. To switch, change `write_posts` in [models.yaml](../backend/config/models.yaml).
 
-The Batch API would halve the price of tokens, but answers can take up to 24 hours. It would save about 11 cents a run, so it is not used.
+The Batch API would halve the price of tokens, but answers can take up to 24 hours. It would save about 10 cents a run, so it is not used.
 
 ## Limits on spending
 
@@ -46,7 +46,7 @@ The Batch API would halve the price of tokens, but answers can take up to 24 hou
 | `run_budget_usd` | $0.50 | One run for one client |
 | `total_budget_usd` | $1.00 | Every run and evaluation, ever |
 
-No new call starts once a limit is reached, and the remaining items go to a person. The total is a testing limit, so **raise it before regular use.** Building, testing and trying out the system has used $0.58 of it by 26 December 2026, in 1,054 calls: $0.34 for posts, $0.16 for evaluation and $0.08 for replies. Less than one cent for earlier live checks on a copy of the database is not in this ledger.
+No new call starts once a limit is reached, and the remaining items go to a person. The total is a testing limit, so **raise it before regular use.** Building, testing and trying out the system has used $0.88 of it by 26 December 2026, in 1,473 calls: $0.58 for posts, $0.16 for evaluation and $0.14 for replies. That leaves too little for another full run. Less than one cent for earlier live checks on a copy of the database is not in this ledger.
 
 **The checks after an edit cost almost nothing.** The 23 most recent checks for meaning cost $0.0021 together. A person who edits 50 texts a week adds about one cent.
 

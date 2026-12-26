@@ -1,9 +1,10 @@
-from datetime import date
+from datetime import date, timedelta
 
 import pytest
 
+from localops.content.facts import check_post_date
 from localops.content.offers import expected_special_hours, parse_offer
-from localops.content.schedule import build_plan, validity_text
+from localops.content.schedule import build_plan, posting_days, validity_text
 from localops.domain.enums import OfferKind
 from localops.listings.match import match_all
 from tests.factories import AS_OF, HOURS, listing, location, offer, other_location
@@ -105,7 +106,7 @@ def test_an_event_on_a_closed_day_is_left_out_and_raised_with_the_client():
     )
     result = plan([event], [sunday_closed])
     (slot,) = result.slots
-    assert slot.post_date == date(2027, 1, 9)
+    assert slot.post_date == date(2027, 1, 4)  # five days before it starts, not on the day
     assert "Sunday 10 January" in slot.needs_confirmation
     assert "event on a closed day" in {a.topic for a in result.advisories}
     assert validity_text(parse_offer(event), sunday_closed, {}) == "Saturday 9 January"
@@ -198,8 +199,40 @@ def test_special_hours_open_a_day_that_is_normally_closed():
         start_date=date(2027, 1, 1),
         end_date=date(2027, 1, 1),
     )
-    (slot,) = plan([notice], [fridays_off]).slots
-    assert slot.post_date == date(2027, 1, 1)
+    result = plan([notice], [fridays_off])
+    (slot,) = result.slots
+    assert (slot.post_date, slot.week) == (date(2026, 12, 29), 1)  # customers need to know before they set out
+    assert "no_open_day" not in {e.reason_code for e in result.exclusions}
+    (spec,) = [parse_offer(notice)]
+    special = {date(2027, 1, 1): "10:00-14:00"}
+    allowed = posting_days(spec, fridays_off, special)
+    assert allowed == [date(2026, 12, 29), date(2026, 12, 30), date(2026, 12, 31), date(2027, 1, 1)]
+    assert check_post_date(date(2026, 12, 30), spec, fridays_off, special) == []
+    assert check_post_date(date(2026, 12, 28), spec, fridays_off, special)  # too early
+    assert check_post_date(date(2027, 1, 2), spec, fridays_off, special)  # too late
+
+
+def event_on(first, last):
+    return offer(title="Bread camp", details="Free tasting, walk-ins welcome.", start_date=first, end_date=last)
+
+
+def test_an_event_that_starts_too_soon_to_announce_is_posted_on_its_own_days():
+    (slot,) = plan([event_on(AS_OF, AS_OF)]).slots
+    assert slot.post_date == AS_OF
+
+
+def test_a_long_event_is_announced_once_and_then_posted_each_later_week():
+    result = plan([event_on(date(2027, 1, 7), date(2027, 1, 20))])
+    assert [slot.post_date for slot in result.slots][0] == date(2027, 1, 2)
+    assert [slot.week for slot in result.slots] == [2, 4]
+    assert len({slot.post_date for slot in result.slots}) == len(result.slots)
+
+
+def test_an_event_just_after_the_plan_is_announced_inside_it():
+    last = AS_OF + timedelta(days=27)
+    (slot,) = plan([event_on(last + timedelta(days=2), last + timedelta(days=3))]).slots
+    assert last - timedelta(days=3) <= slot.post_date <= last
+    assert slot.week == 4
 
 
 def test_a_client_with_only_closed_locations_gets_no_posts():

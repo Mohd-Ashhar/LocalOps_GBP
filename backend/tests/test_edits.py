@@ -236,7 +236,7 @@ def test_a_version_says_what_checked_it(world):
         ours, theirs = session.scalars(select(WorkItemVersion).filter_by(work_item_id=item).order_by("version_no"))
     for version in (ours, theirs):
         assert version.checked_with["model"] == "claude-haiku-5-5"
-        assert version.checked_with["prompt"].startswith("check_meaning.v1+")
+        assert version.checked_with["prompt"].startswith("check_meaning.v2+")
     # A draft from a run and an edit of it are judged by the same rules, and the version can prove it.
     assert [ours.checked_with[part] for part in ("rules", "facts")] == [
         theirs.checked_with[part] for part in ("rules", "facts")
@@ -251,7 +251,7 @@ def test_new_rules_make_an_earlier_check_outdated(world, claude, monkeypatch, ch
     elif change == "healthcare":
         monkeypatch.setitem(load_config("brands"), "T1", {"healthcare": True, "business_type": "clinic"})
     else:
-        monkeypatch.setattr("localops.validation.meaning.PROMPT", "draft_reply.v1")
+        monkeypatch.setattr("localops.validation.meaning.PROMPT", "draft_reply.v2")
     now = client.get(f"/api/v1/work-items/{item}").json()
     assert now["item"]["outdated"] and now["blocked"] and not now["item"]["bulk_ok"]
     (listed,) = [row for row in client.get("/api/v1/work-items").json()["items"] if row["id"] == item]
