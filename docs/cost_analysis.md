@@ -46,10 +46,12 @@ The Batch API would halve the price of tokens, but answers can take up to 24 hou
 | `run_budget_usd` | $0.50 | One run for one client |
 | `total_budget_usd` | $1.00 | Every run and evaluation, ever |
 
-No new call starts once a limit is reached, and the remaining items go to a person. The total is a testing limit, so **raise it before regular use.** Building and testing the system has used $0.52 of it, including four full runs, every evaluation, and less than one cent for live checks on a copy of the database, which this ledger does not show.
+No new call starts once a limit is reached, and the remaining items go to a person. The total is a testing limit, so **raise it before regular use.** Building, testing and trying out the system has used $0.58 of it by 26 December 2026, in 1,054 calls: $0.34 for posts, $0.16 for evaluation and $0.08 for replies. Less than one cent for earlier live checks on a copy of the database is not in this ledger.
+
+**The checks after an edit cost almost nothing.** The 23 most recent checks for meaning cost $0.0021 together. A person who edits 50 texts a week adds about one cent.
 
 ## How cost is tracked
 
-Every call, including failed ones, is saved with its token counts as reported by the API. Code multiplies them by the prices in the configuration. Claude is never asked what something cost. The Operations page shows the total by workflow, task, model, client and day, with the cost per reply and per post and the share of calls that failed, were repeated or were rewrites. Calls made before the upgrade have no record of repeats and rewrites, so they are left out of those two shares. `localops run` prints the total for that run.
+Every call, including failed ones, is saved with its token counts as reported by the API. Code multiplies them by the prices in the configuration. Claude is never asked what something cost. The Operations page shows the total by workflow, task, model, client and day, with the cost per reply and per post, the time calls take, and the share of calls that failed, were repeated or were rewrites. Calls made before the upgrade have no record of repeats and rewrites, so they are left out of those two shares. `localops run` prints the total for that run.
 
 This is our estimate. Anthropic's invoice is the final figure.

@@ -33,7 +33,18 @@ The two misses:
 - **C-12,** a plug for a competitor. The reader was never told which business was being reviewed, so it could not know that the praised one was a rival. It now gets the business name and type. The definition of a competitor plug was tightened as well, after a separate probe of 13 invented cases showed a false alarm.
 - **C-14,** a borderline complaint. The label says a person should check it, and the system called it safe. It was left alone, because tuning a rule to one example would only fit the test.
 
-After the fix, all 8 fakes are found and the gate passes. One new miss appeared: C-54, a review with only emojis, now goes to a person when the label says it is safe. That is the cautious direction. The hardening work after `v1.0-submission` changed none of the 300 review decisions and left this score as it was.
+After the fix, all 8 fakes are found and the gate passes. One new miss appeared: C-54, a review with only emojis, now goes to a person when the label says it is safe. That is the cautious direction. The work after `v1.0-submission` changed none of the 300 review decisions and left this score as it was. That was checked again on 26 December 2026, with the saved answers of Claude, so it shows that our code did not change a decision.
+
+By decision, first contact against today:
+
+| Decision | Reviews | Found at first | Found today | Correct when chosen, at first | Correct when chosen, today |
+|---|---:|---:|---:|---:|---:|
+| `escalate_now` | 20 | 20 (100%) | 20 (100%) | 20 of 20 | 20 of 20 |
+| `flag_fake` | 8 | 7 (88%) | 8 (100%) | 7 of 7 | 8 of 8 |
+| `needs_human` | 12 | 11 (92%) | 11 (92%) | 11 of 12 | 11 of 12 |
+| `auto_approve` | 21 | 21 (100%) | 20 (95%) | 21 of 22 | 20 of 21 |
+
+On the 30 practice texts, every decision is found every time. The Evaluation page shows these figures for each run.
 
 ### What reading the text found
 
@@ -84,6 +95,29 @@ A gate that fails is reported as failed. The limits are in [evaluation.yaml](../
 - Prompts contain no text from the dataset.
 - Review IDs, listing IDs, author names and reply status never go to Claude.
 - The answer cache holds Claude's own answers, never labels.
+
+## Safety rules and the tests that hold them
+
+The suites above measure how good the decisions are. These rules must simply never break, so automatic tests hold them, with a scripted model and invented clients. They run on every push.
+
+| Rule | Held by |
+|---|---|
+| Every edited reply and post is read again, in full | `test_edits`: `an_edit_is_read_for_meaning`, `an_edited_post_is_checked_against_its_offer` |
+| A person cannot add an unsupported claim or confirm a patient | `test_validation`: `nothing_is_promised`, `medical_promises_are_blocked_for_healthcare_only`, `healthcare_replies_never_confirm_a_patient` |
+| A timeout or a strange answer from Claude is never a pass | `test_edits`: `a_failed_check_is_never_a_pass`. `test_validation`: `only_one_clear_answer_counts_as_a_pass`, `answers_that_cannot_be_matched_to_the_texts_clear_none_of_them` |
+| A result counts for its own version only, also when two people edit | `test_edits`: `a_result_belongs_to_the_text_it_was_made_for`. `test_security`: `a_check_gives_its_result_once_and_cannot_touch_the_words` |
+| New rules or facts make an old result outdated | `test_edits`: `new_rules_make_an_earlier_check_outdated`, `a_post_is_outdated_when_the_facts_around_it_change` |
+| `pending`, `failed` and `not_checked` cannot be approved | `test_permissions`: `only_a_text_that_passed_or_was_accepted_is_ready`. `test_edits`: `nobody_can_approve_while_the_check_is_running` |
+| Bulk approval is no way around it | `test_edits`: `unchecked_text_is_never_approved_in_bulk` |
+| Only an admin accepts unchecked text, with a reason and an audit record | `test_edits`: `nobody_else_can_accept_it`, `accepting_is_in_the_audit_log`, `accepting_covers_one_version_only` |
+| Nobody reaches another client's data | `test_api`: `every_route_refuses_the_wrong_client` |
+| Guessing passwords is limited, and cannot lock a colleague out | `test_security`: `many_networks_cannot_guess_one_password`, `a_stranger_cannot_lock_a_colleague_out` |
+| A retry makes no second item and replaces no edit | `test_failures`: `resuming_makes_no_second_item_and_keeps_what_a_person_wrote_meanwhile`. `test_edits`: `a_run_never_replaces_an_edit_that_is_being_checked` |
+| Instructions in a review or an offer have no effect | `test_reviews`: `instructions_in_a_review_change_nothing_even_if_the_model_obeys`. `test_runs`: `an_offer_that_speaks_to_an_ai_never_reaches_it` |
+
+The names leave out the `test_` in front. The files are in [backend/tests](../backend/tests).
+
+**What these tests cannot show** is how often the real check for meaning is right. We asked it a second time about 16 drafts that had passed, and it objected to 3. See [Limits of the AI check](known_limitations.md#limits-of-the-ai-check).
 
 ## Comparing models
 

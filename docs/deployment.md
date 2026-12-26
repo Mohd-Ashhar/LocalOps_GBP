@@ -49,6 +49,30 @@ cd frontend && npm ci && npm run dev
 
 Start the last three in separate terminals. If the Docker web app is already running, stop it first, because both use port 3000.
 
+## Reading the logs
+
+The API and the worker write one JSON line per event. Every answer of the API carries its request ID in the `X-Request-ID` header. The lines that start and end a run name its run ID.
+
+```bash
+docker compose logs -f --no-log-prefix api worker                                       # follow everything
+docker compose logs --no-log-prefix api worker | grep '"level": "error"'                # unexpected errors
+docker compose logs --no-log-prefix api worker | grep run_ended                         # finished runs, with their IDs
+docker compose logs --no-log-prefix api worker | grep RUN_OR_REQUEST_ID                 # one run or request
+docker compose logs --no-log-prefix api worker | grep '"state": "not_checked"'          # texts Claude could not read
+```
+
+| Event | Written when |
+|---|---|
+| `request`, `request_failed` | A request was answered, or failed unexpectedly |
+| `decision` | Someone edited, approved, rejected, accepted or published something |
+| `text_checked` | A check ended, with its state and the kinds of problem |
+| `ai_call` | Claude answered or failed, with tokens, cost and time |
+| `run_requested`, `run_started`, `run_ended`, `run_resumed`, `run_taken_over` | A run changed its state |
+| `step_started`, `step_ended`, `step_retry`, `step_error` | A step of a run |
+| `ingested` | The source data was copied |
+
+Docker keeps the logs until the container is replaced. For real use, send them to a place that keeps them and warns someone about errors.
+
 ## When something goes wrong
 
 | You see | Do this |
@@ -58,6 +82,8 @@ Start the last three in separate terminals. If the Docker web app is already run
 | A run is "Partial" | Open it in Operations to see which steps failed, then press Resume |
 | "A run is already in progress" | Wait for it, or cancel it in Operations. If a worker died, the next one to start takes over within two minutes |
 | The run reached its budget | Raise `run_budget_usd` in `models.yaml`, or pass `--budget`, then resume. If the whole system reached its total, raise `total_budget_usd` instead |
+| "Not checked by AI" on many items | Look for `ai_call` lines with an `error` in the logs. Once Claude answers again, press "Check again" on each item |
+| "The rules have changed since this text was checked" | Expected after a change of a brand rule, an offer, the check prompt or its model. Press "Check again" |
 | A browser test says the browser is missing | `npx playwright install chromium` |
 
 Back up with `docker compose exec db pg_dump -U localops localops > backup.sql`. Everything except human decisions can be rebuilt from the source and a new run, so the decisions are what the backup protects.

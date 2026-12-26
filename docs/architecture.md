@@ -43,7 +43,7 @@ A step does its slow work first, then saves everything in one transaction, so a 
 
 The worker holds a two-minute lease on its run and keeps renewing it. If the worker dies, another one takes over. Each lease names its owner, and every save checks that name first. A worker that was only asleep, and was replaced, finds out and saves nothing. A step that stops the worker three times is marked failed, so it cannot hold up the rest.
 
-A later run never overwrites work that a person has touched. A failed or worse draft never replaces a clean one while the facts behind it are the same.
+A later run never overwrites work that a person has touched, including an edit that is still being checked. A failed or worse draft never replaces a clean one while the facts behind it are the same.
 
 ## Matching listings to locations
 
@@ -64,7 +64,7 @@ Listing IDs are never used, even though they look meaningful. Name, address, pho
 stateDiagram-v2
   [*] --> Waiting: proposed and checked
   [*] --> Escalated: serious reviews start here
-  Waiting --> Waiting: edit, checked again
+  Waiting --> Waiting: edit, then checked
   Waiting --> Question: ask
   Question --> Waiting: answer
   Waiting --> Approved
@@ -77,10 +77,50 @@ stateDiagram-v2
 
 Approved and rejected items can be reopened with a reason. They return to the status they had before the decision, so reopening cannot be used to skip an escalation. If a later run stops proposing an item, it is closed as no longer needed.
 
-Every edit makes a new version. Old versions are never changed, so the AI's words stay beside a person's. An edited text goes through the code checks and the AI check for meaning again. If that check cannot run, the item says "Not checked" and cannot be approved until the check passes, or a permitted person accepts the text with a reason. For a dental client or an escalated item, that is an admin. If two people edit the same item, the second save is refused and that person sees the newer version.
+Every edit makes a new version. Old versions are never changed, so the AI's words stay beside a person's. If two people edit the same item, the second save is refused and that person sees the newer version.
+
+## The check behind every approval
+
+Each version of a reply or post carries its own result. **Only a version that passed can be approved, one by one or in bulk,** and publishing asks again.
+
+```mermaid
+stateDiagram-v2
+  [*] --> pending: the words are saved first
+  pending --> passed: rules in code, then Claude, found nothing
+  pending --> failed: a problem was found
+  pending --> not_checked: Claude could not answer
+```
+
+| State | What a person can do |
+|---|---|
+| `pending` | Wait. If the check was interrupted, "Check again" finishes it |
+| `passed` | Approve |
+| `failed` | Edit the text. Nobody can approve it as it is, not even an admin |
+| `not_checked` | "Check again", or an admin accepts this one version with a reason |
+
+- **The words are saved before the check starts.** If the server stops halfway, the edit is still there, and still blocked.
+- **A result stays with the version it was made for.** It can be written once. The database refuses a second result and any change to the words. An edit starts again at `pending`.
+- **A result can go out of date.** The version records the model, the prompt, and a fingerprint of the brand rules and of the review or offer it was compared with. If one of them has changed since, the text counts as outdated and has to be checked again. Accepting it does not outlive the rules either.
+- **Only one clear answer from Claude counts as a pass.** No answer, two answers, an answer about another text, or an "ok" that also names a problem does not.
+- **An admin's acceptance** is written to the item's history and to the audit log, with the person, time, version and reason.
+
+A temporary failure is retried first, as [AI workflows](ai_workflows.md#calling-claude) describes. Listing fixes hold no free text for the public, so code alone checks them.
 
 ## After approval
 
 Approving sends nothing. The item page shows the exact request that would go to Google. "Publish (simulated)" is a second action that records the request and marks the item as published. There is no Google client in the code. A test fails if any module imports a general HTTP or Google library.
 
 [Connecting the real Google API](api_integration.md) describes what a real publisher needs.
+
+## Seeing what happens
+
+| Question | Where to look |
+|---|---|
+| Did the run work, how long did it take, which step is slow? | Operations: state, duration, time per kind of step, retries, errors |
+| What does Claude cost, and is it slow? | Operations: tokens and cost per task, the average time, and the time 95% of calls stay within |
+| Are the drafts any good? | "What people did with the drafts": written, waiting, approved unchanged, edited, rejected, time to approval, what the checks stopped most often, and how escalations ended |
+| What exactly happened to this item or request? | The logs, by ID. See [Deployment](deployment.md#reading-the-logs) |
+
+Every figure is counted by SQL from the application's own tables. Claude is never asked for one.
+
+The API and the worker write one JSON line per event: ingestion, runs, steps and retries, AI calls, checks, decisions, simulated publishing and failed requests. `request_id` and `run_id` tie the lines together. An event can only carry the fields listed in [logs.py](../backend/localops/logs.py), such as IDs, states, counts and times, so a review or a name cannot get in by accident. A decision is reported only after it is saved.

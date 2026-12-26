@@ -31,8 +31,8 @@ erDiagram
 ## Choices worth knowing
 
 - **One approval model.** Listing fixes, replies, posts and hours notices are all `work_items`, so they share one queue, one history and one set of rules.
-- **Text lives in versions.** `work_items` holds the status and evidence. `work_item_versions` holds the text and its check results, and is only added to. (`work_item_id`, `version_no`) is unique.
-- **History cannot be changed.** Triggers refuse every UPDATE and DELETE on `work_item_versions`, `work_item_events` and `audit_events`. A migration that has to correct old rows must switch the trigger `keep_history` off by name.
+- **Text lives in versions.** `work_items` holds the status and evidence. `work_item_versions` holds the text, the state of its check (`validation`), the problems found, and what checked it (`checked_with`). Rows are only added. (`work_item_id`, `version_no`) is unique.
+- **History cannot be changed.** Triggers refuse every UPDATE and DELETE on `work_item_versions`, `work_item_events` and `audit_events`. The one exception is a version in the state `pending`: it receives its result once, and its words stay as they are. `pending` is the default, so a text that nobody checked can never look like one that passed. A migration that has to correct old rows must switch the trigger `keep_history` off by name.
 - **One active run per client,** and one worker per run. A unique index guards the first, and `lease_owner` the second.
 - **Clients cannot mix.** Work and result rows carry `client_id`. Rows about a location point to it by (`client_id`, `location_id`) together, so the database itself refuses a row that names another client's location.
 - **The database checks the basics:** allowed statuses, ratings from 1 to 5, end dates on or after start dates.

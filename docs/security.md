@@ -12,10 +12,13 @@ Secrets live in `.env`, which git ignores, as it does every PDF, because the ass
 |---|---|
 | Viewer | Read their clients |
 | CSM | Edit, approve, reject, publish (simulated) and start runs for their clients |
-| Admin | Everything for all clients, decide on escalated items, see evaluation and settings |
+| Admin | Everything for all clients, decide on escalated items, accept a text that Claude could not check, see evaluation and settings |
+
+Nobody can approve a text that failed a check. A test holds the full table of roles, statuses and check results, so a change of rights cannot go unnoticed.
 
 - Every API route goes through one access check. A test calls every route as someone from another client and expects a refusal. Another client's item looks the same as one that does not exist.
 - Requests that change something are refused when they come from another website.
+- Text with hidden control characters and requests over 1 MB are refused with a clear message.
 - A content security policy lets the browser run only the scripts of LocalOps itself, so text that ends up in a page by mistake cannot act.
 
 **Sessions.** Passwords are hashed with Argon2. The session cookie is HTTP-only, and only a hash of its token is stored. A session ends after 12 hours, after two hours without use, on sign-out, or when someone ends it. A person can sign out everywhere, and an admin can end anyone's sessions. A new password ends every other session.
@@ -29,11 +32,11 @@ Secrets live in `.env`, which git ignores, as it does every PDF, because the ass
 | Anyone else, from one network, for any email | 30 |
 | Anyone else, for one email, from any network | 50 |
 
-So a stranger who keeps guessing is stopped, and the real person can still sign in from their usual browser. An unknown email gets the same answer as a wrong password. The web server's own address is what the API sees, unless `FORWARDED_ALLOW_IPS` names it as a trusted proxy. Set it as described in [Deployment](deployment.md#somewhere-else).
+So a stranger who keeps guessing is stopped, and the real person can still sign in from their usual browser. The answer says how long to wait. An unknown email gets the same answer as a wrong password. The web server's own address is what the API sees, unless `FORWARDED_ALLOW_IPS` names it as a trusted proxy. Set it as described in [Deployment](deployment.md#somewhere-else).
 
-## Untrusted review text
+## Text that tries to give orders
 
-A review is written by a stranger and may contain instructions. These protections stack up:
+**Reviews.** A review is written by a stranger and may contain instructions. These protections stack up:
 
 1. The text is sent as marked data, separate from the instructions, and cannot close its own block.
 2. Claude has no tools, and its answer must fit a fixed structure.
@@ -41,6 +44,12 @@ A review is written by a stranger and may contain instructions. These protection
 4. Claude cannot lower a risk level set by a strong rule.
 5. Code checks every reply before a person sees it.
 6. A person approves everything, and publishing is a separate step.
+
+**Offers.** The wording of an offer goes into posts word for word. An offer that contains instructions for an AI is never sent to Claude and gets no posts. It becomes a question for the client.
+
+**Edited replies and posts.** A text could tell the checker that it is fine. The same patterns stop it in code, before Claude reads it.
+
+These patterns know common English phrases only, so they are one layer. The fixed answer structure, the missing tools and the person who approves do not depend on them.
 
 The web app shows review text as plain text. In CSV files downloaded from the web app, a cell that starts with `=` or a similar sign is escaped, so it cannot run as a formula in Excel. Files from `localops export` hold the exact text.
 
@@ -53,13 +62,15 @@ The web app shows review text as plain text. In CSV files downloaded from the we
 | Internal escalation contacts | Shown to CSMs and admins only. A check blocks any reply that contains one |
 | Credentials | Never sent to Claude or logged |
 
+The logs hold IDs, states, counts and times. An unexpected error is logged by its type and place in the code, because its message could repeat a review. Tests search what a full run sends to Claude, and what it writes to the logs, for names, contacts, private text and secrets.
+
 For a dental client, a reply that confirms someone is a patient is a privacy problem by itself. Nova Dental's replies are checked for that wording.
 
 ## Audit trail
 
-Every decision records who, when, which version and why. Sign-ins, sign-outs, wrong passwords, new passwords, runs, downloads and refused access are recorded as well. When someone asks for another client's data, they see the same answer as for something that does not exist, and the trail notes the attempt.
+Every decision records who, when, which version and why. Sign-ins, sign-outs, wrong passwords, new passwords, runs, downloads, refused access and every text that an admin accepted unchecked are recorded as well. When someone asks for another client's data, they see the same answer as for something that does not exist, and the trail notes the attempt.
 
-The application only adds to this history, and the database refuses any change to `work_item_versions`, `work_item_events` and `audit_events`. The owner of the database can still switch that protection off, so keep that login apart from the one the application uses, and copy the trail to a separate place if it has to stand up as evidence.
+The application only adds to this history, and the database refuses any change to `work_item_versions`, `work_item_events` and `audit_events`. There is one exception: a version that waits for its check may receive the result, once. The owner of the database can still switch that protection off, so keep that login apart from the one the application uses, and copy the trail to a separate place if it has to stand up as evidence.
 
 Network addresses are stored as a hash. That keeps them out of sight, but it does not make them anonymous, because there are few enough addresses to try them all.
 

@@ -95,3 +95,33 @@ Found by hand while verifying, and fixed:
 - When the budget ran out exactly at the check for meaning, the run said only that the check did not run. Resume then
   gave it no more money, so it would have stopped at the same place again. The run now names the budget, and Resume
   raises it.
+
+## Second round: production readiness
+
+A second audit, on 26 December 2026, looked at what still stood between this system and real use. It found twelve gaps. Three of them, 28 to 30, let a text pass without a sound check.
+
+| # | Issue | Where | Sev | Why it matters | Fix | Accepted when | Status |
+|---|---|---|---|---|---|---|---|
+| 28 | An answer such as "ok, but remove the promise" counted as a pass, and so did two answers for one text | `validation/meaning.py` | C | Claude saw the problem and the text was approved anyway | Only one clear answer per text is a pass. A named problem always counts | Contradictory, double, missing and foreign answers never pass | Done |
+| 29 | A check stayed valid after the banned phrases, the healthcare setting, the prompt or the offer had changed | `approvals/actions.py` | C | A text could be approved under rules it was never checked against | Every version keeps a fingerprint of its rules and facts. If they differ, the text has to be checked again | A changed rule blocks approval and publishing | Done |
+| 30 | An edited text could tell the checker that it is fine | `validation/text.py` | H | The check could be talked into a pass | Such wording is stopped in code, before Claude reads it | The text is refused without a call to Claude | Done |
+| 31 | The state of a check was worked out from its problems, and an edit was lost if the server stopped during the check | `work_item_versions`, migration `0008` | H | Lost work, and no way to say "still being checked" | Four explicit states. The words are saved first, as `pending`, and the result is added once | An interrupted check loses no words and approves nothing | Done |
+| 32 | A version did not say what had checked it | `work_item_versions` | H | Nobody could trace a pass afterwards | Model, prompt, rules, facts and time are saved with the result. The history shows the model and the time | A version names its check | Done |
+| 33 | A CSM could accept an unchecked text, and the audit log did not show it | `approvals/actions.py` | H | The exception was easier than the rule | Admins only, for one version, with a reason and an audit record | Everyone else is refused | Done |
+| 34 | An offer could carry instructions for the AI into posts | `content/offers.py`, `content/schedule.py` | H | Its wording goes into posts word for word | Such an offer is never sent to Claude, gets no posts, and becomes a question for the client | Claude never sees it | Done |
+| 35 | A hidden control character caused a server error, and requests had no size limit | `api/app.py`, `domain/plain_text.py` | M | Easy to break, hard to understand | A clear refusal for both | 422 and 413 instead of 500 | Done |
+| 36 | Logs were a few plain lines from the worker | `logs.py` | H | A failure could not be followed | One JSON line per event with a fixed list of fields, tied by request and run | A run and a decision can be followed by ID, and no private text is found | Done |
+| 37 | No durations for runs and steps, only average times for AI calls | `routes/operations.py` | M | A slow step stayed unseen | Duration per run and kind of step, and the time 95% of calls stay within | The figures match the recorded times | Done |
+| 38 | The figures about drafts left out how many were written, are waiting, were stopped or were escalated | `approvals/analytics.py` | M | Only half of the story | More SQL over the same tables | They match an example counted by hand | Done |
+| 39 | The technical note and the limitations described the first version | `docs/` | L | A reader would plan with old facts | Rewritten, with a list of what blocks real use | Every named test, file and command exists | Done |
+
+Found while working on these, and fixed:
+
+- The database's own error message could repeat the text being saved, and the log printed it. Unexpected errors are now logged by type and place only.
+- The web server's own log wrote full addresses, which hold what someone searched for. It is switched off, because our `request` line says the rest.
+- A hidden character in a search or an address caused a server error too.
+- A resumed run kept its first start time, so its duration would have included the pause.
+
+Found by hand with the real model, and not fixed, because it is how the model works:
+
+- Asked again about 16 drafts that had passed, the check for meaning objected to 3. See [Limits of the AI check](known_limitations.md#limits-of-the-ai-check).

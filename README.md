@@ -45,7 +45,7 @@ To run one part only, add `--parts listings`, `reviews` or `content`.
 ## Test it
 
 ```bash
-sh scripts/check.sh                                          # lint and backend tests, about 20 seconds
+sh scripts/check.sh                                          # lint and backend tests, about 40 seconds
 cd frontend && npm ci && npx playwright install chromium     # once
 npm run build && npm run test:e2e                            # browser tests, about 45 seconds
 ```
@@ -82,7 +82,7 @@ evals/challenge/  the challenge reviews and labelling guide
 | [Cost analysis](docs/cost_analysis.md) | What a run costs, and why |
 | [Security](docs/security.md) | Access, personal data and untrusted text |
 | [Data retention](docs/data_retention.md) | What is kept, for how long, and how to remove it |
-| [Deployment](docs/deployment.md) | Running it elsewhere, and fixing common problems |
-| [Known limitations](docs/known_limitations.md) | What it does not do yet |
-| [Hardening register](docs/hardening.md) | What an audit of version 1.0 found, and what was done |
+| [Deployment](docs/deployment.md) | Running it elsewhere, reading the logs, and fixing common problems |
+| [Known limitations](docs/known_limitations.md) | What blocks real use, and what it does not do yet |
+| [Hardening register](docs/hardening.md) | What two audits found, and what was done |
 | [Source data discovery](docs/database/discovery_report.md) | What the source data contains |

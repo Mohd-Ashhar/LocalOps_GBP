@@ -13,6 +13,7 @@ What LocalOps keeps, for how long, and how to remove it. **Nothing is deleted au
 | Who decided what, and why | `work_item_events`, `audit_events` | They point to staff members, and hold hashed network addresses | 24 months |
 | People and their sessions | `users`, `sessions` | Names and email addresses of staff | Sessions: 30 days after they end |
 | Cost of each AI call | `llm_calls` | No. It holds IDs, token counts and cost, never text | No limit |
+| Logs | Docker, until the container is removed | They hold IDs of staff and items, never names or texts | 30 days |
 | Practice labels and results | the `eval` schema | Review text, without names | As long as the evaluation is used |
 | Backups | Where you store them | Everything above | 30 days |
 

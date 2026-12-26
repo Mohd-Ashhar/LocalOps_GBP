@@ -35,7 +35,7 @@
 |---|---|
 | Four-week schedule from offers, closed days and holiday hours | Tested |
 | Text by Claude, facts filled in by code | Tested |
-| Incomplete, changed or withdrawn offers | Tested |
+| Incomplete, changed or withdrawn offers, and offers that give orders to an AI | Tested |
 | Photos for posts | Not built |
 
 ## Approval
@@ -43,8 +43,10 @@
 | Feature | Status |
 |---|---|
 | Approve, edit, reject, ask, escalate, reopen, and approve many at once | Tested |
-| Every edit read by the AI check before approval | Tested |
-| "Not checked" blocks approval until someone resolves it | Tested |
+| Every edit read by the AI check before approval | Tested, and tried with the real model |
+| Only a version that passed can be approved, alone or in bulk | Tested |
+| A check counts as outdated when the rules or the offer change | Tested |
+| Accepting unchecked text: admins only, with a reason, in the audit log | Tested |
 | Versions, history and protection against two people editing at once | Tested |
 | Publishing to Google | **Simulated.** No request leaves the system |
 | Real publishing | Not built. Needs approval from Google and from each client. See [the plan](api_integration.md) |
@@ -56,10 +58,13 @@
 | Steps, retries, cancel, resume, and one worker per run | Tested |
 | Limits on spending, per run and in total | Tested |
 | Cost by workflow, task, model, client and day, and per reply or post | Tested. It is our estimate, not Anthropic's bill |
-| What people did with the drafts | Tested |
+| What people did with the drafts, what the checks stopped, how escalations ended | Tested |
+| How long runs, steps and AI calls take | Tested |
+| Logs, one JSON line per event, without names or texts | Tested |
+| A place that collects the logs | Not built. They stay with Docker |
 | Sign-in limits, sessions that can be ended, roles, client isolation | Tested |
 | History that the database refuses to change | Tested |
-| Checks on GitHub for every push | Tested. Every step passed on the first push of this branch |
+| Checks on GitHub for every push | Tested |
 | Backup and restore | Implemented, by hand |
 | Removing a client's data | Implemented, as [a script](data_retention.md#removing-a-client) |
 | Automatic deletion of old data, alerts, password reset by email | Not built |
