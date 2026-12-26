@@ -27,7 +27,7 @@ Haiku reads the reviews and drafts the replies. Sonnet writes only the posts, be
 | Decisions, 30 practice texts | 30 of 30, but these texts were seen during design |
 | Decisions, 61 new reviews | 59 of 61 on the first try. All 20 escalations found |
 | Decisions, 120 harder new reviews | 114 of the 115 it read, on the first try. All 42 escalations and 18 fakes found. 5 are unread, because my spending limit was reached. Claude wrote these texts and labels |
-| Replies and posts | 128 and 94, with 0 repeats. All posts pass. 2 replies that a person had decided break today's rules and stay blocked |
+| Replies and posts | 128 and 94, with 0 repeats. All posts pass. 1 reply that a person had rejected breaks today's rules and stays blocked |
 | Cost of one full run | About $0.20. Posts are 83% of it |
 
 ## What broke
