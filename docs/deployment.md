@@ -11,12 +11,15 @@ docker compose up -d --build
 | `db` | PostgreSQL 17 | 127.0.0.1:55432 |
 | `migrate` | Updates the tables, then stops | |
 | `api` | FastAPI | Only from the web app |
-| `worker` | Does the runs started in the web app | |
+| `worker` | Does the runs, publishes to Google, reads from Google once a day, and deletes old Google content | |
+| `mcp` | For AI assistants on this machine | http://127.0.0.1:8100/mcp |
 | `web` | Next.js | http://localhost:3000 |
 
 Ingest runs on your own machine with `uv run localops ingest`, because the source database only has an IPv6 address and Docker usually has no IPv6. With an IPv4 address for the source, such as a connection pooler, it can run anywhere.
 
-After you add or change `ANTHROPIC_API_KEY`, run `docker compose up -d` again so the containers receive it.
+**Before an update, back up the database** with the command [below](#when-something-goes-wrong). `migrate` then updates the tables.
+
+After you add or change `ANTHROPIC_API_KEY` or a `GOOGLE_` setting, run `docker compose up -d` again so the containers receive it.
 
 ## Somewhere else
 
@@ -31,6 +34,11 @@ The two images need a PostgreSQL 17 database and these settings:
 | `API_URL` | Web app. Where the API is. Read when it starts, so one image works everywhere |
 | `FORWARDED_ALLOW_IPS` | API. The addresses of the web app and of the proxy in front of it, separated by commas. The API then sees the real network of each visitor, which the sign-in limits need. The proxy has to add the visitor's address to `X-Forwarded-For`. Never use `*`, because a visitor could then choose an address |
 | `SESSION_HOURS`, `SESSION_IDLE_MINUTES` | API. How long a session lasts, 12 hours, and how long it may be left alone, 120 minutes |
+| `GOOGLE_MODE` | API, worker and MCP server. `off`, `mock` or `live` |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_TOKEN_KEY`, `GOOGLE_REDIRECT_URL` | API and worker only. See [Google Business Profile](google_business_profile.md#set-it-up-for-real) |
+| `WEB_URL` | API and MCP server. Where people open LocalOps, for the links that an assistant shows |
+| `MCP_URL` | API. The address of the MCP server, shown with a new access token |
+| `MCP_HOSTS` | MCP server. The host names it answers to, as a JSON list. Only this machine unless you set it |
 | `API_DOCS=true` | API. Shows a description of the API at `/api/v1/docs`. Off unless you set it |
 
 Run `alembic upgrade head` before starting a new version. Keep the API private and expose only the web app. Read [Security](security.md#before-real-use) first.
@@ -44,10 +52,11 @@ docker compose up -d db
 uv run alembic upgrade head
 uv run uvicorn localops.api.app:app --port 8000
 uv run localops worker
+uv run localops mcp                 # only for AI assistants
 cd frontend && npm ci && npm run dev
 ```
 
-Start the last three in separate terminals. If the Docker web app is already running, stop it first, because both use port 3000.
+Start the last four in separate terminals. If the Docker web app is already running, stop it first, because both use port 3000.
 
 ## Reading the logs
 
@@ -70,6 +79,11 @@ docker compose logs --no-log-prefix api worker | grep '"state": "not_checked"'  
 | `run_requested`, `run_started`, `run_ended`, `run_resumed`, `run_taken_over` | A run changed its state |
 | `step_started`, `step_ended`, `step_retry`, `step_error` | A step of a run |
 | `ingested` | The source data was copied |
+| `google_request` | Google answered or failed, with the kind of request, the cause and the time |
+| `google_connected`, `google_disconnected`, `google_reconnect_needed` | A connection changed |
+| `publishing` | A step of a publication, with its result |
+| `google_content_deleted` | Old Google content was removed |
+| `tool_call`, `tool_call_refused` | An AI assistant used a tool, or was over its limit |
 
 Docker keeps the logs until the container is replaced. For real use, send them to a place that keeps them and warns someone about errors.
 
@@ -84,6 +98,11 @@ Docker keeps the logs until the container is replaced. For real use, send them t
 | The run reached its budget | Raise `run_budget_usd` in `models.yaml`, or pass `--budget`, then resume. If the whole system reached its total, raise `total_budget_usd` instead |
 | "Not checked by AI" on many items | Look for `ai_call` lines with an `error` in the logs. Once Claude answers again, press "Check again" on each item |
 | "The rules have changed since this text was checked" | Expected after a change of a brand rule, an offer, the check prompt or its model. Press "Check again" |
+| "Google is not set up on this server yet" | Fill in the four `GOOGLE_` settings, then `docker compose up -d` |
+| "Google no longer accepts this connection" | An admin presses "Connect again". It happens when someone removed the access at Google, and every 7 days while the Google app is in "Testing" |
+| "Google has not approved this Google Cloud project" | [Apply for access](google_business_profile.md#set-it-up-for-real) |
+| An item is "Not published" | The item says why. If it is unclear whether Google has it, look at the profile first |
+| An assistant gets 401 | Its token ended. Create a new one under your name in the web app |
 | A browser test says the browser is missing | `npx playwright install chromium` |
 
 Back up with `docker compose exec db pg_dump -U localops localops > backup.sql`. Everything except human decisions can be rebuilt from the source and a new run, so the decisions are what the backup protects.

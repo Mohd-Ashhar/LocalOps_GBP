@@ -2,7 +2,7 @@
 
 ## Approach
 
-LocalOps audits the listings, triages the reviews and plans the posts. Everything goes to one page, where a CSM can approve, edit or reject it. An edited text is checked again, and only a text that passed can be approved. Nothing is published automatically. After approval, the page shows the request Google would receive.
+LocalOps audits the listings, triages the reviews and plans the posts. Everything goes to one page, where a CSM can approve, edit or reject it. An edited text is checked again, and only a text that passed can be approved. Nothing is published automatically. For the assignment data, publishing is simulated and the page shows the request Google would receive.
 
 ## Where I used the LLM and where I used code
 
@@ -42,11 +42,17 @@ Haiku reads the reviews and drafts the replies. Sonnet writes only the posts, be
 - An offer that gives orders to an AI becomes a question for the client.
 - The dashboard shows what people did with the drafts. The logs hold no names or review text.
 
+## Google and AI assistants
+
+- LocalOps can read listings, reviews and figures from Google and publish approved texts, after checking them once more. I tested this against a mock only, because Google has to approve the access first. It is off by default.
+- Claude can work with it through an MCP server, under the same rules. It can ask for an approval, but only a signed-in person can confirm it.
+
 ## What is missing before real use
 
-- HTTPS hosting, automatic backups, single sign-on, deletion of old data and the real Google connection.
+- HTTPS hosting, automatic backups, single sign-on and deletion of old client data.
+- Approval from Google, then a live check on a profile we own.
 - Consent from each client to send reviews to Anthropic.
 - A test set from someone who did not build the system.
 - A steadier check for meaning. Asked again about 16 texts that had passed, Claude objected to 3.
 
-I would connect Google for one client first, then use the edits of the CSMs to improve the prompts.
+I would connect one client first, then use the edits of the CSMs to improve the prompts.

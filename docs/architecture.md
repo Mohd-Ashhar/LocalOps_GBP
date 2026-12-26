@@ -13,7 +13,10 @@ flowchart LR
   G --> CL[Claude API]
   L & R & C --> Q[Approval queue]
   UI[Web app] --> API[API] --> DB
-  Q -->|approved, then published by a person| P[Simulated publisher]
+  Q -->|approved, then published by a person| P[Publisher]
+  P -->|GOOGLE_MODE=off| S[Records the request only]
+  P & W <-->|GOOGLE_MODE=mock or live| GB[Mock Google or Google]
+  AI[AI assistant] -->|access token| M[MCP server] --> API
   DB --> CSV[CSV files]
 ```
 
@@ -26,11 +29,15 @@ flowchart LR
 | No agent framework | The order of work is fixed. A model that chooses its own next step would add risk without adding value |
 | No vector database | There are seven offers and three brand guides. They fit in the prompt |
 | Rules in YAML | A threshold can be changed and reviewed without reading code |
+| The MCP server calls our own API routes | Assistants meet the same rules as people, and there is one place to change them |
+| One module may call Google, and one may call Claude | Timeouts, retries, errors and records are the same everywhere. A test fails if other code uses the network |
 | Engines without database or network access | Each rule can be tested on its own. `listings/`, `reviews/`, `content/` and `validation/` take data in and give results back |
 
 ## A run
 
 A run covers one client. It is split into steps, and each step is a row in `workflow_steps`.
+
+Reading from Google is a run of its own. It finds the profiles, then reads each confirmed one, and starts a listing audit when it is done. [Google Business Profile](google_business_profile.md#reading) describes it.
 
 1. **Audit listings.** Match each listing to a location, compare fields, score.
 2. **Read reviews.** One step per distinct review text.
@@ -72,7 +79,11 @@ stateDiagram-v2
   Waiting --> Escalated
   Escalated --> Approved: admin only
   Escalated --> Rejected: admin only
-  Approved --> Published: separate, simulated step
+  Approved --> Published_simulated: Google is off
+  Approved --> Publishing: Google is on
+  Publishing --> Published: Google shows it
+  Publishing --> Publish_failed: refused, or unclear
+  Publish_failed --> Publishing: try again
 ```
 
 Approved and rejected items can be reopened with a reason. They return to the status they had before the decision, so reopening cannot be used to skip an escalation. If a later run stops proposing an item, it is closed as no longer needed.
@@ -108,9 +119,17 @@ A temporary failure is retried first, as [AI workflows](ai_workflows.md#calling-
 
 ## After approval
 
-Approving sends nothing. The item page shows the exact request that would go to Google. "Publish (simulated)" is a second action that records the request and marks the item as published. There is no Google client in the code. A test fails if any module imports a general HTTP or Google library.
+Approving sends nothing. The item page shows the exact request for Google. Publishing is a second action, and its button says what it does:
 
-[Connecting the real Google API](api_integration.md) describes what a real publisher needs.
+| Client | Button | Effect |
+|---|---|---|
+| Imported data, or Google is off | Publish (simulated) | Records the request. Nothing leaves the system |
+| Connected to the mock | Publish to the mock | Sends it to the test server |
+| Connected to Google | Publish to Google | Sends it to Google |
+
+A real publication goes into a queue. The worker checks everything again, sends it once, and calls it published only when Google shows it. [Publishing a reply or post](google_business_profile.md#publishing-a-reply-or-post) has the details. Listing fixes are never sent.
+
+An AI assistant can ask for an approval or a publication, and [a person confirms it](mcp.md#how-a-decision-is-made).
 
 ## Seeing what happens
 
@@ -118,9 +137,11 @@ Approving sends nothing. The item page shows the exact request that would go to 
 |---|---|
 | Did the run work, how long did it take, which step is slow? | Operations: state, duration, time per kind of step, retries, errors |
 | What does Claude cost, and is it slow? | Operations: tokens and cost per task, the average time, and the time 95% of calls stay within |
+| Is Google answering? | Operations: requests, failures by cause, time per kind of request, readings, and what became of each publication. Counted apart from Claude's errors |
+| What do AI assistants do? | Operations: calls and failures per tool, and the decisions they asked for |
 | Are the drafts any good? | "What people did with the drafts": written, waiting, approved unchanged, edited, rejected, time to approval, what the checks stopped most often, and how escalations ended |
 | What exactly happened to this item or request? | The logs, by ID. See [Deployment](deployment.md#reading-the-logs) |
 
 Every figure is counted by SQL from the application's own tables. Claude is never asked for one.
 
-The API and the worker write one JSON line per event: ingestion, runs, steps and retries, AI calls, checks, decisions, simulated publishing and failed requests. `request_id` and `run_id` tie the lines together. An event can only carry the fields listed in [logs.py](../backend/localops/logs.py), such as IDs, states, counts and times, so a review or a name cannot get in by accident. A decision is reported only after it is saved.
+The API and the worker write one JSON line per event: ingestion, runs, steps and retries, AI calls, checks, decisions, requests to Google, publishing, assistant calls and failed requests. `request_id` and `run_id` tie the lines together. An event can only carry the fields listed in [logs.py](../backend/localops/logs.py), such as IDs, states, counts and times, so a review or a name cannot get in by accident. A decision is reported only after it is saved.

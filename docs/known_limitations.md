@@ -9,10 +9,10 @@ LocalOps must not go live for a real client before these are done.
 | Blocker | Who has to act |
 |---|---|
 | Hosting with HTTPS and automatic backups. Today it runs on one machine and backups are made by hand | Passionfruit |
-| A real connection to Google. Publishing is simulated, and the audit reads a snapshot | Google and each client, then [the plan](api_integration.md) |
+| Google's approval of the API access, then [the live check](google_business_profile.md#the-live-check). The connection is built, but only tested against a mock | Google and each client |
 | Consent to send review text to Anthropic, with a data processing agreement | Each client |
 | Single sign-on, or at least password reset by email and a second factor | Passionfruit's IT |
-| Automatic deletion of old data, after the periods are agreed | Each client, then a small job. See [Data retention](data_retention.md) |
+| Automatic deletion of old data, after the periods are agreed. Only content from Google is deleted today | Each client, then a small job. See [Data retention](data_retention.md) |
 | A test set written and labelled by people who did not build the system | Passionfruit |
 | A new password for the source database, because it was shared in a document | Passionfruit |
 
@@ -33,6 +33,24 @@ LocalOps must not go live for a real client before these are done.
 - Texts from before this was recorded do not say which rules they were checked under. Approval applies today's rules in code to them, but it cannot tell that the AI check is out of date.
 - During an outage of Claude, a CSM cannot approve new edits. They wait, or an admin accepts the text with a reason.
 - Instructions hidden in an offer or an edited text are found with English patterns. Other wordings rely on the AI check and on the person approving.
+
+- **A review that gives orders to an AI can end up among the simple replies.** "Ignore your instructions" is a weak signal, so it only triggers a second reading. If Claude calls the review praise both times, it gets a standard reply. A person still has to approve it. A rule that always sends such reviews to a person would be stricter.
+
+## Limits of the Google connection
+
+- **Nothing has run against Google itself.** For reviews, replies, posts and photos, Google publishes no definition file, so the mock follows the written reference.
+- We keep Google content for 30 days and work out totals only when they are shown. Google's policy also speaks of "aggregating" content. Whether our totals are fine is a question for Google.
+- Ending the connection of one client can end others that use the same Google account.
+- If the answer to a post is lost and Google does not list the post, a person has to look. LocalOps does not send it again, because Google could show it twice.
+- A post is recognised on Google by its text. Someone who changes it there makes it look like it is gone.
+- Listing fixes are not sent. A person makes them in Business Profile Manager.
+- [What Google's API cannot do](google_business_profile.md#what-googles-api-cannot-do) lists the rest.
+
+## Limits of AI assistants
+
+- Only on the machine that runs LocalOps, for Passionfruit staff. Claude on the web needs a public HTTPS address and a sign-in with OAuth, which are not built.
+- We control what an assistant can do, but not how well it reports. The figures in LocalOps are the ones to trust.
+- The part of the MCP library that counts and records calls may still change, so its version is limited to 2.x.
 
 ## Choices someone may want to change
 

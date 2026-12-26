@@ -1,6 +1,8 @@
 # Passionfruit LocalOps
 
-LocalOps looks after Google Business Profiles for clients with many locations. It audits listings, triages reviews and drafts replies, and plans four weeks of posts. A person approves everything. Publishing to Google is simulated.
+LocalOps looks after Google Business Profiles for clients with many locations. It audits listings, triages reviews and drafts replies, and plans four weeks of posts. A person approves everything.
+
+It can also read from Google Business Profile and publish there, and AI assistants such as Claude can work with it through MCP. **The Google connection was tested against a mock only,** because Google has to approve access first. It is off by default, and publishing is then simulated.
 
 The rule behind the design: **code compares, counts, scores and handles dates. Claude reads reviews and writes text. A person decides.**
 
@@ -38,16 +40,28 @@ A full run costs about $0.22. No call is made once total spending reaches `total
 | `post_plan.csv` | C | Four weeks of posts |
 | `accepted_differences.csv`, `audit_advisories.csv`, `post_exclusions.csv`, `review_decisions_all.csv` | | What we accepted, asked, left out and decided, with reasons |
 
-Part D is the web app, shown in [this two-minute video](docs/demo.mp4). To record it again, run `sh scripts/record_demo.sh`. [Architecture](docs/architecture.md#after-approval) explains what happens after approval, and [API integration](docs/api_integration.md) how to connect the real Google API.
+Part D is the web app, shown in [this two-minute video](docs/demo.mp4). To record it again, run `sh scripts/record_demo.sh`. [Architecture](docs/architecture.md#after-approval) explains what happens after approval.
 
 To run one part only, add `--parts listings`, `reviews` or `content`.
+
+## Google and AI assistants
+
+```bash
+(cd frontend && npm ci && npm run build)
+sh scripts/demo_google.sh   # a mock Google, an invented client and a database of its own
+```
+
+[This video](docs/demo_google.mp4) shows the whole path: connect, audit, draft, approve and publish, first by a person and then with an assistant that has to ask. The demo costs about 1.5 cents of AI.
+
+- [Google Business Profile](docs/google_business_profile.md) explains how to connect the real one.
+- [AI assistants](docs/mcp.md) explains how to connect Claude Code or Claude Desktop.
 
 ## Test it
 
 ```bash
-sh scripts/check.sh                                          # lint and backend tests, about 40 seconds
+sh scripts/check.sh                                          # lint and backend tests, about 50 seconds
 cd frontend && npm ci && npx playwright install chromium     # once
-npm run build && npm run test:e2e                            # browser tests, about 45 seconds
+npm run build && npm run test:e2e                            # browser tests, about a minute
 ```
 
 Tests use invented clients and a scripted model. They never touch the source database, your data or the Claude API.
@@ -61,10 +75,13 @@ backend/localops/
   content/     offers, schedule, facts, post copy
   validation/  brand, privacy and claims checks
   llm/         the one place that calls Claude, and the prompts
-  approvals/   the queue, the allowed actions, the simulated publisher
+  approvals/   the queue, the allowed actions, the request for Google
+  google/      sign-in, reading, publishing, figures      (client.py is the one place that calls Google)
+  mcp/         tools, resources and prompts for AI assistants
   workflows/   runs and their steps
   evaluation/  the only code that may read labels
   api/  db/  ingest/  cli.py
+backend/mock_google/  the test server that stands in for Google
 backend/config/   every threshold and rule, in YAML
 frontend/         the web app (Next.js)
 evals/challenge/  the challenge reviews and labelling guide
@@ -75,7 +92,8 @@ evals/challenge/  the challenge reviews and labelling guide
 | [Technical note](docs/technical_note.md) | The one-page summary |
 | [Feature status](docs/feature_status.md) | What is tested, simulated or not built |
 | [Architecture](docs/architecture.md) | How the parts fit |
-| [API integration](docs/api_integration.md) | What a real Google connection needs |
+| [Google Business Profile](docs/google_business_profile.md) | Connecting, reading, publishing, and Google's limits |
+| [AI assistants](docs/mcp.md) | Connecting Claude, the tools, and what they may do |
 | [Database design](docs/database_design.md) | Tables and constraints |
 | [AI workflows](docs/ai_workflows.md) | What Claude does, and how it is checked |
 | [Evaluation](docs/evaluation.md) | How quality is measured, and the results |

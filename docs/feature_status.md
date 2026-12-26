@@ -8,6 +8,8 @@
 | **Not built** | It does not exist |
 | **Needs approval** | Someone outside this project has to agree first |
 
+**Everything that involves Google was tested against a mock, not against Google.** The real API needs Google's approval first.
+
 "Tested" describes the software. How good the decisions are is a separate question, answered in [Evaluation](evaluation.md).
 
 ## Listings
@@ -17,7 +19,9 @@
 | Matching listings to locations without IDs, comparison, duplicates, missing listings | Tested |
 | Completeness score | Tested. The weights are our own |
 | Evidence per finding, with both values as they were compared | Tested |
-| Regular reads from Google | Not built. The data is a snapshot |
+| Reading listings from Google every day, with a person who confirms which profile is which | Tested against a mock |
+| Performance figures from Google | Tested against a mock |
+| Sending listing fixes to Google | Not built. The exact request is shown, and a person makes the change |
 
 ## Reviews
 
@@ -28,6 +32,7 @@
 | Decision and risk level set by code from a written policy | Tested |
 | Reply drafts, with checks for claims, privacy, brand and repeats | Tested |
 | Weekly summary | Tested |
+| Reading reviews from Google | Tested against a mock |
 
 ## Posts
 
@@ -48,8 +53,27 @@
 | A check counts as outdated when the rules or the offer change | Tested |
 | Accepting unchecked text: admins only, with a reason, in the audit log | Tested |
 | Versions, history and protection against two people editing at once | Tested |
-| Publishing to Google | **Simulated.** No request leaves the system |
-| Real publishing | Not built. Needs approval from Google and from each client. See [the plan](api_integration.md) |
+| Publishing for imported clients | **Simulated.** No request leaves the system |
+| Publishing replies and posts to Google, with a last check, retries and no double sending | Tested against a mock. Real use needs approval from Google and from each client. See [Google Business Profile](google_business_profile.md) |
+
+## Google connection
+
+| Feature | Status |
+|---|---|
+| Connecting, renewing, reconnecting and disconnecting, with encrypted tokens | Tested against a mock |
+| Deleting Google content after 30 days | Tested |
+| Google requests, errors and waiting times on Operations | Tested against a mock |
+
+## AI assistants
+
+| Feature | Status |
+|---|---|
+| MCP server with 25 tools, 7 resources and 5 prompts | Tested |
+| Access tokens with chosen clients, permissions and an end date | Tested |
+| Approve, reject and publish only after the person confirms in LocalOps | Tested |
+| Connecting Claude Code | Implemented |
+| Connecting Claude Desktop | Tested with the official MCP client over the same channel, not with the app itself |
+| Connecting Claude on the web | Not built. Needs a public HTTPS address |
 
 ## Running it
 
@@ -67,7 +91,7 @@
 | Checks on GitHub for every push | Tested |
 | Backup and restore | Implemented, by hand |
 | Removing a client's data | Implemented, as [a script](data_retention.md#removing-a-client) |
-| Automatic deletion of old data, alerts, password reset by email | Not built |
+| Automatic deletion of other old data, alerts, password reset by email | Not built |
 | Single sign-on | Not built. Needs approval from Passionfruit's IT |
 | Sending review text to Anthropic for real clients | Needs approval from each client |
 
