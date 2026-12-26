@@ -58,12 +58,14 @@ Listing IDs are never used, even though they look meaningful. Name, address, pho
 
 | Result | Rule |
 |---|---|
-| Matched | At least three of the four agree with one location, and no other location has more than one |
+| Matched | At least three of the four agree with one location, and no other location competes |
 | Uncertain | Two agree, or two locations compete. A person decides |
 | Duplicate | A second listing matches the same location. The one with fewer differences is kept |
-| No match | Fewer than two agree |
+| No match | Fewer than two agree. It is reported to the client it resembles most, so no listing is dropped |
 
-"Rd" and "Road", or "Harbour" and "Harbor", count as the same after a short, listed set of spellings. Every such acceptance is written to `accepted_differences.csv` with the reason. A missing or added word, such as "Outlet", is a real difference. Phone numbers are never matched approximately.
+Branches may share a name or a website. Another location competes only if at least two of its details agree, and the best location does not agree on all of those and more. A detail that the client record leaves empty is not counted for or against a match, and the client is asked for it.
+
+Opening hours, addresses, phone numbers and websites are put in one form first, so "8 AM – 10 PM" equals "08:00-22:00". "Rd" and "Road", or "Harbour" and "Harbor", count as the same after a short, listed set of spellings. Every such acceptance is written to `accepted_differences.csv` with the reason. A missing or added word, such as "Outlet", is a real difference. Phone numbers are never matched approximately.
 
 ## Approval
 

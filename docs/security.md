@@ -53,7 +53,7 @@ So a stranger who keeps guessing is stopped, and the real person can still sign 
 1. The text is sent as marked data, separate from the instructions, and cannot close its own block.
 2. Claude has no tools, and its answer must fit a fixed structure.
 3. An attempt to steer the system is its own category and goes to a person.
-4. Claude cannot lower a risk level set by a strong rule.
+4. Claude cannot lower a risk level set by a strong rule, except for clear praise that two readings agree on. A review that may be speaking to the system never gets this exception.
 5. Code checks every reply before a person sees it.
 6. A person approves everything, and publishing is a separate step.
 

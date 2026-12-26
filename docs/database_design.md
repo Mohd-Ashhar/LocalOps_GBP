@@ -45,6 +45,7 @@ erDiagram
 - **Clients cannot mix.** Work and result rows carry `client_id`. Rows about a location point to it by (`client_id`, `location_id`) together, so the database itself refuses a row that names another client's location.
 - **The database checks the basics:** allowed statuses, ratings from 1 to 5, end dates on or after start dates.
 - **Ingest can be repeated.** Rows are compared by key and content hash. A second ingest of the same data changes nothing.
+- **Gaps in the source are kept as gaps.** An empty field is stored as empty and becomes a finding or a question. A review or offer that cannot be used is named in `ingest_runs.set_aside`, without its text.
 - **Results belong to a run.** Screens and exports read the latest finished run for each part, so an audit alone does not hide last week's posts.
 - **Google values never replace official ones.** They go into `listings` and `reviews`, the tables for what Google shows. `locations` holds only what the client told us. `clients.data_source` says whether listings come from the import or from Google.
 - **A profile belongs to one client.** A unique index lets only one client confirm a Google location.
@@ -62,5 +63,6 @@ erDiagram
 | `0012` | Access tokens, confirmations and the record of assistant calls |
 | `0013` | The serious fault that limits a listing score |
 | `0014` | Email alerts |
+| `0015` | The rows an import set aside, the part of a run that asked a question, and any word for the status of a location |
 
 They only add tables, columns and allowed values. Existing rows keep their content, and existing publish records count as simulated.

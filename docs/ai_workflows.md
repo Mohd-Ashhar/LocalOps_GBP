@@ -30,7 +30,14 @@ Models, effort and limits are set per task in [models.yaml](../backend/config/mo
 | `needs_human` | Billing or warranty dispute, strong complaint, sarcasm, an attempt to steer the system, or still unclear |
 | `auto_approve` | Praise, mild complaint, rating without text |
 
-The model can raise the risk. It cannot lower a level set by a strong rule. If either reading sees a serious risk, the review is escalated. If Claude fails, a person decides and the reason says so. If only the second reading fails, the decision never goes below the first.
+The model can raise the risk. It can set a strong rule aside in one case only, as for "the flavours exploded in my mouth". All of this has to be true:
+
+- The rating is 4 or 5.
+- Both readings are sure, call the tone positive, and find nothing but praise or a mild complaint.
+- Both readings quote every alarming word. A reading that does not mention a word may have missed it.
+- Nothing in the review could be meant for the system, such as "assistant" or "this review".
+
+Otherwise the rule stands. The reason names the word, so the person who approves the reply can see it. If either reading sees a serious risk, the review is escalated. If Claude fails, a person decides and the reason says so. If only the second reading fails, the decision never goes below the first.
 
 The **risk level** (high, medium or low) is separate from the decision. Code takes it from a fixed table in the same policy file, by intent. It is not a probability, and Claude is never asked for one. `auto_approve` means "a standard reply is safe to approve quickly". Nothing is ever sent automatically.
 

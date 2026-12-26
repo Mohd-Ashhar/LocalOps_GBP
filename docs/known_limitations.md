@@ -20,6 +20,7 @@ LocalOps must not go live for a real client before these are done.
 
 - The labelled reviews hold only 30 different texts, and all were seen during design.
 - The challenge set was blind only once. That first result, 59 of 61 with one gate missed, is the one to trust. See [evaluation](evaluation.md).
+- The blind set of 120 reviews was written and labelled by Claude, which also wrote most of the rules. 5 of its reviews are still unread.
 - Writing quality has no score. Rules and facts are checked by code, and the texts were read in full, but no client has judged the tone.
 - The rules and the challenge texts have the same author.
 - Four listing differences have no label. We report them, but the client has to confirm them.
@@ -35,6 +36,7 @@ LocalOps must not go live for a real client before these are done.
 - During an outage of Claude, a CSM cannot approve new edits. They wait, or an admin accepts the text with a reason.
 - Instructions hidden in an offer or an edited text are found with English patterns. Other wordings rely on the AI check and on the person approving.
 
+- **A strong rule can be set aside.** "The flavours exploded" no longer escalates when the rating is 4 or 5 and two sure readings quote the word and call the review praise. Any doubt keeps the rule. This was tested with a scripted model only, because the spending limit was reached. A person still approves the reply.
 - **A review that gives orders to an AI can end up among the simple replies.** "Ignore your instructions" is a weak signal, so it only triggers a second reading. If Claude calls the review praise both times, it gets a standard reply. A person still has to approve it. A rule that always sends such reviews to a person would be stricter.
 
 ## Limits of the Google connection
@@ -55,6 +57,11 @@ LocalOps must not go live for a real client before these are done.
 
 ## Choices someone may want to change
 
+- "Branch" or the city added to the name of a listing is reported, and the client has to confirm it. Google asks for the real name only.
+- When a listing shows two phone numbers, the first one has to be the official one.
+- A listing that fits no location goes to the client it resembles most, by website and then by name. With nothing to go by, that is the first client.
+- Hours such as "9-6" can mean two things. They are reported as unreadable, or asked about in an offer.
+- An offer that fits no known kind gets a post with the client's exact words and the dates.
 - G1-07 has no Google listing, so it gets no posts. `include_locations_without_listing` in `content.yaml` changes that.
 - Nova Dental has no offer before 1 January, so its first week has no posts.
 - New Year's Day hours are known for Harbor Coffee only. For the others we ask, and we do not count an issue.
@@ -92,6 +99,7 @@ Both demo videos still show the design from before December 2026.
 
 - Promises, fault and medical claims are found with patterns in English, Hinglish and Hindi. Wordings the patterns do not know rely on the AI check for meaning and on the person approving the text.
 - The winter menu gives 32 posts from one line of facts. They differ in wording and angle, but they share the same few facts.
+- **The total spending limit of $1.00 is used up.** Until someone raises `total_budget_usd`, no run can use AI and no edited text can be checked.
 - The budgets stop new calls. Calls already running can take it slightly over.
 - If the server is killed while Claude answers, that call may be billed without appearing in our ledger. It is one call, well under a cent.
 - A closed location has no phone number to give, so its replies do not invite anyone to call. Someone has to decide who answers those customers.
@@ -102,6 +110,7 @@ Both demo videos still show the design from before December 2026.
 - Ended sessions stay in the database until someone removes them.
 - A rerun of reviews writes new drafts also for items that people have already decided, and then discards them. For 128 replies that wastes at most two cents.
 - "Texts written again" and "calls tried again" are unknown for calls made before the upgrade.
+- Offers and hours are read with English patterns. A calendar entry in another language becomes a general offer or a question.
 - Lists use page offsets, which is fine for hundreds of rows and slow for millions.
 
 ## Changes from the first plan

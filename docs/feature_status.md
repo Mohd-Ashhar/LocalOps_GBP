@@ -17,6 +17,8 @@
 | Feature | Status |
 |---|---|
 | Matching listings to locations without IDs, comparison, duplicates, missing listings | Tested |
+| Hours, addresses, phone numbers and websites in many common forms | Tested |
+| Listings that fit no location, places that are closed for now, and gaps in the client record | Tested |
 | Completeness score, held at 50 while a serious fault is open | Tested. The weights and the limit are our own |
 | Evidence per finding, with both values as they were compared | Tested |
 | Reading listings from Google every day, with a person who confirms which profile is which | Tested against a mock |
@@ -28,6 +30,7 @@
 | Feature | Status |
 |---|---|
 | Rules for danger, health, legal, refund and spam in English, Hinglish and Hindi | Tested |
+| Setting a strong rule aside for clear praise | Tested with a scripted model only |
 | Reading by Claude, with a second reading when in doubt | Tested with a scripted model, and measured with the real one |
 | Decision and risk level set by code from a written policy | Tested |
 | Reply drafts with the phone number of the location, and checks for claims, privacy, brand, tone and repeats | Tested |
@@ -39,6 +42,7 @@
 | Feature | Status |
 |---|---|
 | Four-week schedule from offers, closed days and holiday hours, with news posted some days ahead | Tested |
+| Offers and holiday hours in many common English wordings, and a question when one is unclear | Tested |
 | Text by Claude, facts filled in by code | Tested |
 | Incomplete, changed or withdrawn offers, and offers that give orders to an AI | Tested |
 | Photos for posts | Not built |
@@ -86,6 +90,7 @@
 
 | Feature | Status |
 |---|---|
+| Importing data with empty fields or bad rows | Tested |
 | Steps, retries, cancel, resume, and one worker per run | Tested |
 | Limits on spending, per run and in total | Tested |
 | Cost by workflow, task, model, client and day, and per reply or post | Tested. It is our estimate, not Anthropic's bill |
@@ -106,6 +111,6 @@
 
 | Feature | Status |
 |---|---|
-| Listing, practice, challenge and output suites, with gates | Tested |
+| Listing, practice, challenge, blind and output suites, with gates | Tested |
 | A first contact that is kept, and later runs marked as regression | Tested |
 | A test set written by someone else | Not built. It is the most useful next step for quality |

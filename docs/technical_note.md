@@ -12,7 +12,7 @@ LocalOps audits the listings, triages the reviews and plans the posts. Everythin
 | B. Reviews | Risk signals, final decision from a written policy, counts, trends, checks on replies | Reads what the review means and drafts the reply |
 | C. Posts | Dates, locations, buttons, offer terms, checks for facts | Writes the text around the facts |
 
-Haiku reads the reviews and drafts the replies. Sonnet writes only the posts, because its text was better there. Claude can raise the risk of a review, but it cannot lower a level set by a strong rule.
+Haiku reads the reviews and drafts the replies. Sonnet writes only the posts, because its text was better there. Claude can raise the risk of a review. It can set a strong rule aside in one case only: two sure readings both quote the alarming word and call the review praise.
 
 "Rd" and "Road" count as the same, and so do "Harbour" and "Harbor", because a customer still reaches the right place. A missing word such as "Outlet" is an issue.
 
@@ -26,6 +26,7 @@ Haiku reads the reviews and drafts the replies. Sonnet writes only the posts, be
 | Listing issues in the CSV | 18. Four have no label, so the client should confirm them |
 | Decisions, 30 practice texts | 30 of 30, but these texts were seen during design |
 | Decisions, 61 new reviews | 59 of 61 on the first try. All 20 escalations found |
+| Decisions, 120 harder new reviews | 114 of the 115 it read, on the first try. All 42 escalations and 18 fakes found. 5 are unread, because my spending limit was reached. Claude wrote these texts and labels |
 | Replies and posts | 128 and 94, with 0 repeats. All posts pass. 2 replies that a person had decided break today's rules and stay blocked |
 | Cost of one full run | About $0.20. Posts are 83% of it |
 
@@ -42,6 +43,7 @@ Haiku reads the reviews and drafts the replies. Sonnet writes only the posts, be
 - An offer that gives orders to an AI becomes a question for the client.
 - A reply that asks a customer to get in touch now gives the phone number of that location, filled in by code.
 - Changed opening hours are announced three days ahead, and events five days ahead.
+- Data that does not look like the examples: hours in any common form, empty fields, listings that fit no location, and offers in many more wordings. What cannot be read becomes a question, never a guess.
 - The dashboard shows what people did with the drafts. The logs hold no names or review text.
 
 ## Google and AI assistants

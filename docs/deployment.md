@@ -15,7 +15,7 @@ docker compose up -d --build
 | `mcp` | For AI assistants on this machine | http://127.0.0.1:8100/mcp |
 | `web` | Next.js | http://localhost:3000 |
 
-Ingest runs on your own machine with `uv run localops ingest`, because the source database only has an IPv6 address and Docker usually has no IPv6. With an IPv4 address for the source, such as a connection pooler, it can run anywhere.
+Ingest runs on your own machine with `uv run localops ingest`, because the source database only has an IPv6 address and Docker usually has no IPv6. With an IPv4 address for the source, such as a connection pooler, it can run anywhere. It names every review and offer it had to set aside, and every client without an entry in `brands.yaml`. **For a new clinic, add an entry with `healthcare: true` before the first run.** Without it, the stricter rules for patients do not apply.
 
 **Before an update, back up the database** with the command [below](#when-something-goes-wrong). `migrate` then updates the tables.
 
@@ -129,6 +129,6 @@ To reset the demo passwords, change them in `.env` and run `uv run localops seed
 
 1. Change a rule in `backend/config`, a prompt in `llm/prompts`, or code.
 2. Run `sh scripts/check.sh`.
-3. If you changed a prompt, a model or a review rule, run `localops evaluate --suite practice` and `--suite challenge`.
+3. If you changed a prompt, a model or a review rule, run `localops evaluate --suite practice`, `--suite challenge` and `--suite blind`.
 4. If you changed an API route, run `sh scripts/types.sh`. A test fails if you forget.
 5. GitHub runs the same checks, the type check, the build and the browser tests on every push. They need no secrets. See [checks.yml](../.github/workflows/checks.yml).

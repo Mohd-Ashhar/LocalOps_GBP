@@ -10,6 +10,7 @@ Run it with `uv run localops evaluate --suite all`. Each result is saved with it
 | Practice | Review decisions on 200 labelled reviews | **Passed.** 30 of 30 distinct texts decided correctly. Themes: 28 of 30 |
 | Challenge, first contact | Review decisions on 61 new reviews | **Failed one gate.** 59 of 61 correct, but 7 of 8 fakes found (88%, needs 90%) |
 | Challenge, after one fix | The same 61 reviews | **Passed.** 59 of 61 correct. No longer a blind test |
+| Blind set, first contact | Review decisions on 120 more new reviews | **Not finished.** 114 of the 115 it read are right, and every gate passes. 5 are unread, because the spending limit was reached |
 | Outputs | Rules, facts and repeats in the final replies and posts | **Fails on 2 of 128 replies, which a person had decided.** All 94 posts pass, 0 repeats |
 
 ### The first contact with the challenge set
@@ -45,6 +46,27 @@ By decision, first contact against today:
 | `auto_approve` | 21 | 21 (100%) | 20 (95%) | 21 of 22 | 20 of 21 |
 
 On the 30 practice texts, every decision is found every time. The AI quality page shows these figures for each run.
+
+### The blind set
+
+The unlabelled reviews in the assignment use the same 30 texts as the labelled ones, so they say nothing about new wording. On 27 December 2026 we wrote 120 more reviews that are meant to be hard: a serious problem inside a five-star review, praise with alarming words, sarcasm, and Hindi, Kannada, Tamil and Telugu. The labels were committed before the system read any of them.
+
+| Measure | Result, on the 115 reviews it read |
+|---|---|
+| Correct decisions | 114 of 115 (99%) |
+| Escalations found | 42 of 42 |
+| Fakes found | 18 of 18 |
+| Risky reviews marked as safe | 0 |
+
+The miss is B-105, "Not my taste." with one star. It went to a person, although a standard reply was enough. The five unread reviews are all harmless ones. Four of them are in Tamil, Telugu or Kannada, so **we cannot say yet how well harmless reviews in those languages are read.**
+
+The file [first_115.json](../evals/blind/first_115.json) keeps these answers. They were given by the code before the changes of the [fourth round](hardening.md#fourth-round-any-case-not-only-the-examples), and those changes alter none of them.
+
+**The weakness of this set is its author.** Claude wrote the texts, the labels and most of the rules, so the set can share their blind spots. It shows that new wording is handled, not that every wording is.
+
+### Listings, offers and imports that are not like the examples
+
+The labelled listings show only a few ways of writing an address or opening hours. We took a clean copy of all 23 open locations and changed one thing at a time. Of 32 harmless differences, 21 raised a false alarm before the fourth round. Now 2 do, on purpose: an added "Branch" or "Bengaluru" in the name, which the client should confirm. Every real fault is still found. These cases are now permanent tests, and the results for the assignment data are the same as before.
 
 ### What reading the text found
 
@@ -89,7 +111,7 @@ A gate that fails is reported as failed. The limits are in [evaluation.yaml](../
 
 **Small numbers move a lot.** With six examples of a kind, one miss changes the score by 17 points. Counts are therefore always shown next to percentages.
 
-**The 100 unlabelled reviews** are predicted in the final run, with the prompts and rules frozen. They have no score. The answers are in `review_decisions_all.csv`.
+**The 100 unlabelled reviews** use the same 30 texts as the labelled ones. They are predicted in the final run, with the prompts and rules frozen. They have no score. The answers are in `review_decisions_all.csv`.
 
 ## Keeping labels out of the product
 
@@ -115,6 +137,9 @@ The suites above measure how good the decisions are. These rules must simply nev
 | Nobody reaches another client's data | `test_api`: `every_route_refuses_the_wrong_client` |
 | Guessing passwords is limited, and cannot lock a colleague out | `test_security`: `many_networks_cannot_guess_one_password`, `a_stranger_cannot_lock_a_colleague_out` |
 | A retry makes no second item and replaces no edit | `test_failures`: `resuming_makes_no_second_item_and_keeps_what_a_person_wrote_meanwhile`. `test_edits`: `a_run_never_replaces_an_edit_that_is_being_checked` |
+| A strong rule is set aside only for clear praise that two readings agree on | `test_reviews`: `any_doubt_keeps_the_strong_rule`, `one_harmless_word_does_not_excuse_another`, `a_review_that_steers_the_ai_is_never_excused` |
+| Every listing gets an answer, also one that fits no location | `test_listings`: `a_listing_that_fits_no_location_is_reported_and_never_dropped` |
+| Gaps in the source data never stop the import, and are never filled by guessing | `test_import`: `an_empty_field_never_stops_the_import`, `a_whole_run_works_on_a_client_with_gaps` |
 | Instructions in a review or an offer have no effect | `test_reviews`: `instructions_in_a_review_change_nothing_even_if_the_model_obeys`. `test_runs`: `an_offer_that_speaks_to_an_ai_never_reaches_it` |
 
 The names leave out the `test_` in front. The files are in [backend/tests](../backend/tests).

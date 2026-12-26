@@ -85,6 +85,7 @@ backend/mock_google/  the test server that stands in for Google
 backend/config/   every threshold and rule, in YAML
 frontend/         the web app (Next.js)
 evals/challenge/  the challenge reviews and labelling guide
+evals/blind/      120 harder reviews, written later
 ```
 
 | Document | Read it for |
@@ -102,5 +103,5 @@ evals/challenge/  the challenge reviews and labelling guide
 | [Data retention](docs/data_retention.md) | What is kept, for how long, and how to remove it |
 | [Deployment](docs/deployment.md) | Running it elsewhere, reading the logs, and fixing common problems |
 | [Known limitations](docs/known_limitations.md) | What blocks real use, and what it does not do yet |
-| [Hardening register](docs/hardening.md) | What two audits found, and what was done |
+| [Hardening register](docs/hardening.md) | What four audits found, and what was done |
 | [Source data discovery](docs/database/discovery_report.md) | What the source data contains |
