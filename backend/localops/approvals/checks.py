@@ -15,6 +15,7 @@ from localops.content.offers import expected_special_hours, parse_offer
 from localops.db.models import ClientRow, LocationRow, OfferRow, WorkItem, WorkItemVersion
 from localops.domain.enums import Cta, IssueType, Workflow, WorkItemType
 from localops.domain.models import Client, Location, Offer, OfferSpec
+from localops.domain.plain_text import PlainText
 from localops.listings.normalize import phone_digits, read_hours, read_special_hours
 from localops.llm.gateway import CallContext, Gateway, LlmFailure
 from localops.reviews.reply import reply_to_check
@@ -36,16 +37,16 @@ class Payload(BaseModel):
 
 
 class FixPayload(Payload):
-    correct_value: str = Field(max_length=1000)
-    suggested_fix: str = Field(max_length=2000)
+    correct_value: PlainText = Field(max_length=1000)
+    suggested_fix: PlainText = Field(max_length=2000)
 
 
 class ReplyPayload(Payload):
-    text: str = Field(max_length=4000)
+    text: PlainText = Field(max_length=4000)
 
 
 class PostPayload(Payload):
-    text: str = Field(max_length=4000)
+    text: PlainText = Field(max_length=4000)
     cta: Cta
     post_date: date
 

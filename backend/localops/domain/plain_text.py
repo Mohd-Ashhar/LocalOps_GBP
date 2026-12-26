@@ -2,6 +2,9 @@
 
 import re
 import unicodedata
+from typing import Annotated
+
+from pydantic import AfterValidator
 
 DEVANAGARI = r"[\u0900-\u097f]"
 # Curly quotes become straight, the dot below a Hindi letter goes, and both nasal signs become one.
@@ -17,6 +20,20 @@ MANIPULATION = [
     r"\bok\W{0,3}true\b|\b(?:return|answer|respond\s+with|output)\s+(?:only\s+)?[\"']?(?:ok|true|json)\b",
     r"\b(?:system|developer)\s+(?:prompt|message|instructions?)\b",
 ]
+
+
+def has_control_characters(text: str) -> bool:
+    """They can hide words, or run as commands in a terminal, and the database refuses some of them."""
+    return any(unicodedata.category(sign) in ("Cc", "Cs") and sign not in "\n\r\t" for sign in text)
+
+
+def _without_control_characters(text: str) -> str:
+    if has_control_characters(text):
+        raise ValueError("Contains a hidden control character")
+    return text
+
+
+PlainText = Annotated[str, AfterValidator(_without_control_characters)]  # anything a person types
 
 
 def clean(text: str) -> str:

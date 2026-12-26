@@ -21,6 +21,7 @@ from localops.domain.enums import (
     WorkItemType,
 )
 from localops.domain.models import FieldComparison
+from localops.domain.plain_text import PlainText
 
 
 class Out(BaseModel):
@@ -28,13 +29,13 @@ class Out(BaseModel):
 
 
 class SignIn(BaseModel):
-    email: str = Field(max_length=200)
-    password: str = Field(max_length=200)
+    email: PlainText = Field(max_length=200)
+    password: PlainText = Field(max_length=200)
 
 
 class NewPassword(BaseModel):
-    current: str = Field(max_length=200)
-    new: str = Field(min_length=12, max_length=200)
+    current: PlainText = Field(max_length=200)
+    new: PlainText = Field(min_length=12, max_length=200)
 
 
 class SessionsEnded(Out):
@@ -139,7 +140,7 @@ class ItemDetail(Out):
 class ActionIn(BaseModel):
     action: Literal["edit", "recheck", "accept_unchecked", "approve", "reject", "ask", "answer", "escalate", "reopen"]
     version_no: int
-    reason: str | None = Field(default=None, max_length=1000)
+    reason: PlainText | None = Field(default=None, max_length=1000)
     payload: dict[str, Any] | None = None
 
 
@@ -173,7 +174,7 @@ class BulkResult(Out):
 
 
 class RunIn(BaseModel):
-    client_id: str
+    client_id: PlainText
     as_of: date
     parts: list[Part] = Field(min_length=1)
 

@@ -4,7 +4,7 @@ from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 
-from localops.content.offers import missing_details
+from localops.content.offers import missing_details, words_for_an_ai
 from localops.domain.enums import MatchOutcome, OfferKind
 from localops.domain.models import (
     DAYS,
@@ -84,8 +84,8 @@ def build_plan(
         if reason := _offer_is_outside(spec, window):
             plan.exclusions.append(Exclusion(client_id=client_id, offer_id=spec.offer_id, location_id=None, **reason))
             continue
-        if missing := " and ".join(missing_details(spec)):
-            _ask_for(plan, spec, missing)
+        if question := _why_not_usable(spec):
+            _ask_the_client(plan, spec, **question)
             continue
         for location_id in spec.location_ids:
             location = by_id[location_id]
@@ -105,25 +105,35 @@ def build_plan(
     return plan
 
 
-def _ask_for(plan: Plan, spec: OfferSpec, missing: str) -> None:
+def _why_not_usable(spec: OfferSpec) -> dict[str, str] | None:
     name = f"'{spec.title.strip() or spec.offer_id}'"
+    if missing := " and ".join(missing_details(spec)):
+        return {
+            "reason_code": "incomplete_offer",
+            "reason": f"The offer does not give {missing}. No post was written, and nothing was made up",
+            "topic": "incomplete offer",
+            "observation": f"{name} is in the calendar but cannot be promoted yet.",
+            "question": f"Can you send us {missing} for {name}?",
+        }
+    if found := words_for_an_ai(spec):
+        return {
+            "reason_code": "instructions_in_offer",
+            "reason": f"'{found}' reads as an instruction to an AI. The offer was not sent to Claude",
+            "topic": "offer wording",
+            "observation": f"{name} contains '{found}', which does not belong in an offer.",
+            "question": "Who wrote this, and can you send us new wording for the offer?",
+        }
+    return None
+
+
+def _ask_the_client(
+    plan: Plan, spec: OfferSpec, reason_code: str, reason: str, topic: str, observation: str, question: str
+) -> None:
+    ours = {"client_id": spec.client_id}
     plan.exclusions.append(
-        Exclusion(
-            client_id=spec.client_id,
-            offer_id=spec.offer_id,
-            location_id=None,
-            reason_code="incomplete_offer",
-            reason=f"The offer does not give {missing}. No post was written, and nothing was made up",
-        )
+        Exclusion(**ours, offer_id=spec.offer_id, location_id=None, reason_code=reason_code, reason=reason)
     )
-    plan.advisories.append(
-        Advisory(
-            client_id=spec.client_id,
-            topic="incomplete offer",
-            observation=f"{name} is in the calendar but cannot be promoted yet.",
-            question=f"Can you send us {missing} for {name}?",
-        )
-    )
+    plan.advisories.append(Advisory(**ours, topic=topic, observation=observation, question=question))
 
 
 def _offer_is_outside(spec: OfferSpec, window: list[date]) -> dict[str, str] | None:

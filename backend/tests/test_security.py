@@ -1,5 +1,6 @@
 """Guessing passwords, ending sessions, and a trail that cannot be rewritten."""
 
+import json
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 
@@ -41,6 +42,8 @@ def test_guesses_are_limited_and_unknown_emails_look_the_same(people):
         stranger = browser(ELSEWHERE)
         assert [attempt(stranger, email) for _ in range(6)] == [401] * 5 + [429]
         assert attempt(stranger, email, PASSWORD) == 429  # even the right password, or it would be a free guess
+    refused = stranger.post("/api/v1/auth/login", json={"email": CSM, "password": PASSWORD})
+    assert refused.headers["Retry-After"] == "900"
 
 
 def test_a_stranger_cannot_lock_a_colleague_out(people):
@@ -256,6 +259,53 @@ def test_a_check_gives_its_result_once_and_cannot_touch_the_words(world):
         session.execute(row.values(**result))
     with pytest.raises(IntegrityError, match="history and cannot be changed"), world() as session:
         session.execute(row.values(validation="pending"))
+
+
+# --- Input ----------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("bad", ["a\x00b", "a\x1b[2Jb", "a\x07", "\ud800"])
+def test_hidden_characters_are_refused_and_never_an_error_of_the_server(world, bad):
+    client, item = sign_in("csm"), item_id(world, "r-praise-1")
+    sent = json.dumps(bad)  # as a browser would escape it
+    bodies = {
+        f"work-items/{item}/actions": [
+            f'{{"action": "edit", "version_no": 1, "payload": {{"text": {sent}}}}}',
+            f'{{"action": "edit", "version_no": 1, "payload": {{{sent}: "x"}}}}',
+            f'{{"action": "reject", "version_no": 1, "reason": {sent}}}',
+        ],
+        f"work-items/{item}/check": [f'{{"payload": {{"text": {sent}}}}}'],
+        "runs": [f'{{"client_id": {sent}, "as_of": "2026-12-24", "parts": ["listings"]}}'],
+        "auth/login": [f'{{"email": {sent}, "password": "x"}}'],
+    }
+    for path, contents in bodies.items():
+        for content in contents:
+            answer = client.post(f"/api/v1/{path}", content=content, headers={"Content-Type": "application/json"})
+            assert (answer.status_code, answer.json()["code"]) == (422, "invalid_input"), (path, content)
+    assert client.get(f"/api/v1/work-items/{item}").json()["item"]["current_version"] == 1
+
+
+@pytest.mark.parametrize(
+    "path", ["work-items?search=a%00b", "work-items?client_id=%00", "reviews/%00", "usage?client_id=%00"]
+)
+def test_hidden_characters_in_an_address_are_refused(world, path):
+    assert sign_in("admin").get(f"/api/v1/{path}").status_code in (404, 422)
+
+
+def test_ordinary_writing_is_not_refused(world):
+    client, item = sign_in("csm"), item_id(world, "r-praise-1")
+    text = "Thank you!\nआपका धन्यवाद, see you soon \N{WOMAN}\u200d\N{COOKING}"
+    saved = act(client, item, "edit", payload={"text": text}).json()
+    assert saved["payload"]["text"] == text
+
+
+def test_a_request_has_a_size_limit(world):
+    client = sign_in("csm")
+    url = f"/api/v1/work-items/{item_id(world, 'r-praise-1')}/actions"
+    huge = client.post(url, json={"action": "edit", "version_no": 1, "payload": {"text": "a" * 1_100_000}})
+    assert (huge.status_code, huge.json()["code"]) == (413, "too_large")
+    unknown = client.post(url, content=iter([b"{}"]), headers={"Content-Type": "application/json"})
+    assert (unknown.status_code, unknown.json()["code"]) == (411, "length_required")
 
 
 # --- Settings -------------------------------------------------------------------------------------

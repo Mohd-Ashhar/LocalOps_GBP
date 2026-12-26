@@ -99,7 +99,8 @@ def check_password(request: Request, email: str, password: str) -> User | None:
         user = session.scalars(select(User).where(User.email == email, User.active)).one_or_none()
         device = _known_device(session, request, user)
         if _too_many_guesses(session, key, network, device):
-            raise ApiError(429, "too_many_attempts", "Too many wrong passwords. Try again in 15 minutes")
+            message = "Too many wrong passwords. Try again in 15 minutes"
+            raise ApiError(429, "too_many_attempts", message, retry_after=int(WINDOW.total_seconds()))
         if _matches(user, password):
             return user
         session.add(

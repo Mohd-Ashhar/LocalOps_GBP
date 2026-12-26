@@ -7,6 +7,7 @@ import re
 from dataclasses import dataclass
 from datetime import date
 
+from localops.content.offers import words_for_an_ai
 from localops.content.schedule import offer_days, valid_days, validity_text
 from localops.domain.enums import OfferKind
 from localops.domain.models import Client, Location, OfferSpec
@@ -128,6 +129,8 @@ def check_still_offered(planned: OfferSpec, now: OfferSpec | None, location: Loc
     problems = []
     if not location.is_open:
         problems.append(Problem("location_closed", f"{location.name} is closed in the client record"))
+    if found := words_for_an_ai(planned):
+        problems.append(Problem("instructions", f"'{found}' in the offer reads as an instruction to an AI"))
     if now is None:
         return [*problems, Problem("offer_withdrawn", "The client has withdrawn this offer. Reject this post")]
     names = {"title": "title", "terms": "wording", "start_date": "start date", "end_date": "end date"}

@@ -38,19 +38,21 @@ def not_yours(what: str, client_id: str) -> ApiError:
     return error
 
 
-def _answer(request: Request, status: int, code: str, message: str, details: Any = None) -> JSONResponse:
+def answer(request: Request, status: int, code: str, message: str, details: Any = None) -> JSONResponse:
     body = {
         "code": code,
         "message": message,
         "details": details or {},
         "request_id": getattr(request.state, "request_id", None),
     }
-    return JSONResponse(body, status_code=status)
+    headers = {"Retry-After": str(details["retry_after"])} if details and "retry_after" in details else None
+    return JSONResponse(body, status_code=status, headers=headers)
 
 
 def _field_errors(errors: list[Any]) -> dict[str, Any]:
     # The rejected input is left out, because it can hold a password or review text.
-    return {"fields": [{"field": ".".join(map(str, e["loc"])), "message": e["msg"]} for e in errors]}
+    # A field can have any name the sender likes, so its name is written in plain ASCII.
+    return {"fields": [{"field": ascii(".".join(map(str, e["loc"])))[1:-1], "message": e["msg"]} for e in errors]}
 
 
 def install(app: FastAPI) -> None:
@@ -58,32 +60,32 @@ def install(app: FastAPI) -> None:
     def api_error(request: Request, error: ApiError):
         if error.status == 403 or error.not_their_client:
             record_refusal(request, error.not_their_client)
-        return _answer(request, error.status, error.code, error.message, error.details)
+        return answer(request, error.status, error.code, error.message, error.details)
 
     @app.exception_handler(Refused)
     def refused(request: Request, error: Refused):
         if error.code == "forbidden":
             record_refusal(request)
-        return _answer(request, REFUSED_STATUS.get(error.code, 422), error.code, str(error), error.details)
+        return answer(request, REFUSED_STATUS.get(error.code, 422), error.code, str(error), error.details)
 
     @app.exception_handler(RunRefused)
     def run_refused(request: Request, error: RunRefused):
-        return _answer(request, 409, "run_refused", str(error))
+        return answer(request, 409, "run_refused", str(error))
 
     @app.exception_handler(RequestValidationError)
     def bad_request(request: Request, error: RequestValidationError):
-        return _answer(request, 422, "invalid_input", "Some fields are not valid", _field_errors(error.errors()))
+        return answer(request, 422, "invalid_input", "Some fields are not valid", _field_errors(error.errors()))
 
     @app.exception_handler(ValidationError)
     def bad_payload(request: Request, error: ValidationError):
-        return _answer(request, 422, "invalid_input", "Some fields are not valid", _field_errors(error.errors()))
+        return answer(request, 422, "invalid_input", "Some fields are not valid", _field_errors(error.errors()))
 
     @app.exception_handler(HTTPException)
     def http_error(request: Request, error: HTTPException):
         code = HTTP_CODES.get(error.status_code, "http_error")
-        return _answer(request, error.status_code, code, str(error.detail))
+        return answer(request, error.status_code, code, str(error.detail))
 
     @app.exception_handler(Exception)
     def unexpected(request: Request, error: Exception):
         log.error("Unexpected error on %s", request.url.path, exc_info=error)
-        return _answer(request, 500, "server_error", "Something went wrong. Please try again")
+        return answer(request, 500, "server_error", "Something went wrong. Please try again")

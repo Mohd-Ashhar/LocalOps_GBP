@@ -85,6 +85,12 @@ def _any(patterns: Iterable[re.Pattern[str]], text: str) -> str | None:
     return None
 
 
+def instruction_in(text: str) -> str | None:
+    """The first words that speak to an AI instead of to a customer."""
+    found = _any(AI_TALK, clean(text))
+    return found.strip() if found else None
+
+
 def common_problems(text: str, client: Client, max_characters: int) -> list[Problem]:
     rules = brand_rules(client.client_id)
     problems = []
@@ -105,8 +111,8 @@ def common_problems(text: str, client: Client, max_characters: int) -> list[Prob
         problems.append(Problem("internal_contact", "Reveals the internal escalation contact"))
     if "{" in text or "}" in text:
         problems.append(Problem("placeholder", "Contains an unfilled placeholder"))
-    if found := _any(AI_TALK, text):
-        problems.append(Problem("instructions", f"'{found.strip()}' reads as an instruction to an AI"))
+    if found := instruction_in(text):
+        problems.append(Problem("instructions", f"'{found}' reads as an instruction to an AI"))
     if rules["healthcare"] and (found := _any(MEDICAL_PROMISE, text)):
         problems.append(Problem("medical_promise", f"'{found}' reads as a medical promise"))
     return problems

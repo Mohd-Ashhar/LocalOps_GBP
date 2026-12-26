@@ -5,6 +5,7 @@ from datetime import date
 
 from localops.domain.enums import OfferKind
 from localops.domain.models import DAYS, Offer, OfferSpec
+from localops.validation.text import instruction_in
 
 WEEKDAYS, WEEKEND = list(DAYS[:5]), list(DAYS[5:])
 MONTHS = {
@@ -95,6 +96,11 @@ def missing_details(spec: OfferSpec) -> list[str]:
     if spec.kind is OfferKind.HOURS_NOTICE and not spec.special_hours:
         missing.append("the opening times and their date")
     return missing
+
+
+def words_for_an_ai(spec: OfferSpec) -> str | None:
+    """Whoever can edit the client's calendar can type anything. An offer that gives an AI orders is not used."""
+    return instruction_in(f"{spec.title}\n{spec.terms}")
 
 
 def expected_special_hours(specs: list[OfferSpec]) -> dict[str, dict[date, str]]:
