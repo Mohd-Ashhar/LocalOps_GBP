@@ -88,6 +88,23 @@ def google_is_mocked(monkeypatch):
     return waited
 
 
+@pytest.fixture
+def google(google_is_mocked, monkeypatch):
+    """The mock Google with one bakery, and a server that knows how to reach it."""
+    from cryptography.fernet import Fernet
+    from pydantic import SecretStr
+
+    from localops.settings import get_settings
+    from tests.google_world import mock_google, web
+
+    google, _ = mock_google()
+    monkeypatch.setattr(get_settings(), "google_client_id", google.client_id)
+    monkeypatch.setattr(get_settings(), "google_client_secret", SecretStr(google.client_secret))
+    monkeypatch.setattr(get_settings(), "google_token_key", SecretStr(Fernet.generate_key().decode()))
+    monkeypatch.setattr("localops.google.client.new_http", lambda: web(google))
+    return google
+
+
 @pytest.fixture(scope="session")
 def finished_world(database):
     """Every row of the example world. It is built once, because copying it back is much faster."""

@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from localops.domain.enums import (
     CheckState,
+    ConnectionState,
     Cta,
     Decision,
     EvalStage,
@@ -52,6 +53,35 @@ class Me(Out):
     email: str
     role: Role
     clients: list[ClientRef]
+
+
+class GoogleOut(Out):
+    """The connection of one client. It never holds a token."""
+
+    mode: Literal["off", "mock", "live"]
+    ready: bool  # the server has its Google ID, secret and key
+    connected_to: Literal["mock", "live"] | None = None
+    state: ConnectionState | None = None
+    problem: str | None = None
+    connected_by: str | None = None
+    connected_at: datetime | None = None
+    publishing: bool = False
+    publishing_agreed_by: str | None = None
+    publishing_agreed_at: datetime | None = None
+    publishing_note: str | None = None
+
+
+class GoogleAddress(Out):
+    address: str
+
+
+class GoogleEnded(Out):
+    confirmed_by_google: bool
+
+
+class PublishingIn(BaseModel):
+    agreed: bool
+    note: PlainText = Field(default="", max_length=500)
 
 
 class ProblemOut(Out):

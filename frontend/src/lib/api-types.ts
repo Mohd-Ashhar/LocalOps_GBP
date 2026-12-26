@@ -146,6 +146,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/clients/{client_id}/google": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Connection */
+        get: operations["read_connection_api_v1_clients__client_id__google_get"];
+        put?: never;
+        /**
+         * Connect
+         * @description Where the admin gives permission. The answer comes back to `finish`, in the same browser session.
+         */
+        post: operations["connect_api_v1_clients__client_id__google_post"];
+        /** Disconnect */
+        delete: operations["disconnect_api_v1_clients__client_id__google_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/clients/{client_id}/google/publishing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Allow Publishing
+         * @description Google asks for the client's own agreement before replies go out in its name.
+         */
+        put: operations["allow_publishing_api_v1_clients__client_id__google_publishing_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/listings": {
         parameters: {
             query?: never;
@@ -732,6 +774,11 @@ export interface components {
             /** Client Name */
             client_name: string;
         };
+        /**
+         * ConnectionState
+         * @enum {string}
+         */
+        ConnectionState: "connected" | "needs_reconnect";
         /** ContentPage */
         ContentPage: {
             /** Posts */
@@ -994,6 +1041,49 @@ export interface components {
             /** Confirm With Client */
             confirm_with_client: boolean;
         };
+        /** GoogleAddress */
+        GoogleAddress: {
+            /** Address */
+            address: string;
+        };
+        /** GoogleEnded */
+        GoogleEnded: {
+            /** Confirmed By Google */
+            confirmed_by_google: boolean;
+        };
+        /**
+         * GoogleOut
+         * @description The connection of one client. It never holds a token.
+         */
+        GoogleOut: {
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "off" | "mock" | "live";
+            /** Ready */
+            ready: boolean;
+            /** Connected To */
+            connected_to?: ("mock" | "live") | null;
+            state?: components["schemas"]["ConnectionState"] | null;
+            /** Problem */
+            problem?: string | null;
+            /** Connected By */
+            connected_by?: string | null;
+            /** Connected At */
+            connected_at?: string | null;
+            /**
+             * Publishing
+             * @default false
+             */
+            publishing: boolean;
+            /** Publishing Agreed By */
+            publishing_agreed_by?: string | null;
+            /** Publishing Agreed At */
+            publishing_agreed_at?: string | null;
+            /** Publishing Note */
+            publishing_note?: string | null;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -1247,6 +1337,16 @@ export interface components {
             code: string;
             /** Message */
             message: string;
+        };
+        /** PublishingIn */
+        PublishingIn: {
+            /** Agreed */
+            agreed: boolean;
+            /**
+             * Note
+             * @default
+             */
+            note: string;
         };
         /** QuoteOut */
         QuoteOut: {
@@ -1952,6 +2052,134 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ClientDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_connection_api_v1_clients__client_id__google_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoogleOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    connect_api_v1_clients__client_id__google_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoogleAddress"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    disconnect_api_v1_clients__client_id__google_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoogleEnded"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    allow_publishing_api_v1_clients__client_id__google_publishing_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PublishingIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoogleOut"];
                 };
             };
             /** @description Validation Error */

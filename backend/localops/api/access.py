@@ -76,7 +76,7 @@ def editor(access: Access) -> Scope:
 
 def admin(access: Access) -> Scope:
     if access.user.role != Role.ADMIN:
-        raise ApiError(403, "forbidden", "Only an admin can see this")
+        raise ApiError(403, "forbidden", "Only an admin can do this")
     return access
 
 

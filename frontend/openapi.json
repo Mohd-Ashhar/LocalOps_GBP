@@ -237,6 +237,182 @@
     }
    }
   },
+  "/api/v1/clients/{client_id}/google": {
+   "get": {
+    "tags": [
+     "google"
+    ],
+    "summary": "Read Connection",
+    "operationId": "read_connection_api_v1_clients__client_id__google_get",
+    "parameters": [
+     {
+      "name": "client_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Client Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/GoogleOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "google"
+    ],
+    "summary": "Connect",
+    "description": "Where the admin gives permission. The answer comes back to `finish`, in the same browser session.",
+    "operationId": "connect_api_v1_clients__client_id__google_post",
+    "parameters": [
+     {
+      "name": "client_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Client Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/GoogleAddress"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "delete": {
+    "tags": [
+     "google"
+    ],
+    "summary": "Disconnect",
+    "operationId": "disconnect_api_v1_clients__client_id__google_delete",
+    "parameters": [
+     {
+      "name": "client_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Client Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/GoogleEnded"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/clients/{client_id}/google/publishing": {
+   "put": {
+    "tags": [
+     "google"
+    ],
+    "summary": "Allow Publishing",
+    "description": "Google asks for the client's own agreement before replies go out in its name.",
+    "operationId": "allow_publishing_api_v1_clients__client_id__google_publishing_put",
+    "parameters": [
+     {
+      "name": "client_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Client Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PublishingIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/GoogleOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/listings": {
    "get": {
     "tags": [
@@ -2059,6 +2235,14 @@
     ],
     "title": "ClientRef"
    },
+   "ConnectionState": {
+    "type": "string",
+    "enum": [
+     "connected",
+     "needs_reconnect"
+    ],
+    "title": "ConnectionState"
+   },
    "ContentPage": {
     "properties": {
      "posts": {
@@ -2781,6 +2965,154 @@
     ],
     "title": "FindingOut"
    },
+   "GoogleAddress": {
+    "properties": {
+     "address": {
+      "type": "string",
+      "title": "Address"
+     }
+    },
+    "type": "object",
+    "required": [
+     "address"
+    ],
+    "title": "GoogleAddress"
+   },
+   "GoogleEnded": {
+    "properties": {
+     "confirmed_by_google": {
+      "type": "boolean",
+      "title": "Confirmed By Google"
+     }
+    },
+    "type": "object",
+    "required": [
+     "confirmed_by_google"
+    ],
+    "title": "GoogleEnded"
+   },
+   "GoogleOut": {
+    "properties": {
+     "mode": {
+      "type": "string",
+      "enum": [
+       "off",
+       "mock",
+       "live"
+      ],
+      "title": "Mode"
+     },
+     "ready": {
+      "type": "boolean",
+      "title": "Ready"
+     },
+     "connected_to": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "mock",
+         "live"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Connected To"
+     },
+     "state": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ConnectionState"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "problem": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Problem"
+     },
+     "connected_by": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Connected By"
+     },
+     "connected_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Connected At"
+     },
+     "publishing": {
+      "type": "boolean",
+      "title": "Publishing",
+      "default": false
+     },
+     "publishing_agreed_by": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Publishing Agreed By"
+     },
+     "publishing_agreed_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Publishing Agreed At"
+     },
+     "publishing_note": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Publishing Note"
+     }
+    },
+    "type": "object",
+    "required": [
+     "mode",
+     "ready"
+    ],
+    "title": "GoogleOut",
+    "description": "The connection of one client. It never holds a token."
+   },
    "HTTPValidationError": {
     "properties": {
      "detail": {
@@ -3480,6 +3812,25 @@
      "message"
     ],
     "title": "ProblemOut"
+   },
+   "PublishingIn": {
+    "properties": {
+     "agreed": {
+      "type": "boolean",
+      "title": "Agreed"
+     },
+     "note": {
+      "type": "string",
+      "maxLength": 500,
+      "title": "Note",
+      "default": ""
+     }
+    },
+    "type": "object",
+    "required": [
+     "agreed"
+    ],
+    "title": "PublishingIn"
    },
    "QuoteOut": {
     "properties": {

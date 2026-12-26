@@ -3,6 +3,7 @@
 from datetime import UTC, datetime, timedelta
 
 import httpx
+from fastapi.testclient import TestClient
 
 from mock_google.world import MockGoogle, Place
 
@@ -74,3 +75,15 @@ def mock_google() -> tuple[MockGoogle, Place]:
 
 def web(google: MockGoogle) -> httpx.Client:
     return httpx.Client(transport=httpx.MockTransport(google.handle))
+
+
+def at_google(google: MockGoogle, address: str, decision: str = "allow") -> str:
+    """What the person does on Google's page. Returns the address that Google sends the browser back to."""
+    answer = google.handle(httpx.Request("GET", f"{address}&decision={decision}"))
+    return answer.headers["location"].removeprefix("http://localhost:3000")
+
+
+def connect(admin: TestClient, google: MockGoogle, client_id: str = "T1", decision: str = "allow") -> str:
+    """The whole way to Google and back. Returns the page the person ends on."""
+    address = admin.post(f"/api/v1/clients/{client_id}/google").json()["address"]
+    return admin.get(at_google(google, address, decision), follow_redirects=False).headers["location"]

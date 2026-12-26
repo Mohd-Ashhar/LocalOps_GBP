@@ -241,12 +241,12 @@ def _reason(response: httpx.Response) -> tuple[str | None, list[dict[str, Any]]]
 class Google:
     """The Business Profile APIs, for one connection.
 
-    `token` returns an access token. It is asked for a new one, once, when Google does not accept the first.
+    `token` returns an access token. When Google does not accept it, `token` is called once more with the refused one.
     """
 
     def __init__(
         self,
-        token: Callable[[bool], str],
+        token: Callable[[str | None], str],
         http: httpx.Client | None = None,
         note: Callable[[Call], None] | None = None,
     ) -> None:
@@ -261,8 +261,9 @@ class Google:
         params: dict[str, Any] | None = None,
         json: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
-        for renew in (False, True):
-            headers = {"Authorization": f"Bearer {self._token(renew)}"}
+        refused: str | None = None
+        while True:
+            token = self._token(refused)
             try:
                 return send(
                     self._http,
@@ -273,13 +274,13 @@ class Google:
                     note=self._note,
                     params=params,
                     json=json,
-                    headers=headers,
+                    headers={"Authorization": f"Bearer {token}"},
                 )
             except GoogleError as error:
                 # Google did nothing with a request whose token it refused, so this one is safe to send again.
-                if error.trouble is not Trouble.RECONNECT or renew:
+                if error.trouble is not Trouble.RECONNECT or refused:
                     raise
-        raise AssertionError("unreachable")
+                refused = token
 
     def _pages(
         self, operation: str, service: str, path: str, key: str, params: dict[str, Any]

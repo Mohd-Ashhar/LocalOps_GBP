@@ -24,9 +24,9 @@ def world(google_is_mocked):
     google.refresh_tokens.add(refresh)
     asked = []
 
-    def token(renew: bool) -> str:
-        asked.append(renew)
-        if renew or not google.access_tokens:
+    def token(refused: str | None) -> str:
+        asked.append(refused)
+        if refused or not google.access_tokens:
             return google._access(refresh)["access_token"]
         return next(iter(google.access_tokens))
 
@@ -215,7 +215,7 @@ def test_a_refused_token_is_renewed_once(world):
     assert len(list(api.accounts())) == 1
     google.fail("/accounts", 401, times=9, code="UNAUTHENTICATED")
     assert trouble(lambda: list(api.accounts())) is Trouble.RECONNECT
-    assert api.asked[-2:] == [False, True]
+    assert api.asked[-2] is None and api.asked[-1].startswith("mock-access")
 
 
 # --- Changes are never repeated blindly -----------------------------------------------------------

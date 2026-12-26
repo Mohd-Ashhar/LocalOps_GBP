@@ -79,6 +79,7 @@ def test_every_route_refuses_the_wrong_client(world):
         "/work-items/{item_id}/check": {"payload": {"text": "Hi"}},
         "/work-items/{item_id}/publish": {"version_no": 1},
         "/runs": {"client_id": "T2", "as_of": "2026-12-24", "parts": ["listings"]},
+        "/clients/{client_id}/google/publishing": {"agreed": True, "note": "x"},
     }
     # These only ever concern the person who is signed in.
     own = {"/auth/login", "/auth/logout", "/auth/logout-all", "/auth/password", "/me"}
@@ -94,7 +95,8 @@ def test_every_route_refuses_the_wrong_client(world):
             if method == "get" and "{" not in route or "{filename}" in route:
                 url += "?client_id=T2"
             answer = csm.request(method, url, json=bodies.get(route))
-            assert answer.status_code == (403 if route in admin_only else 404), f"{method} {route}: {answer.text}"
+            refused = 403 if route in admin_only or ("/google" in route and method != "get") else 404
+            assert answer.status_code == refused, f"{method} {route}: {answer.text}"
             checked += 1
     assert checked >= 18
     bulk = csm.post("/api/v1/work-items/bulk-approve", json={"items": [{"id": other_item, "version_no": 1}]})
