@@ -1,0 +1,897 @@
+{
+ "mybusinessaccountmanagement.googleapis.com": {
+  "revision": "20261216",
+  "methods": {
+   "accounts.list": {
+    "method": "GET",
+    "path": "v1/accounts",
+    "parameters": {
+     "filter": {
+      "type": "string"
+     },
+     "pageSize": {
+      "format": "int32",
+      "type": "integer"
+     },
+     "pageToken": {
+      "type": "string"
+     },
+     "parentAccount": {
+      "type": "string"
+     }
+    },
+    "response": "ListAccountsResponse"
+   }
+  },
+  "schemas": {
+   "Account": {
+    "primaryOwner": {
+     "type": "string"
+    },
+    "role": {
+     "enum": [
+      "ACCOUNT_ROLE_UNSPECIFIED",
+      "PRIMARY_OWNER",
+      "OWNER",
+      "MANAGER",
+      "SITE_MANAGER"
+     ],
+     "type": "string"
+    },
+    "verificationState": {
+     "enum": [
+      "VERIFICATION_STATE_UNSPECIFIED",
+      "VERIFIED",
+      "UNVERIFIED",
+      "VERIFICATION_REQUESTED"
+     ],
+     "type": "string"
+    },
+    "type": {
+     "enum": [
+      "ACCOUNT_TYPE_UNSPECIFIED",
+      "PERSONAL",
+      "LOCATION_GROUP",
+      "USER_GROUP",
+      "ORGANIZATION"
+     ],
+     "type": "string"
+    },
+    "name": {
+     "type": "string"
+    },
+    "vettedState": {
+     "type": "string",
+     "enum": [
+      "VETTED_STATE_UNSPECIFIED",
+      "NOT_VETTED",
+      "VETTED",
+      "INVALID"
+     ]
+    },
+    "organizationInfo": {
+     "$ref": "OrganizationInfo"
+    },
+    "accountName": {
+     "type": "string"
+    },
+    "accountNumber": {
+     "type": "string"
+    },
+    "permissionLevel": {
+     "type": "string",
+     "enum": [
+      "PERMISSION_LEVEL_UNSPECIFIED",
+      "OWNER_LEVEL",
+      "MEMBER_LEVEL"
+     ]
+    }
+   },
+   "ListAccountsResponse": {
+    "nextPageToken": {
+     "type": "string"
+    },
+    "accounts": {
+     "type": "array",
+     "items": {
+      "$ref": "Account"
+     }
+    }
+   },
+   "OrganizationInfo": {
+    "phoneNumber": {
+     "type": "string"
+    },
+    "address": {
+     "$ref": "PostalAddress"
+    },
+    "registeredDomain": {
+     "type": "string"
+    }
+   },
+   "PostalAddress": {
+    "regionCode": {
+     "type": "string"
+    },
+    "recipients": {
+     "items": {
+      "type": "string"
+     },
+     "type": "array"
+    },
+    "addressLines": {
+     "items": {
+      "type": "string"
+     },
+     "type": "array"
+    },
+    "sortingCode": {
+     "type": "string"
+    },
+    "revision": {
+     "type": "integer",
+     "format": "int32"
+    },
+    "locality": {
+     "type": "string"
+    },
+    "postalCode": {
+     "type": "string"
+    },
+    "sublocality": {
+     "type": "string"
+    },
+    "administrativeArea": {
+     "type": "string"
+    },
+    "languageCode": {
+     "type": "string"
+    },
+    "organization": {
+     "type": "string"
+    }
+   }
+  }
+ },
+ "mybusinessbusinessinformation.googleapis.com": {
+  "revision": "20261216",
+  "methods": {
+   "accounts.locations.list": {
+    "method": "GET",
+    "path": "v1/accounts/{accountsId}/locations",
+    "parameters": {
+     "filter": {
+      "type": "string"
+     },
+     "orderBy": {
+      "type": "string"
+     },
+     "pageSize": {
+      "format": "int32",
+      "type": "integer"
+     },
+     "pageToken": {
+      "type": "string"
+     },
+     "parent": {
+      "required": true,
+      "type": "string"
+     },
+     "readMask": {
+      "type": "string",
+      "format": "google-fieldmask"
+     }
+    },
+    "response": "ListLocationsResponse"
+   },
+   "locations.get": {
+    "method": "GET",
+    "path": "v1/locations/{locationsId}",
+    "parameters": {
+     "name": {
+      "required": true,
+      "type": "string"
+     },
+     "readMask": {
+      "type": "string",
+      "format": "google-fieldmask"
+     }
+    },
+    "response": "Location"
+   },
+   "locations.getGoogleUpdated": {
+    "method": "GET",
+    "path": "v1/locations/{locationsId}:getGoogleUpdated",
+    "parameters": {
+     "name": {
+      "type": "string",
+      "required": true
+     },
+     "readMask": {
+      "format": "google-fieldmask",
+      "type": "string"
+     }
+    },
+    "response": "GoogleUpdatedLocation"
+   }
+  },
+  "schemas": {
+   "AdWordsLocationExtensions": {
+    "adPhone": {
+     "type": "string"
+    }
+   },
+   "BusinessHours": {
+    "periods": {
+     "items": {
+      "$ref": "TimePeriod"
+     },
+     "type": "array"
+    }
+   },
+   "Categories": {
+    "primaryCategory": {
+     "$ref": "Category"
+    },
+    "additionalCategories": {
+     "type": "array",
+     "items": {
+      "$ref": "Category"
+     }
+    }
+   },
+   "Category": {
+    "name": {
+     "type": "string"
+    },
+    "moreHoursTypes": {
+     "type": "array",
+     "items": {
+      "$ref": "MoreHoursType"
+     }
+    },
+    "displayName": {
+     "type": "string"
+    },
+    "serviceTypes": {
+     "type": "array",
+     "items": {
+      "$ref": "ServiceType"
+     }
+    }
+   },
+   "Date": {
+    "month": {
+     "format": "int32",
+     "type": "integer"
+    },
+    "year": {
+     "type": "integer",
+     "format": "int32"
+    },
+    "day": {
+     "type": "integer",
+     "format": "int32"
+    }
+   },
+   "FreeFormServiceItem": {
+    "label": {
+     "$ref": "Label"
+    },
+    "category": {
+     "type": "string"
+    }
+   },
+   "GoogleUpdatedLocation": {
+    "pendingMask": {
+     "type": "string",
+     "format": "google-fieldmask"
+    },
+    "location": {
+     "$ref": "Location"
+    },
+    "diffMask": {
+     "type": "string",
+     "format": "google-fieldmask"
+    }
+   },
+   "Label": {
+    "description": {
+     "type": "string"
+    },
+    "languageCode": {
+     "type": "string"
+    },
+    "displayName": {
+     "type": "string"
+    }
+   },
+   "LatLng": {
+    "longitude": {
+     "type": "number",
+     "format": "double"
+    },
+    "latitude": {
+     "type": "number",
+     "format": "double"
+    }
+   },
+   "ListLocationsResponse": {
+    "totalSize": {
+     "format": "int32",
+     "type": "integer"
+    },
+    "locations": {
+     "type": "array",
+     "items": {
+      "$ref": "Location"
+     }
+    },
+    "nextPageToken": {
+     "type": "string"
+    }
+   },
+   "Location": {
+    "metadata": {
+     "$ref": "Metadata"
+    },
+    "categories": {
+     "$ref": "Categories"
+    },
+    "title": {
+     "type": "string"
+    },
+    "serviceArea": {
+     "$ref": "ServiceAreaBusiness"
+    },
+    "storefrontAddress": {
+     "$ref": "PostalAddress"
+    },
+    "serviceItems": {
+     "type": "array",
+     "items": {
+      "$ref": "ServiceItem"
+     }
+    },
+    "profile": {
+     "$ref": "Profile"
+    },
+    "moreHours": {
+     "type": "array",
+     "items": {
+      "$ref": "MoreHours"
+     }
+    },
+    "regularHours": {
+     "$ref": "BusinessHours"
+    },
+    "labels": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "relationshipData": {
+     "$ref": "RelationshipData"
+    },
+    "name": {
+     "type": "string"
+    },
+    "openInfo": {
+     "$ref": "OpenInfo"
+    },
+    "specialHours": {
+     "$ref": "SpecialHours"
+    },
+    "adWordsLocationExtensions": {
+     "$ref": "AdWordsLocationExtensions"
+    },
+    "websiteUri": {
+     "type": "string"
+    },
+    "storeCode": {
+     "type": "string"
+    },
+    "latlng": {
+     "$ref": "LatLng"
+    },
+    "languageCode": {
+     "type": "string"
+    },
+    "phoneNumbers": {
+     "$ref": "PhoneNumbers"
+    }
+   },
+   "Metadata": {
+    "canHaveBusinessCalls": {
+     "type": "boolean"
+    },
+    "hasPendingEdits": {
+     "type": "boolean"
+    },
+    "placeId": {
+     "type": "string"
+    },
+    "duplicateLocation": {
+     "type": "string"
+    },
+    "canOperateLodgingData": {
+     "type": "boolean"
+    },
+    "newReviewUri": {
+     "type": "string"
+    },
+    "canOperateHealthData": {
+     "type": "boolean"
+    },
+    "hasGoogleUpdated": {
+     "type": "boolean"
+    },
+    "canHaveFoodMenus": {
+     "type": "boolean"
+    },
+    "hasVoiceOfMerchant": {
+     "type": "boolean"
+    },
+    "canDelete": {
+     "type": "boolean"
+    },
+    "canOperateLocalPost": {
+     "type": "boolean"
+    },
+    "canModifyServiceList": {
+     "type": "boolean"
+    },
+    "mapsUri": {
+     "type": "string"
+    },
+    "isParticularlyPersonalPlace": {
+     "type": "boolean"
+    }
+   },
+   "Money": {
+    "currencyCode": {
+     "type": "string"
+    },
+    "units": {
+     "type": "string",
+     "format": "int64"
+    },
+    "nanos": {
+     "type": "integer",
+     "format": "int32"
+    }
+   },
+   "MoreHours": {
+    "periods": {
+     "items": {
+      "$ref": "TimePeriod"
+     },
+     "type": "array"
+    },
+    "hoursTypeId": {
+     "type": "string"
+    }
+   },
+   "MoreHoursType": {
+    "hoursTypeId": {
+     "type": "string"
+    },
+    "displayName": {
+     "type": "string"
+    },
+    "localizedDisplayName": {
+     "type": "string"
+    }
+   },
+   "OpenInfo": {
+    "canReopen": {
+     "type": "boolean"
+    },
+    "status": {
+     "type": "string",
+     "enum": [
+      "OPEN_FOR_BUSINESS_UNSPECIFIED",
+      "OPEN",
+      "CLOSED_PERMANENTLY",
+      "CLOSED_TEMPORARILY"
+     ]
+    },
+    "openingDate": {
+     "$ref": "Date"
+    }
+   },
+   "PhoneNumbers": {
+    "additionalPhones": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "primaryPhone": {
+     "type": "string"
+    }
+   },
+   "PlaceInfo": {
+    "placeName": {
+     "type": "string"
+    },
+    "placeId": {
+     "type": "string"
+    }
+   },
+   "Places": {
+    "placeInfos": {
+     "type": "array",
+     "items": {
+      "$ref": "PlaceInfo"
+     }
+    }
+   },
+   "PostalAddress": {
+    "postalCode": {
+     "type": "string"
+    },
+    "addressLines": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "revision": {
+     "format": "int32",
+     "type": "integer"
+    },
+    "administrativeArea": {
+     "type": "string"
+    },
+    "regionCode": {
+     "type": "string"
+    },
+    "recipients": {
+     "items": {
+      "type": "string"
+     },
+     "type": "array"
+    },
+    "languageCode": {
+     "type": "string"
+    },
+    "locality": {
+     "type": "string"
+    },
+    "sortingCode": {
+     "type": "string"
+    },
+    "organization": {
+     "type": "string"
+    },
+    "sublocality": {
+     "type": "string"
+    }
+   },
+   "Profile": {
+    "description": {
+     "type": "string"
+    }
+   },
+   "RelationshipData": {
+    "childrenLocations": {
+     "type": "array",
+     "items": {
+      "$ref": "RelevantLocation"
+     }
+    },
+    "parentChain": {
+     "type": "string"
+    },
+    "parentLocation": {
+     "$ref": "RelevantLocation"
+    }
+   },
+   "RelevantLocation": {
+    "placeId": {
+     "type": "string"
+    },
+    "relationType": {
+     "type": "string",
+     "enum": [
+      "RELATION_TYPE_UNSPECIFIED",
+      "DEPARTMENT_OF",
+      "INDEPENDENT_ESTABLISHMENT_IN"
+     ]
+    }
+   },
+   "ServiceAreaBusiness": {
+    "businessType": {
+     "type": "string",
+     "enum": [
+      "BUSINESS_TYPE_UNSPECIFIED",
+      "CUSTOMER_LOCATION_ONLY",
+      "CUSTOMER_AND_BUSINESS_LOCATION"
+     ]
+    },
+    "regionCode": {
+     "type": "string"
+    },
+    "places": {
+     "$ref": "Places"
+    }
+   },
+   "ServiceItem": {
+    "freeFormServiceItem": {
+     "$ref": "FreeFormServiceItem"
+    },
+    "price": {
+     "$ref": "Money"
+    },
+    "structuredServiceItem": {
+     "$ref": "StructuredServiceItem"
+    }
+   },
+   "ServiceType": {
+    "serviceTypeId": {
+     "type": "string"
+    },
+    "displayName": {
+     "type": "string"
+    }
+   },
+   "SpecialHourPeriod": {
+    "openTime": {
+     "$ref": "TimeOfDay"
+    },
+    "closeTime": {
+     "$ref": "TimeOfDay"
+    },
+    "closed": {
+     "type": "boolean"
+    },
+    "startDate": {
+     "$ref": "Date"
+    },
+    "endDate": {
+     "$ref": "Date"
+    }
+   },
+   "SpecialHours": {
+    "specialHourPeriods": {
+     "items": {
+      "$ref": "SpecialHourPeriod"
+     },
+     "type": "array"
+    }
+   },
+   "StructuredServiceItem": {
+    "description": {
+     "type": "string"
+    },
+    "serviceTypeId": {
+     "type": "string"
+    }
+   },
+   "TimeOfDay": {
+    "hours": {
+     "type": "integer",
+     "format": "int32"
+    },
+    "nanos": {
+     "format": "int32",
+     "type": "integer"
+    },
+    "minutes": {
+     "format": "int32",
+     "type": "integer"
+    },
+    "seconds": {
+     "format": "int32",
+     "type": "integer"
+    }
+   },
+   "TimePeriod": {
+    "openDay": {
+     "type": "string",
+     "enum": [
+      "DAY_OF_WEEK_UNSPECIFIED",
+      "MONDAY",
+      "TUESDAY",
+      "WEDNESDAY",
+      "THURSDAY",
+      "FRIDAY",
+      "SATURDAY",
+      "SUNDAY"
+     ]
+    },
+    "openTime": {
+     "$ref": "TimeOfDay"
+    },
+    "closeTime": {
+     "$ref": "TimeOfDay"
+    },
+    "closeDay": {
+     "type": "string",
+     "enum": [
+      "DAY_OF_WEEK_UNSPECIFIED",
+      "MONDAY",
+      "TUESDAY",
+      "WEDNESDAY",
+      "THURSDAY",
+      "FRIDAY",
+      "SATURDAY",
+      "SUNDAY"
+     ]
+    }
+   }
+  }
+ },
+ "businessprofileperformance.googleapis.com": {
+  "revision": "20261216",
+  "methods": {
+   "locations.fetchMultiDailyMetricsTimeSeries": {
+    "method": "GET",
+    "path": "v1/locations/{locationsId}:fetchMultiDailyMetricsTimeSeries",
+    "parameters": {
+     "dailyMetrics": {
+      "type": "string",
+      "repeated": true,
+      "enum": [
+       "DAILY_METRIC_UNKNOWN",
+       "BUSINESS_IMPRESSIONS_DESKTOP_MAPS",
+       "BUSINESS_IMPRESSIONS_DESKTOP_SEARCH",
+       "BUSINESS_IMPRESSIONS_MOBILE_MAPS",
+       "BUSINESS_IMPRESSIONS_MOBILE_SEARCH",
+       "BUSINESS_CONVERSATIONS",
+       "BUSINESS_DIRECTION_REQUESTS",
+       "CALL_CLICKS",
+       "WEBSITE_CLICKS",
+       "MESSAGING_CLICKS",
+       "BUSINESS_BOOKINGS",
+       "BUSINESS_FOOD_ORDERS",
+       "BUSINESS_FOOD_MENU_CLICKS"
+      ]
+     },
+     "dailyRange.endDate.day": {
+      "format": "int32",
+      "type": "integer"
+     },
+     "dailyRange.endDate.month": {
+      "type": "integer",
+      "format": "int32"
+     },
+     "dailyRange.endDate.year": {
+      "type": "integer",
+      "format": "int32"
+     },
+     "dailyRange.startDate.day": {
+      "format": "int32",
+      "type": "integer"
+     },
+     "dailyRange.startDate.month": {
+      "format": "int32",
+      "type": "integer"
+     },
+     "dailyRange.startDate.year": {
+      "format": "int32",
+      "type": "integer"
+     },
+     "location": {
+      "type": "string",
+      "required": true
+     }
+    },
+    "response": "FetchMultiDailyMetricsTimeSeriesResponse"
+   }
+  },
+  "schemas": {
+   "DailyMetricTimeSeries": {
+    "timeSeries": {
+     "$ref": "TimeSeries"
+    },
+    "dailySubEntityType": {
+     "$ref": "DailySubEntityType"
+    },
+    "dailyMetric": {
+     "enum": [
+      "DAILY_METRIC_UNKNOWN",
+      "BUSINESS_IMPRESSIONS_DESKTOP_MAPS",
+      "BUSINESS_IMPRESSIONS_DESKTOP_SEARCH",
+      "BUSINESS_IMPRESSIONS_MOBILE_MAPS",
+      "BUSINESS_IMPRESSIONS_MOBILE_SEARCH",
+      "BUSINESS_CONVERSATIONS",
+      "BUSINESS_DIRECTION_REQUESTS",
+      "CALL_CLICKS",
+      "WEBSITE_CLICKS",
+      "MESSAGING_CLICKS",
+      "BUSINESS_BOOKINGS",
+      "BUSINESS_FOOD_ORDERS",
+      "BUSINESS_FOOD_MENU_CLICKS"
+     ],
+     "type": "string"
+    }
+   },
+   "DailySubEntityType": {
+    "timeOfDay": {
+     "$ref": "TimeOfDay"
+    },
+    "dayOfWeek": {
+     "type": "string",
+     "enum": [
+      "DAY_OF_WEEK_UNSPECIFIED",
+      "MONDAY",
+      "TUESDAY",
+      "WEDNESDAY",
+      "THURSDAY",
+      "FRIDAY",
+      "SATURDAY",
+      "SUNDAY"
+     ]
+    }
+   },
+   "Date": {
+    "day": {
+     "format": "int32",
+     "type": "integer"
+    },
+    "month": {
+     "type": "integer",
+     "format": "int32"
+    },
+    "year": {
+     "type": "integer",
+     "format": "int32"
+    }
+   },
+   "DatedValue": {
+    "value": {
+     "type": "string",
+     "format": "int64"
+    },
+    "date": {
+     "$ref": "Date"
+    }
+   },
+   "FetchMultiDailyMetricsTimeSeriesResponse": {
+    "multiDailyMetricTimeSeries": {
+     "items": {
+      "$ref": "MultiDailyMetricTimeSeries"
+     },
+     "type": "array"
+    }
+   },
+   "MultiDailyMetricTimeSeries": {
+    "dailyMetricTimeSeries": {
+     "items": {
+      "$ref": "DailyMetricTimeSeries"
+     },
+     "type": "array"
+    }
+   },
+   "TimeOfDay": {
+    "hours": {
+     "type": "integer",
+     "format": "int32"
+    },
+    "nanos": {
+     "format": "int32",
+     "type": "integer"
+    },
+    "minutes": {
+     "format": "int32",
+     "type": "integer"
+    },
+    "seconds": {
+     "format": "int32",
+     "type": "integer"
+    }
+   },
+   "TimeSeries": {
+    "datedValues": {
+     "items": {
+      "$ref": "DatedValue"
+     },
+     "type": "array"
+    }
+   }
+  }
+ }
+}

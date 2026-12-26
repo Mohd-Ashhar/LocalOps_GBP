@@ -36,12 +36,14 @@ def _stop(message: str) -> typer.Exit:
 def _client_ids(client: str) -> list[str]:
     from localops.db.models import ClientRow
 
+    """'all' means the Passionfruit clients. One that was added by hand has to be named."""
     with session_scope() as session:
-        known = list(session.scalars(select(ClientRow.client_id).order_by(ClientRow.client_id)))
+        rows = session.execute(select(ClientRow.client_id, ClientRow.is_local).order_by(ClientRow.client_id))
+        known = dict(rows.all())
     if not known:
         raise _stop("There is no data yet. Run `localops ingest` first")
     if client == "all":
-        return known
+        return [name for name, is_local in known.items() if not is_local]
     if client not in known:
         raise _stop(f"Unknown client '{client}'. Choose from: all, {', '.join(known)}")
     return [client]
@@ -62,6 +64,23 @@ def ingest(
         for dataset, rows in labels.items():
             typer.echo(f"labels/{dataset}: {save_labels(session, dataset, rows)}")
         for table, count in run.rows_read.items():
+            typer.echo(f"{table}: {count} read, {run.rows_changed[table]} new or changed")
+
+
+@app.command("add-client")
+def add_client(file: Path = typer.Argument(..., exists=True, dir_okay=False, help="A YAML file, kept in private/")):
+    """Add or update a client that is not in the Passionfruit data, such as your own business."""
+    from localops.ingest.own_client import read_client_file
+    from localops.ingest.snapshot import save_snapshot
+
+    try:
+        data = read_client_file(file)
+        with session_scope() as session:
+            run = save_snapshot(session, data, is_local=True)
+    except ValueError as problem:
+        raise _stop(str(problem)) from None
+    for table, count in run.rows_read.items():
+        if count:
             typer.echo(f"{table}: {count} read, {run.rows_changed[table]} new or changed")
 
 

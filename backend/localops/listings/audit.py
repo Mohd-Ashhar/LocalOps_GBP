@@ -46,8 +46,9 @@ def audit(
     reviews: list[Review],
     special_hours: dict[str, dict[date, str]],
     as_of: date,
+    confirmed: dict[str, str] | None = None,
 ) -> AuditResult:
-    result = AuditResult(matches=match_all(listings, locations, special_hours))
+    result = AuditResult(matches=match_all(listings, locations, special_hours, confirmed))
     by_id = {listing.listing_id: listing for listing in listings}
     reviews_by_listing: dict[str, list[Review]] = defaultdict(list)
     for review in reviews:

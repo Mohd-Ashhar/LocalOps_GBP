@@ -137,7 +137,8 @@ def _save_advisories(session: Session, ctx: RunContext, advisories: list[Advisor
 
 def audit_step(ctx: RunContext, subject: dict[str, Any], last_try: bool) -> Save:
     client_id = ctx.client.client_id
-    result = audit(ctx.snapshot.listings, ctx.snapshot.locations, ctx.snapshot.reviews, ctx.special_hours, ctx.as_of)
+    data = ctx.snapshot
+    result = audit(data.listings, data.locations, data.reviews, ctx.special_hours, ctx.as_of, data.confirmed)
     findings = [f for f in result.findings if f.client_id == client_id]
     unplaced = [m.listing_id for m in result.matches if m.location_id is None]
 

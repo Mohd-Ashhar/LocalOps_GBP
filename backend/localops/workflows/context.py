@@ -117,7 +117,9 @@ class RunContext:
         self.specs: dict[str, OfferSpec] = {o.offer_id: parse_offer(o) for o in self.snapshot.offers}
         self.special_hours = expected_special_hours(list(self.specs.values()))
         # Matching looks at every client's locations, so a listing cannot be claimed by the wrong one.
-        self.matches = match_all(self.snapshot.listings, self.snapshot.locations, self.special_hours)
+        self.matches = match_all(
+            self.snapshot.listings, self.snapshot.locations, self.special_hours, self.snapshot.confirmed
+        )
         self.locations: dict[str, Location] = {
             loc.location_id: loc for loc in self.snapshot.locations if loc.client_id == self.client.client_id
         }
@@ -139,7 +141,7 @@ class RunContext:
 def load_context(run_id: uuid.UUID, transport: Transport | None) -> RunContext:
     with session_scope() as session:
         run = session.get_one(WorkflowRun, run_id)
-        snapshot = Snapshot(session)
+        snapshot = Snapshot(session, run.client_id)
         spent = session.scalar(select(func.sum(LlmCall.estimated_cost_usd)).where(LlmCall.run_id == run_id))
         gateway = None
         if transport is not None:

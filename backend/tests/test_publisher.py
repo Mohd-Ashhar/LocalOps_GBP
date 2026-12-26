@@ -78,11 +78,11 @@ def test_unreadable_hours_are_rejected(text):
     assert read_special_hours(text) is None
 
 
-def test_there_is_no_way_to_reach_google():
-    """Only the AI gateway may use the network, and only for Claude."""
+def test_only_one_module_can_reach_google():
+    """The AI gateway uses Anthropic's library, and google/client.py calls Google. Nothing else uses the network."""
     root = Path(localops.__file__).parent
     network = re.compile(
         r"^\s*(?:import|from)\s+(?:requests|httpx|urllib\.request|aiohttp|googleapiclient|google)\b", re.M
     )
-    for path in root.rglob("*.py"):
-        assert not network.search(path.read_text()), path
+    users = {str(path.relative_to(root)) for path in root.rglob("*.py") if network.search(path.read_text())}
+    assert users == {"google/client.py"}

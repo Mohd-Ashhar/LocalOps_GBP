@@ -25,12 +25,19 @@ SIGNALS = {
 }
 
 
+def signals_of(listing: Listing, location: Location) -> dict[str, bool]:
+    """Which identifying details agree. A business that keeps its address private has no address to compare."""
+    return {
+        name: not compare(listing, location).is_problem
+        for name, compare in SIGNALS.items()
+        if name != "address" or location.address
+    }
+
+
 def match_listing(listing: Listing, locations: list[Location]) -> ListingMatch:
     rules = load_config("matching")
-    signals = {
-        location.location_id: [name for name, compare in SIGNALS.items() if not compare(listing, location).is_problem]
-        for location in locations
-    }
+    compared = {location.location_id: signals_of(listing, location) for location in locations}
+    signals = {key: [name for name, agrees in found.items() if agrees] for key, found in compared.items()}
     ranked = sorted(locations, key=lambda loc: len(signals[loc.location_id]), reverse=True)
     if not ranked:
         return ListingMatch(
@@ -39,11 +46,12 @@ def match_listing(listing: Listing, locations: list[Location]) -> ListingMatch:
     best = ranked[0]
     agreeing = signals[best.location_id]
     rivals = [loc.location_id for loc in ranked[1:] if len(signals[loc.location_id]) > rules["rival_max_signals"]]
-    disagreeing = [name for name in SIGNALS if name not in agreeing]
+    disagreeing = [name for name, agrees in compared[best.location_id].items() if not agrees]
+    total = len(compared[best.location_id])
     base = {"listing_id": listing.listing_id, "agreeing": agreeing, "disagreeing": disagreeing}
 
     if len(agreeing) < rules["ambiguous_min_signals"]:
-        reason = f"Best candidate {best.location_id} agrees on only {len(agreeing)} of {len(SIGNALS)} signals"
+        reason = f"Best candidate {best.location_id} agrees on only {len(agreeing)} of {total} signals"
         return ListingMatch(**base, outcome=MatchOutcome.UNMATCHED, reason=reason)
 
     if len(agreeing) < rules["matched_min_signals"] or rivals:
@@ -68,16 +76,41 @@ def match_listing(listing: Listing, locations: list[Location]) -> ListingMatch:
         client_id=best.client_id,
         is_primary=True,
         candidates=[best.location_id],
-        reason=f"{len(agreeing)} of {len(SIGNALS)} signals agree and no other location comes close",
+        reason=f"{len(agreeing)} of {total} signals agree and no other location comes close",
+    )
+
+
+def as_confirmed(listing: Listing, location: Location) -> ListingMatch:
+    """A person said which location this is, so the details only show how well it fits."""
+    signals = signals_of(listing, location)
+    agreeing = [name for name, agrees in signals.items() if agrees]
+    return ListingMatch(
+        listing_id=listing.listing_id,
+        outcome=MatchOutcome.MATCHED,
+        location_id=location.location_id,
+        client_id=location.client_id,
+        is_primary=True,
+        agreeing=agreeing,
+        disagreeing=[name for name, agrees in signals.items() if not agrees],
+        candidates=[location.location_id],
+        reason=f"Confirmed by a person. {len(agreeing)} of {len(signals)} details agree",
     )
 
 
 def match_all(
-    listings: list[Listing], locations: list[Location], expected: dict[str, dict[date, str]] | None = None
+    listings: list[Listing],
+    locations: list[Location],
+    expected: dict[str, dict[date, str]] | None = None,
+    confirmed: dict[str, str] | None = None,
 ) -> list[ListingMatch]:
-    matches = {listing.listing_id: match_listing(listing, locations) for listing in listings}
+    """`confirmed` holds what a person has decided. Code matches only the rest."""
     by_id = {listing.listing_id: listing for listing in listings}
     official = {location.location_id: location for location in locations}
+    decided = confirmed or {}
+    matches = {
+        key: as_confirmed(listing, official[decided[key]]) if key in decided else match_listing(listing, locations)
+        for key, listing in by_id.items()
+    }
 
     groups: dict[str, list[str]] = defaultdict(list)
     for match in matches.values():

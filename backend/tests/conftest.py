@@ -14,6 +14,9 @@ SERVER = "127.0.0.1:55432"
 os.environ["DATABASE_URL"] = f"postgresql+psycopg://localops:localops@{SERVER}/{TEST_DATABASE}"
 os.environ["ANTHROPIC_API_KEY"] = ""
 os.environ["SOURCE_DATABASE_URL"] = ""
+os.environ["GOOGLE_MODE"] = "off"
+for name in ("CLIENT_ID", "CLIENT_SECRET", "TOKEN_KEY"):
+    os.environ[f"GOOGLE_{name}"] = ""
 
 
 @pytest.fixture(scope="session")
@@ -72,6 +75,17 @@ def claude():
     app.dependency_overrides[transport] = lambda: model
     yield model
     app.dependency_overrides.clear()
+
+
+@pytest.fixture
+def google_is_mocked(monkeypatch):
+    """Everything for Google goes to the mock, and nobody really waits. Returns the waiting times asked for."""
+    from localops.settings import get_settings
+
+    waited: list[float] = []
+    monkeypatch.setattr(get_settings(), "google_mode", "mock")
+    monkeypatch.setattr("localops.google.client.sleep", waited.append)
+    return waited
 
 
 @pytest.fixture(scope="session")

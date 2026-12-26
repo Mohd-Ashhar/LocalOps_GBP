@@ -28,9 +28,12 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 from localops.domain.enums import (
     CheckState,
+    ConnectionState,
+    DataSource,
     Decision,
     EvalStage,
     IssueType,
+    Mapping,
     MatchOutcome,
     RiskLevel,
     Role,
@@ -133,12 +136,16 @@ class SnapshotMixin:
 
 class ClientRow(SnapshotMixin, Base):
     __tablename__ = "clients"
+    __table_args__ = (one_of("data_source", DataSource),)
 
     client_id: Mapped[str] = mapped_column(primary_key=True)
     client_name: Mapped[str]
     brand_voice: Mapped[str]
     never_say: Mapped[list[str]]
     escalation_contact: Mapped[str]
+    data_source: Mapped[str] = mapped_column(default=DataSource.IMPORT, server_default=text("'import'"))
+    # Added by hand with `localops add-client`. The Passionfruit database does not know this client.
+    is_local: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
 
 
 class LocationRow(SnapshotMixin, Base):
@@ -159,8 +166,19 @@ class LocationRow(SnapshotMixin, Base):
     status: Mapped[str]
 
 
-class ListingRow(SnapshotMixin, Base):
-    """As on Google. There is no location or client here: matching has to work that out."""
+class FromGoogleMixin:
+    """For rows that were read from Google and not imported. Google allows us to keep the content for 30 days."""
+
+    synced_at: Mapped[datetime | None]  # when Google last confirmed this content. Empty for imported rows
+    gone_at: Mapped[datetime | None]  # no longer on Google
+    cleared_at: Mapped[datetime | None]  # the content was deleted here, and only the IDs are left
+
+
+class ListingRow(SnapshotMixin, FromGoogleMixin, Base):
+    """As on Google. There is no location or client here: matching has to work that out.
+
+    A listing that was read from Google does say whose it is, through `google_location_id`.
+    """
 
     __tablename__ = "listings"
 
@@ -175,9 +193,10 @@ class ListingRow(SnapshotMixin, Base):
     photo_count: Mapped[int]
     last_photo_date: Mapped[date | None] = mapped_column(Date)
     verified: Mapped[bool]
+    google_location_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("google_locations.id"), unique=True)
 
 
-class ReviewRow(SnapshotMixin, Base):
+class ReviewRow(SnapshotMixin, FromGoogleMixin, Base):
     __tablename__ = "reviews"
     __table_args__ = (
         CheckConstraint("rating BETWEEN 1 AND 5", name="rating_range"),
@@ -191,6 +210,11 @@ class ReviewRow(SnapshotMixin, Base):
     author: Mapped[str]
     posted_at: Mapped[datetime]
     replied: Mapped[bool]
+    google_name: Mapped[str | None] = mapped_column(unique=True)  # accounts/1/locations/2/reviews/3
+    changed_at: Mapped[datetime | None]  # when the reviewer last changed it, according to Google
+    reply_text: Mapped[str | None]
+    reply_state: Mapped[str | None]  # Google's moderation: PENDING, APPROVED or REJECTED
+    reply_changed_at: Mapped[datetime | None]
 
 
 class OfferRow(SnapshotMixin, Base):
@@ -205,6 +229,97 @@ class OfferRow(SnapshotMixin, Base):
     start_date: Mapped[date] = mapped_column(Date)
     end_date: Mapped[date] = mapped_column(Date)
     withdrawn_at: Mapped[datetime | None]  # when it was first missing from the client's calendar
+
+
+# --- Google ---------------------------------------------------------------------------------------
+
+
+class GoogleSignIn(Base):
+    """Someone was sent to Google to connect a client, and has not come back yet."""
+
+    __tablename__ = "google_sign_ins"
+
+    state_hash: Mapped[str] = mapped_column(primary_key=True)
+    client_id: Mapped[str] = mapped_column(ForeignKey("clients.client_id", ondelete="CASCADE"))
+    session_hash: Mapped[str] = mapped_column(ForeignKey("sessions.token_hash", ondelete="CASCADE"))
+    verifier: Mapped[str]
+    mode: Mapped[str]
+    expires_at: Mapped[datetime]
+
+
+class GoogleConnection(Base):
+    """Access to Google for one client. The tokens are encrypted: see google/vault.py."""
+
+    __tablename__ = "google_connections"
+    __table_args__ = (
+        one_of("state", ConnectionState),
+        CheckConstraint("mode IN ('mock', 'live')", name="mode_valid"),
+    )
+
+    client_id: Mapped[str] = mapped_column(ForeignKey("clients.client_id"), primary_key=True)
+    mode: Mapped[str]  # a connection to the mock can never be used with Google, nor the other way round
+    state: Mapped[str] = mapped_column(default=ConnectionState.CONNECTED)
+    tokens: Mapped[str]
+    access_ends_at: Mapped[datetime]
+    connected_by: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
+    connected_at: Mapped[datetime] = created()
+    problem: Mapped[str | None]
+    # Publishing stays simulated until an admin has written down that the client agreed.
+    publishing_agreed_at: Mapped[datetime | None]
+    publishing_agreed_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
+    publishing_note: Mapped[str | None]
+
+
+class GoogleLocation(Base):
+    """A location in the client's Google account, and the official location it belongs to."""
+
+    __tablename__ = "google_locations"
+    __table_args__ = (
+        UniqueConstraint("client_id", "name"),
+        one_of("mapping", Mapping),
+        CheckConstraint("mapping <> 'confirmed' OR location_id IS NOT NULL", name="confirmed_has_location"),
+        Index("uq_google_locations_one_client", "name", unique=True, postgresql_where=text("mapping = 'confirmed'")),
+        ForeignKeyConstraint(
+            ["client_id", "location_id"], ["locations.client_id", "locations.location_id"], name="tenant_location"
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = uuid_pk()
+    client_id: Mapped[str] = mapped_column(ForeignKey("clients.client_id"))
+    account: Mapped[str]  # accounts/1
+    name: Mapped[str]  # locations/2
+    title: Mapped[str]
+    location_id: Mapped[str | None]
+    mapping: Mapped[str] = mapped_column(default=Mapping.PROPOSED)
+    match: Mapped[dict[str, Any]] = mapped_column(default=dict)  # why code proposed this location
+    decided_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
+    decided_at: Mapped[datetime | None]
+    first_seen_at: Mapped[datetime] = created()
+    last_seen_at: Mapped[datetime] = created()
+    gone_at: Mapped[datetime | None]
+    details: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))  # Google's own answer
+    synced_at: Mapped[datetime | None]
+    problem: Mapped[str | None]  # why the last sync of this location failed
+    reviews_until: Mapped[datetime | None]  # the newest change that was read
+    reviews_complete_at: Mapped[datetime | None]  # the last time every review was read
+
+
+class GoogleCall(Base):
+    """One row per request to Google, including failures. Errors of the AI are counted apart, in llm_calls."""
+
+    __tablename__ = "google_calls"
+    __table_args__ = (Index(None, "client_id", "created_at"),)
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    created_at: Mapped[datetime] = created()
+    client_id: Mapped[str | None]
+    run_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("workflow_runs.id", ondelete="SET NULL"))
+    mode: Mapped[str]
+    operation: Mapped[str]
+    attempt: Mapped[int]
+    ms: Mapped[int]
+    status: Mapped[int | None]
+    trouble: Mapped[str | None]
 
 
 # --- Runs -----------------------------------------------------------------------------------------

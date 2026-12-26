@@ -3,6 +3,7 @@
 .env.*
 !.env.example
 *.pdf
+private/
 # python
 .venv/
 __pycache__/

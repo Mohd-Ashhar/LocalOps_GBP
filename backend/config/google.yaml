@@ -1,0 +1,7 @@
+# How LocalOps uses the Google Business Profile APIs. Secrets and the mode live in the environment, not here.
+requests_per_second: 5          # Google allows 300 a minute for each API
+timeout_seconds: 30
+read_attempts: 4                # for answers that say "try again": 429, 5xx and lost connections
+longest_wait_seconds: 60
+
+sign_in_minutes: 10             # how long a person has to finish signing in at Google

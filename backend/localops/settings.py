@@ -2,7 +2,7 @@
 
 from functools import lru_cache
 from pathlib import Path
-from typing import Any, Self
+from typing import Any, Literal, Self
 
 import yaml
 from pydantic import SecretStr, model_validator
@@ -28,6 +28,15 @@ class Settings(BaseSettings):
     session_idle_minutes: int = 120
     allowed_origins: list[str] = ["http://localhost:3000", "http://127.0.0.1:3000"]
     api_docs: bool = False
+
+    # off: publishing is simulated and nothing calls Google. mock: all calls go to the mock server. live: to Google.
+    google_mode: Literal["off", "mock", "live"] = "off"
+    google_client_id: str | None = None
+    google_client_secret: SecretStr | None = None
+    google_token_key: SecretStr | None = None  # encrypts the saved tokens. Several keys: newest first, with commas
+    google_redirect_url: str = "http://localhost:3000/api/v1/google/callback"
+    google_mock_url: str = "http://127.0.0.1:8200"
+    google_mock_browser_url: str = "http://127.0.0.1:8200"  # the same server, as the browser reaches it
 
     @model_validator(mode="after")
     def _https_needs_a_secure_cookie(self) -> Self:

@@ -181,6 +181,26 @@ class Part(StrEnum):
     CONTENT = "content"
 
 
+class DataSource(StrEnum):
+    """Where a client's listings and reviews come from. Never both, or each would look like a copy of the other."""
+
+    IMPORT = "import"
+    GOOGLE = "google"
+
+
+class ConnectionState(StrEnum):
+    CONNECTED = "connected"
+    NEEDS_RECONNECT = "needs_reconnect"
+
+
+class Mapping(StrEnum):
+    """Which official location a Google location belongs to. Code proposes it, and an admin decides."""
+
+    PROPOSED = "proposed"
+    CONFIRMED = "confirmed"
+    IGNORED = "ignored"
+
+
 class RunStatus(StrEnum):
     QUEUED = "queued"
     RUNNING = "running"

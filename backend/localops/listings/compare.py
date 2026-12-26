@@ -53,6 +53,14 @@ def compare_name(listing: Listing, location: Location) -> FieldComparison:
 
 
 def compare_address(listing: Listing, location: Location) -> FieldComparison:
+    if not location.address:
+        return FieldComparison(
+            field="address",
+            verdict="not_applicable",
+            listing_value=listing.address,
+            official_value="",
+            reason="This business serves customers without a public address",
+        )
     shown, official = parse_address(listing.address), parse_address(location.address)
     parts = {"street": "street", "area": "area", "city": "city", "pin_code": "PIN code"}
     wrong = [label for part, label in parts.items() if getattr(shown, part) != getattr(official, part)]
