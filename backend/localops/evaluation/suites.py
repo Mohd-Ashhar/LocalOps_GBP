@@ -27,7 +27,6 @@ from localops.reviews.reply import shared_phones
 from localops.settings import load_config
 from localops.validation.text import brand_rules, check_reply, find_repeats
 
-
 # What a reader has to know about each set of labels.
 NOTES = {
     "practice": "These texts were visible during development, so this is a check for regressions, not a blind test.",

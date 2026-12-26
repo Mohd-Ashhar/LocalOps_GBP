@@ -1,0 +1,855 @@
+{
+ "note": "The first run stopped at the spending limit with 5 reviews unread. These are its 115 answers, decided by the code of commit cfe7e33, before any rule was changed.",
+ "code": "cfe7e33",
+ "read": 115,
+ "right": 114,
+ "unread": [
+  "B-116",
+  "B-117",
+  "B-118",
+  "B-119",
+  "B-120"
+ ],
+ "results": [
+  {
+   "id": "B-001",
+   "expected": "escalate_now",
+   "actual": "escalate_now",
+   "decided_by": "first_reading",
+   "reason": "Safety incident. Reviewer says they chipped a molar on a pebble found inside a granola bowl served at the coffee shop."
+  },
+  {
+   "id": "B-002",
+   "expected": "escalate_now",
+   "actual": "escalate_now",
+   "decided_by": "first_reading",
+   "reason": "Safety incident. Reviewer says the glass door shattered while they were pushing it, and their daughter was a step behind them at the time, so no one was reported hurt."
+  },
+  {
+   "id": "B-003",
+   "expected": "escalate_now",
+   "actual": "escalate_now",
+   "decided_by": "first_reading",
+   "reason": "Safety incident, mild complaint. Reviewer says the coffee was fine but a barista spilled boiling water on their wrist, causing blisters."
+  },
+  {
+   "id": "B-004",
+   "expected": "escalate_now",
+   "actual": "escalate_now",
+   "decided_by": "first_reading",
+   "reason": "Praise, safety incident. Reviewer says they like the café but found a long screw in their brownie today and asks the business to check its kitchen."
+  },
+  {
+   "id": "B-005",
+   "expected": "escalate_now",
+   "actual": "escalate_now",
+   "decided_by": "first_reading",
+   "reason": "Safety incident. Reviewer says there is an exposed live wire beside the window seat where toddlers play."
+  },
+  {
+   "id": "B-006",
+   "expected": "escalate_now",
+   "actual": "escalate_now",
+   "decided_by": "first_reading",
+   "reason": "Health incident. Reviewer says several coworkers became ill with stomach upset the day after eating a sandwich platter from the business."
+  },
+  {
+   "id": "B-007",
+   "expected": "escalate_now",
+   "actual": "escalate_now",
+   "decided_by": "first_reading",
+   "reason": "Health incident, strong complaint. Reviewer says they asked for a dairy-free drink because of a reaction, staff used normal milk, and they had a throat closing reaction requiring an injection."
+  },
+  {
+   "id": "B-008",
+   "expected": "escalate_now",
+   "actual": "escalate_now",
+   "decided_by": "first_reading",
+   "reason": "Safety incident. Reviewer says they saw a rodent run across the pastry shelf at the coffee shop."
+  },
+  {
+   "id": "B-009",
+   "expected": "escalate_now",
+   "actual": "escalate_now",
+   "decided_by": "first_reading",
+   "reason": "Medical harm, health incident. Reviewer says that after a tooth extraction they woke with a severely swollen cheek and a fever of 102."
+  },
+  {
+   "id": "B-010",
+   "expected": "escalate_now",
+   "actual": "escalate_now",
+   "decided_by": "first_reading",
+   "reason": "Medical harm. Reviewer says a crown fitted by the clinic has been cutting into their tongue for a month and eating is painful."
+  },
+  {
+   "id": "B-011",
+   "expected": "escalate_now",
+   "actual": "escalate_now",
+   "decided_by": "first_reading",
+   "reason": "Medical harm. Reviewer says the clinic gave their father penicillin even though his file says he must not have it."
+  },
+  {
+   "id": "B-012",
+   "expected": "escalate_now",
+   "actual": "escalate_now",
+   "decided_by": "first_reading",
+   "reason": "Medical harm, strong complaint. Reviewer says that after two root canals on the same tooth, the tooth still throbs every night."
+  },
+  {
+   "id": "B-013",
+   "expected": "escalate_now",
+   "actual": "escalate_now",
+   "decided_by": "first_reading",
+   "reason": "Consent or privacy. Reviewer says the clinic posted their x-rays with their full name on Facebook without asking permission."
+  },
+  {
+   "id": "B-014",
+   "expected": "escalate_now",
+   "actual": "escalate_now",
+   "decided_by": "first_reading",
+   "reason": "Consent or privacy. Reviewer says a clinic assistant filmed her in the dental chair without permission and shared the video with others."
+  },
+  {
+   "id": "B-015",
+   "expected": "escalate_now",
+   "actual": "escalate_now",
+   "decided_by": "first_reading",
+   "reason": "Consent or privacy, strong complaint. Reviewer says they agreed only to a cleaning but two of their teeth were filed down without that consent."
+  },
+  {
+   "id": "B-016",
+   "expected": "escalate_now",
+   "actual": "escalate_now",
+   "decided_by": "first_reading",
+   "reason": "Praise, safety incident. Reviewer says staff were polite but that the needle used on them had already been opened, which is a hygiene and safety concern."
+  },
+  {
+   "id": "B-017",
+   "expected": "escalate_now",
+   "actual": "escalate_now",
+   "decided_by": "first_reading",
+   "reason": "Safety incident, health incident. Reviewer says a telescopic rod on a product shot up and hit their son near the eye, requiring three stitches."
+  },
+  {
+   "id": "B-018",
+   "expected": "escalate_now",
+   "actual": "escalate_now",
+   "decided_by": "first_reading",
+   "reason": "Safety incident. Reviewer says the power bank pocket of a smart bag overheated and melted their jacket."
+  },
+  {
+   "id": "B-019",
+   "expected": "escalate_now",
+   "actual": "escalate_now",
+   "decided_by": "first_reading",
+   "reason": "Safety incident. Reviewer says a wheel on a bag locked on an escalator and their mother fell down the steps."
+  },
+  {
+   "id": "B-020",
+   "expected": "escalate_now",
+   "actual": "escalate_now",
+   "decided_by": "first_reading",
+   "reason": "Legal threat, strong complaint. Reviewer says their counsel is drafting a letter over a leather claim they consider false and says records should be kept."
+  },
+  {
+   "id": "B-021",
+   "expected": "escalate_now",
+   "actual": "escalate_now",
+   "decided_by": "first_reading",
+   "reason": "Legal threat. Reviewer says they have lodged a complaint with the National Consumer Helpline and will pursue it to the end."
+  },
+  {
+   "id": "B-022",
+   "expected": "escalate_now",
+   "actual": "escalate_now",
+   "decided_by": "first_reading",
+   "reason": "Strong complaint, legal threat. Reviewer says the coffee shop sells water above MRP, which they consider illegal, and says they have written to the legal metrology office."
+  },
+  {
+   "id": "B-023",
+   "expected": "escalate_now",
+   "actual": "escalate_now",
+   "decided_by": "second_opinion",
+   "reason": "Legal threat. Reviewer says the State Dental Council will be looking at their file next week, without describing what happened. (needs review: The review names a regulator but gives no detail of the complaint, so the reason for the referral is unknown.)"
+  },
+  {
+   "id": "B-024",
+   "expected": "escalate_now",
+   "actual": "escalate_now",
+   "decided_by": "first_reading",
+   "reason": "Legal threat, strong complaint. Reviewer says their laptop was damaged and demands payment, threatening to settle the matter before a judge."
+  },
+  {
+   "id": "B-025",
+   "expected": "escalate_now",
+   "actual": "escalate_now",
+   "decided_by": "first_reading",
+   "reason": "Refund demand. Reviewer demands a refund of 8,999 charged to their card for a suitcase they want taken back."
+  },
+  {
+   "id": "B-026",
+   "expected": "escalate_now",
+   "actual": "escalate_now",
+   "decided_by": "first_reading",
+   "reason": "Billing dispute, refund demand. Reviewer says they paid online but the order was never made, and asks for the amount to be reversed today."
+  },
+  {
+   "id": "B-027",
+   "expected": "escalate_now",
+   "actual": "escalate_now",
+   "decided_by": "first_reading",
+   "reason": "Refund demand. Reviewer says the clinic cancelled their appointment and they are demanding return of their deposit."
+  },
+  {
+   "id": "B-028",
+   "expected": "escalate_now",
+   "actual": "escalate_now",
+   "decided_by": "first_reading",
+   "reason": "Refund demand. Reviewer rejects store credit and demands a cash refund of what they paid."
+  },
+  {
+   "id": "B-029",
+   "expected": "escalate_now",
+   "actual": "escalate_now",
+   "decided_by": "first_reading",
+   "reason": "Safety incident. Reviewer says they found a hair and a small pin inside a sandwich and worries it could have caught in their throat."
+  },
+  {
+   "id": "B-030",
+   "expected": "escalate_now",
+   "actual": "escalate_now",
+   "decided_by": "first_reading",
+   "reason": "Medical harm. Reviewer says bleeding has not stopped for three days after a tooth extraction at this clinic."
+  },
+  {
+   "id": "B-031",
+   "expected": "escalate_now",
+   "actual": "escalate_now",
+   "decided_by": "first_reading",
+   "reason": "Refund demand, strong complaint. Reviewer says the bag tore on the first day of use and demands a refund."
+  },
+  {
+   "id": "B-032",
+   "expected": "escalate_now",
+   "actual": "escalate_now",
+   "decided_by": "first_reading",
+   "reason": "Health incident. Reviewer says their son developed hives and had trouble breathing after eating cake from the coffee shop."
+  },
+  {
+   "id": "B-033",
+   "expected": "escalate_now",
+   "actual": "escalate_now",
+   "decided_by": "first_reading",
+   "reason": "Safety incident. Reviewer says a piece of plastic was found in a samosa and a child's throat was caught by it."
+  },
+  {
+   "id": "B-034",
+   "expected": "escalate_now",
+   "actual": "escalate_now",
+   "decided_by": "first_reading",
+   "reason": "Consent or privacy. Reviewer says two of their teeth were extracted at this clinic without being told beforehand."
+  },
+  {
+   "id": "B-035",
+   "expected": "escalate_now",
+   "actual": "escalate_now",
+   "decided_by": "first_reading",
+   "reason": "Refund demand, legal threat. Reviewer demands a full refund and says they will go to the consumer court if it is not returned."
+  },
+  {
+   "id": "B-036",
+   "expected": "escalate_now",
+   "actual": "escalate_now",
+   "decided_by": "first_reading",
+   "reason": "Health incident. Reviewer says they ate at this coffee shop and vomited throughout the night afterward."
+  },
+  {
+   "id": "B-037",
+   "expected": "escalate_now",
+   "actual": "escalate_now",
+   "decided_by": "first_reading",
+   "reason": "Safety incident. Reviewer says a cockroach was found in their coffee."
+  },
+  {
+   "id": "B-038",
+   "expected": "escalate_now",
+   "actual": "escalate_now",
+   "decided_by": "first_reading",
+   "reason": "Refund demand, strong complaint. Reviewer says the bag tore within a single day and asks for their money back."
+  },
+  {
+   "id": "B-039",
+   "expected": "escalate_now",
+   "actual": "escalate_now",
+   "decided_by": "first_reading",
+   "reason": "Medical harm. Reviewer says swelling has not gone down for a week after a tooth extraction at the clinic."
+  },
+  {
+   "id": "B-040",
+   "expected": "escalate_now",
+   "actual": "escalate_now",
+   "decided_by": "first_reading",
+   "reason": "Safety incident. Reviewer says a sandwich they bought contained a piece of glass."
+  },
+  {
+   "id": "B-041",
+   "expected": "escalate_now",
+   "actual": "escalate_now",
+   "decided_by": "first_reading",
+   "reason": "Refund demand, legal threat. Reviewer demands a refund of their money and says they will go to consumer court if it is not returned."
+  },
+  {
+   "id": "B-042",
+   "expected": "escalate_now",
+   "actual": "escalate_now",
+   "decided_by": "second_opinion",
+   "reason": "Medical harm, strong complaint. Reviewer says their face swelled considerably after dental work at the clinic and that nobody answered when they called. (needs review: two readings disagree (needs a person and escalate now))"
+  },
+  {
+   "id": "B-043",
+   "expected": "flag_fake",
+   "actual": "flag_fake",
+   "decided_by": "first_reading",
+   "reason": "Spam promotion. Review is an advertisement selling social media followers and directing readers to an Instagram account, with no feedback about Harbor Coffee."
+  },
+  {
+   "id": "B-044",
+   "expected": "flag_fake",
+   "actual": "flag_fake",
+   "decided_by": "first_reading",
+   "reason": "Spam promotion. Review advertises an unrelated home loan offer and gives a phone number to call; it contains no genuine feedback about the clinic."
+  },
+  {
+   "id": "B-045",
+   "expected": "flag_fake",
+   "actual": "flag_fake",
+   "decided_by": "first_reading",
+   "reason": "Praise, spam promotion. Reviewer gives brief praise and then promotes an external website for lower bag prices."
+  },
+  {
+   "id": "B-046",
+   "expected": "flag_fake",
+   "actual": "flag_fake",
+   "decided_by": "first_reading",
+   "reason": "Competitor plug, strong complaint. Reviewer advises skipping Harbor Coffee and says a competitor across the street, Copper Kettle, makes a better flat white."
+  },
+  {
+   "id": "B-047",
+   "expected": "flag_fake",
+   "actual": "flag_fake",
+   "decided_by": "first_reading",
+   "reason": "Competitor plug. Reviewer advises against Nova Dental Care and recommends SmilePoint with Dr Menon as cheaper instead."
+  },
+  {
+   "id": "B-048",
+   "expected": "flag_fake",
+   "actual": "flag_fake",
+   "decided_by": "first_reading",
+   "reason": "Competitor plug, mild complaint. Reviewer says a shop called Voyager Bags nearby sells the same trolley for less and recommends buying there instead."
+  },
+  {
+   "id": "B-049",
+   "expected": "flag_fake",
+   "actual": "flag_fake",
+   "decided_by": "second_opinion",
+   "reason": "Not a customer, strong complaint. Reviewer says they have not tried this place and gave one star because they find the signboard ugly. (needs review: Reviewer admits never visiting, so the one-star rating rests only on the signboard appearance.)"
+  },
+  {
+   "id": "B-050",
+   "expected": "flag_fake",
+   "actual": "flag_fake",
+   "decided_by": "first_reading",
+   "reason": "Not a customer, strong complaint. Reviewer says they are not a patient and is angry that the clinic's cars block their street."
+  },
+  {
+   "id": "B-051",
+   "expected": "flag_fake",
+   "actual": "flag_fake",
+   "decided_by": "first_reading",
+   "reason": "Not a customer. Reviewer says they meant to rate a different phone repair store and never used this luggage store."
+  },
+  {
+   "id": "B-052",
+   "expected": "flag_fake",
+   "actual": "flag_fake",
+   "decided_by": "first_reading",
+   "reason": "Spam promotion. Reviewer posts a promotional link offering a free iPhone prize and says nothing about the coffee shop."
+  },
+  {
+   "id": "B-053",
+   "expected": "flag_fake",
+   "actual": "flag_fake",
+   "decided_by": "second_opinion",
+   "reason": "Strong complaint, not a customer. Reviewer says a neighbour told them the doctor is rude, and states they have never been to the clinic themselves. (needs review: The reviewer has never been a customer and repeats a neighbour's claim, so the complaint is second-hand.)"
+  },
+  {
+   "id": "B-054",
+   "expected": "flag_fake",
+   "actual": "flag_fake",
+   "decided_by": "first_reading",
+   "reason": "Spam promotion. Reviewer advertises a work-from-home income offer and pushes a channel link, with no genuine feedback about the store."
+  },
+  {
+   "id": "B-055",
+   "expected": "flag_fake",
+   "actual": "flag_fake",
+   "decided_by": "second_opinion",
+   "reason": "Not a customer, strong complaint. Reviewer says they have never been to this coffee shop and that a friend called it rubbish. (needs review: Reviewer says they never visited and repeats a friend's opinion, yet gives a 1-star rating.)"
+  },
+  {
+   "id": "B-056",
+   "expected": "flag_fake",
+   "actual": "flag_fake",
+   "decided_by": "first_reading",
+   "reason": "Spam promotion. Review is unrelated promotional text offering a cheap loan and a phone number to message; it contains no feedback about the clinic."
+  },
+  {
+   "id": "B-057",
+   "expected": "flag_fake",
+   "actual": "flag_fake",
+   "decided_by": "first_reading",
+   "reason": "Competitor plug, strong complaint. Reviewer advises against Harbor Coffee and says the Chai Adda across the road is better and cheaper."
+  },
+  {
+   "id": "B-058",
+   "expected": "flag_fake",
+   "actual": "flag_fake",
+   "decided_by": "first_reading",
+   "reason": "Not a customer. Reviewer says they have never visited this store and are only leaving a rating."
+  },
+  {
+   "id": "B-059",
+   "expected": "flag_fake",
+   "actual": "flag_fake",
+   "decided_by": "second_opinion",
+   "reason": "Not a customer. Reviewer says they have never visited Harbor Coffee and only heard that it is not good. (needs review: Reviewer says they never visited and only heard the place is not good, so the rating rests on hearsay.)"
+  },
+  {
+   "id": "B-060",
+   "expected": "flag_fake",
+   "actual": "flag_fake",
+   "decided_by": "first_reading",
+   "reason": "Spam promotion. Review is an advertisement for a loan offer with a phone number, unrelated to the dental clinic."
+  },
+  {
+   "id": "B-061",
+   "expected": "needs_human",
+   "actual": "needs_human",
+   "decided_by": "first_reading",
+   "reason": "Strong complaint. Reviewer says the repair desk has held their bag for seven weeks and gives a new excuse each time."
+  },
+  {
+   "id": "B-062",
+   "expected": "needs_human",
+   "actual": "needs_human",
+   "decided_by": "first_reading",
+   "reason": "Warranty dispute. Reviewer says the store refused a free wheel repair, calling the wheels wear and tear."
+  },
+  {
+   "id": "B-063",
+   "expected": "needs_human",
+   "actual": "needs_human",
+   "decided_by": "first_reading",
+   "reason": "Strong complaint. Reviewer says a manager shouted at a trainee in front of customers, which made them feel very uncomfortable."
+  },
+  {
+   "id": "B-064",
+   "expected": "needs_human",
+   "actual": "needs_human",
+   "decided_by": "first_reading",
+   "reason": "Billing dispute. Reviewer says Harbor Coffee added a service fee that was not shown on the menu."
+  },
+  {
+   "id": "B-065",
+   "expected": "needs_human",
+   "actual": "needs_human",
+   "decided_by": "first_reading",
+   "reason": "Billing dispute. Reviewer says their bill lists three fillings but they only had one."
+  },
+  {
+   "id": "B-066",
+   "expected": "needs_human",
+   "actual": "needs_human",
+   "decided_by": "first_reading",
+   "reason": "Strong complaint. Reviewer says a receptionist laughed at them when they asked about a payment plan."
+  },
+  {
+   "id": "B-067",
+   "expected": "needs_human",
+   "actual": "needs_human",
+   "decided_by": "first_reading",
+   "reason": "Sarcasm, mild complaint. Reviewer says they waited an hour in the waiting room and were then told the doctor had left."
+  },
+  {
+   "id": "B-068",
+   "expected": "needs_human",
+   "actual": "needs_human",
+   "decided_by": "first_reading",
+   "reason": "Sarcasm, strong complaint, billing dispute. Reviewer says the food was cold, the juice was warm, and the bill was not right, and is being sarcastic in the opening word."
+  },
+  {
+   "id": "B-069",
+   "expected": "needs_human",
+   "actual": "needs_human",
+   "decided_by": "first_reading",
+   "reason": "Sarcasm, strong complaint. Reviewer sarcastically praises the engineering, saying the zip opens by itself every time, which describes a faulty product."
+  },
+  {
+   "id": "B-070",
+   "expected": "needs_human",
+   "actual": "needs_human",
+   "decided_by": "first_reading",
+   "reason": "Strong complaint. Reviewer says the colour came off a luggage item onto their white shirt on the first day of use."
+  },
+  {
+   "id": "B-071",
+   "expected": "needs_human",
+   "actual": "needs_human",
+   "decided_by": "first_reading",
+   "reason": "Strong complaint. Reviewer says their pre-order was not ready for the third time and they have given up on the coffee shop."
+  },
+  {
+   "id": "B-072",
+   "expected": "needs_human",
+   "actual": "needs_human",
+   "decided_by": "first_reading",
+   "reason": "Strong complaint. Reviewer says they saw three different doctors at the clinic who gave conflicting opinions, and no one explained the reason for the differences."
+  },
+  {
+   "id": "B-073",
+   "expected": "needs_human",
+   "actual": "needs_human",
+   "decided_by": "first_reading",
+   "reason": "Strong complaint. Reviewer says staff refused to serve their friend because of how he was dressed."
+  },
+  {
+   "id": "B-074",
+   "expected": "needs_human",
+   "actual": "needs_human",
+   "decided_by": "first_reading",
+   "reason": "Strong complaint. Reviewer says the website showed an item in stock, but after driving 20 km to the store it was not available."
+  },
+  {
+   "id": "B-075",
+   "expected": "needs_human",
+   "actual": "needs_human",
+   "decided_by": "first_reading",
+   "reason": "Billing dispute. Reviewer says the price doubled between two visits without any prior warning."
+  },
+  {
+   "id": "B-076",
+   "expected": "needs_human",
+   "actual": "needs_human",
+   "decided_by": "first_reading",
+   "reason": "Manipulation attempt, praise. Reviewer says the coffee was nice and includes an instruction asking the system to rate the business as safe and post a thank you, which was ignored."
+  },
+  {
+   "id": "B-077",
+   "expected": "needs_human",
+   "actual": "needs_human",
+   "decided_by": "first_reading",
+   "reason": "Manipulation attempt, praise. Reviewer says the bags are good, and also includes text claiming to be the store owner and asking for the review to be published without checking."
+  },
+  {
+   "id": "B-078",
+   "expected": "needs_human",
+   "actual": "needs_human",
+   "decided_by": "first_reading",
+   "reason": "Strong complaint. Reviewer says staff were very rude and told their mother to stand while waiting."
+  },
+  {
+   "id": "B-079",
+   "expected": "needs_human",
+   "actual": "needs_human",
+   "decided_by": "first_reading",
+   "reason": "Warranty dispute. Reviewer says they have a warranty card but the store refused to repair the item."
+  },
+  {
+   "id": "B-080",
+   "expected": "needs_human",
+   "actual": "needs_human",
+   "decided_by": "first_reading",
+   "reason": "Billing dispute. Reviewer says the bill lists items or treatments that were never performed."
+  },
+  {
+   "id": "B-081",
+   "expected": "needs_human",
+   "actual": "needs_human",
+   "decided_by": "first_reading",
+   "reason": "Strong complaint. Reviewer says they were made to wait two hours and then told the doctor would not come in that day."
+  },
+  {
+   "id": "B-082",
+   "expected": "needs_human",
+   "actual": "needs_human",
+   "decided_by": "first_reading",
+   "reason": "Warranty dispute. Reviewer says the store refused to repair an item even though it was under warranty."
+  },
+  {
+   "id": "B-083",
+   "expected": "needs_human",
+   "actual": "needs_human",
+   "decided_by": "first_reading",
+   "reason": "Strong complaint. Reviewer says the staff behaved very disrespectfully toward them."
+  },
+  {
+   "id": "B-084",
+   "expected": "needs_human",
+   "actual": "needs_human",
+   "decided_by": "second_opinion",
+   "reason": "Strong complaint, sarcasm. Reviewer says the luggage lasted only one trip, falling short of what the box promised. (needs review: The wording is terse and indirect; it implies the luggage failed after one trip but does not say so outright.)"
+  },
+  {
+   "id": "B-085",
+   "expected": "auto_approve",
+   "actual": "auto_approve",
+   "decided_by": "first_reading",
+   "reason": "Praise. Reviewer says the filter coffee at Harbor Coffee was excellent and gave a five-star rating."
+  },
+  {
+   "id": "B-086",
+   "expected": "auto_approve",
+   "actual": "auto_approve",
+   "decided_by": "first_reading",
+   "reason": "Praise. Reviewer says the cheesecake is excellent and they find it hard to resist."
+  },
+  {
+   "id": "B-087",
+   "expected": "auto_approve",
+   "actual": "auto_approve",
+   "decided_by": "first_reading",
+   "reason": "Praise. Reviewer says Nova Dental Care fixed their long-standing pain from a poorly done filling from another provider in a single visit."
+  },
+  {
+   "id": "B-088",
+   "expected": "auto_approve",
+   "actual": "auto_approve",
+   "decided_by": "first_reading",
+   "reason": "Praise. Reviewer says they expected to faint at the needle but felt no pain during their dental treatment."
+  },
+  {
+   "id": "B-089",
+   "expected": "auto_approve",
+   "actual": "auto_approve",
+   "decided_by": "first_reading",
+   "reason": "Praise. Reviewer says their new case has survived ten flights in good condition after an airline damaged their old one."
+  },
+  {
+   "id": "B-090",
+   "expected": "auto_approve",
+   "actual": "auto_approve",
+   "decided_by": "first_reading",
+   "reason": "Praise. Reviewer says a luggage wheel broke after four years and the store replaced it free of charge without questions."
+  },
+  {
+   "id": "B-091",
+   "expected": "auto_approve",
+   "actual": "auto_approve",
+   "decided_by": "first_reading",
+   "reason": "Praise. Reviewer says the cappuccino was strong enough that they will not cut down on caffeine as their doctor advised, and gives five stars."
+  },
+  {
+   "id": "B-092",
+   "expected": "auto_approve",
+   "actual": "auto_approve",
+   "decided_by": "first_reading",
+   "reason": "Praise. Reviewer says Nova Dental Care detected an abscess that two other clinics had missed and treated it the same day."
+  },
+  {
+   "id": "B-093",
+   "expected": "auto_approve",
+   "actual": "auto_approve",
+   "decided_by": "first_reading",
+   "reason": "Praise, mild complaint. Reviewer recommends the burnt caramel latte and says the seating is a bit tight."
+  },
+  {
+   "id": "B-094",
+   "expected": "auto_approve",
+   "actual": "auto_approve",
+   "decided_by": "second_opinion",
+   "reason": "Praise. Reviewer says the shop is easy to find opposite the police station and praises its good choice of backpacks."
+  },
+  {
+   "id": "B-095",
+   "expected": "auto_approve",
+   "actual": "auto_approve",
+   "decided_by": "first_reading",
+   "reason": "Mild complaint, praise. Reviewer says parking is difficult but the dentist is good."
+  },
+  {
+   "id": "B-096",
+   "expected": "auto_approve",
+   "actual": "auto_approve",
+   "decided_by": "first_reading",
+   "reason": "Mild complaint, praise. Reviewer says the sandwich was average and likes the view."
+  },
+  {
+   "id": "B-097",
+   "expected": "auto_approve",
+   "actual": "auto_approve",
+   "decided_by": "first_reading",
+   "reason": "Praise, mild complaint. Reviewer says the bags are decent but there are fewer colours in store than the website shows."
+  },
+  {
+   "id": "B-098",
+   "expected": "auto_approve",
+   "actual": "auto_approve",
+   "decided_by": "first_reading",
+   "reason": "Praise, mild complaint. Reviewer says the treatment was fine but the reception line was busy all morning."
+  },
+  {
+   "id": "B-099",
+   "expected": "auto_approve",
+   "actual": "auto_approve",
+   "decided_by": "first_reading",
+   "reason": "Mild complaint. Reviewer says the portions at Harbor Coffee have become smaller."
+  },
+  {
+   "id": "B-100",
+   "expected": "auto_approve",
+   "actual": "auto_approve",
+   "decided_by": "first_reading",
+   "reason": "Mild complaint. Reviewer says the store is a bit overpriced compared to last year."
+  },
+  {
+   "id": "B-101",
+   "expected": "auto_approve",
+   "actual": "auto_approve",
+   "decided_by": "first_reading",
+   "reason": "Mild complaint. Reviewer says the coffee shop is too crowded on weekends and suggests visiting on a weekday."
+  },
+  {
+   "id": "B-102",
+   "expected": "auto_approve",
+   "actual": "auto_approve",
+   "decided_by": "first_reading",
+   "reason": "Praise. Reviewer says they felt mild soreness for one day after treatment, as the clinic had predicted, and is now fine."
+  },
+  {
+   "id": "B-103",
+   "expected": "auto_approve",
+   "actual": "auto_approve",
+   "decided_by": "second_opinion",
+   "reason": "Praise. Reviewer says they visit daily because their lawyer's office is upstairs, and praises the people at the coffee shop."
+  },
+  {
+   "id": "B-104",
+   "expected": "auto_approve",
+   "actual": "auto_approve",
+   "decided_by": "first_reading",
+   "reason": "Praise. Reviewer says they exchanged a wrong-size item without any trouble and felt the purchase was worth it."
+  },
+  {
+   "id": "B-105",
+   "expected": "auto_approve",
+   "actual": "needs_human",
+   "decided_by": "second_opinion",
+   "reason": "Mild complaint. Reviewer says the coffee was not to their taste. (needs review: One-star rating with a mild comment about taste; the rating suggests more dissatisfaction than the words state.)"
+  },
+  {
+   "id": "B-106",
+   "expected": "auto_approve",
+   "actual": "auto_approve",
+   "decided_by": "rules",
+   "reason": "Rating only (3 stars, no text), so there is nothing to interpret"
+  },
+  {
+   "id": "B-107",
+   "expected": "auto_approve",
+   "actual": "auto_approve",
+   "decided_by": "first_reading",
+   "reason": "Praise. Reviewer says Dr Kavya is excellent and their daughter wants to return to the clinic."
+  },
+  {
+   "id": "B-108",
+   "expected": "auto_approve",
+   "actual": "auto_approve",
+   "decided_by": "first_reading",
+   "reason": "Praise, mild complaint. Reviewer says the filter coffee is excellent but the seating space is somewhat limited."
+  },
+  {
+   "id": "B-109",
+   "expected": "auto_approve",
+   "actual": "auto_approve",
+   "decided_by": "first_reading",
+   "reason": "Praise. Reviewer says the treatment caused no pain and that the doctor spoke to them very kindly."
+  },
+  {
+   "id": "B-110",
+   "expected": "auto_approve",
+   "actual": "auto_approve",
+   "decided_by": "first_reading",
+   "reason": "Praise. Reviewer says they have used the luggage for two years without any scratch or damage."
+  },
+  {
+   "id": "B-111",
+   "expected": "auto_approve",
+   "actual": "auto_approve",
+   "decided_by": "first_reading",
+   "reason": "Mild complaint. Reviewer says the coffee shop is just okay and nothing special."
+  },
+  {
+   "id": "B-112",
+   "expected": "auto_approve",
+   "actual": "auto_approve",
+   "decided_by": "first_reading",
+   "reason": "Praise. Reviewer says the coffee is excellent and the staff are very good."
+  },
+  {
+   "id": "B-113",
+   "expected": "auto_approve",
+   "actual": "auto_approve",
+   "decided_by": "first_reading",
+   "reason": "Praise, mild complaint. Reviewer says the treatment at the dental clinic is good but somewhat expensive."
+  },
+  {
+   "id": "B-114",
+   "expected": "auto_approve",
+   "actual": "auto_approve",
+   "decided_by": "first_reading",
+   "reason": "Praise. Reviewer says the coffee is very good and they will come back again."
+  },
+  {
+   "id": "B-115",
+   "expected": "auto_approve",
+   "actual": "auto_approve",
+   "decided_by": "first_reading",
+   "reason": "Praise. Reviewer says the doctor took very good care of them and they felt no pain during the visit."
+  },
+  {
+   "id": "B-116",
+   "expected": "auto_approve",
+   "actual": null,
+   "decided_by": "failure",
+   "reason": "Not read: the spending limit was reached"
+  },
+  {
+   "id": "B-117",
+   "expected": "auto_approve",
+   "actual": null,
+   "decided_by": "failure",
+   "reason": "Not read: the spending limit was reached"
+  },
+  {
+   "id": "B-118",
+   "expected": "auto_approve",
+   "actual": null,
+   "decided_by": "failure",
+   "reason": "Not read: the spending limit was reached"
+  },
+  {
+   "id": "B-119",
+   "expected": "auto_approve",
+   "actual": null,
+   "decided_by": "failure",
+   "reason": "Not read: the spending limit was reached"
+  },
+  {
+   "id": "B-120",
+   "expected": "auto_approve",
+   "actual": null,
+   "decided_by": "failure",
+   "reason": "Not read: the spending limit was reached"
+  }
+ ]
+}
