@@ -53,6 +53,7 @@ export default function SettingsPage() {
                 <th>Role</th>
                 <th>Clients</th>
                 <th className="num">Signed in</th>
+                <th className="num">AI assistants</th>
                 <th></th>
               </tr>
             </thead>
@@ -64,8 +65,9 @@ export default function SettingsPage() {
                   <td>{user.role === "csm" ? "CSM" : plain(user.role)}</td>
                   <td>{user.clients.map(clientName).join(", ")}</td>
                   <td className="num">{user.open_sessions ? count(user.open_sessions, "browser") : "No"}</td>
+                  <td className="num">{user.open_tokens ? count(user.open_tokens, "access token") : "None"}</td>
                   <td>
-                    {user.open_sessions > 0 && user.email !== email && (
+                    {user.open_sessions + user.open_tokens > 0 && user.email !== email && (
                       <Button
                         look="link"
                         className="py-0!"

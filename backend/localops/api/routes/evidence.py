@@ -172,6 +172,12 @@ def _review(analysis: ReviewAnalysis, review: ReviewRow, location_name: str, ite
     }
 
 
+@router.get("/review-policy")
+def review_policy(access: Access) -> dict[str, Any]:
+    """What each kind of review content leads to. The same for every client."""
+    return load_config("review_policy")
+
+
 @router.get("/reviews/{review_id}")
 def read_review(session: Db, access: Access, review_id: str) -> ReviewDetail:
     """Everything behind one decision, also for reviews that already have a reply."""

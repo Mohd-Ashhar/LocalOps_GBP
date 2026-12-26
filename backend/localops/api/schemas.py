@@ -15,6 +15,7 @@ from localops.domain.enums import (
     EvalStage,
     Mapping,
     Part,
+    Permission,
     PublishState,
     RiskLevel,
     Role,
@@ -44,6 +45,59 @@ class NewPassword(BaseModel):
 
 class SessionsEnded(Out):
     ended: int
+
+
+class TokenIn(BaseModel):
+    """The password is asked again, because a token lives longer than a browser that was left open."""
+
+    name: PlainText = Field(min_length=1, max_length=60)
+    client_ids: list[PlainText] = Field(min_length=1, max_length=100)
+    permissions: set[Permission]
+    days: int = Field(default=30, ge=1, le=90)
+    password: PlainText = Field(max_length=200)
+
+
+class TokenOut(Out):
+    id: uuid.UUID
+    name: str
+    client_ids: list[str]
+    permissions: list[Permission]
+    created_at: datetime
+    expires_at: datetime
+    last_used_at: datetime | None
+
+
+class NewToken(TokenOut):
+    token: str  # shown this once and never stored
+    connect_to: str
+
+
+class ConfirmationIn(BaseModel):
+    work_item_id: uuid.UUID
+    action: Literal["approve", "reject", "publish"]
+    version_no: int
+    reason: PlainText | None = Field(default=None, max_length=1000)
+
+
+class ConfirmationOut(Out):
+    id: uuid.UUID
+    work_item_id: uuid.UUID
+    client_id: str
+    title: str
+    version_no: int
+    action: Literal["approve", "reject", "publish"]
+    reason: str | None  # the assistant's
+    asked_by: str  # the name of its access token
+    state: Literal["waiting", "confirmed", "declined", "expired", "outdated"]
+    item_status: WorkItemStatus
+    link: str
+    created_at: datetime
+    expires_at: datetime
+    decided_at: datetime | None
+
+
+class ConfirmIn(BaseModel):
+    note: PlainText | None = Field(default=None, max_length=1000)
 
 
 class ClientRef(Out):
@@ -179,6 +233,7 @@ class EventOut(Out):
     to_status: str
     to_version: int
     user: str
+    through: str | None  # the name of the access token, when an AI assistant did it for this person
     reason: str | None
     created_at: datetime
 
@@ -682,6 +737,7 @@ class UserOut(Out):
     role: Role
     clients: list[str]
     open_sessions: int
+    open_tokens: int
 
 
 class SettingsOut(Out):

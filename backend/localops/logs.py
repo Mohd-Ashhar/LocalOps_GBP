@@ -20,9 +20,21 @@ from sqlalchemy.orm import Session
 
 FIELDS = {
     # what it belongs to
-    *("request_id", "user_id", "client_id", "run_id", "step_id", "work_item", "version"),
+    *("request_id", "user_id", "token_id", "client_id", "run_id", "step_id", "work_item", "version"),
     # what happened
-    *("method", "route", "status", "action", "from_status", "to_status", "kind", "parts", "state", "problems"),
+    *(
+        "method",
+        "route",
+        "tool",
+        "status",
+        "action",
+        "from_status",
+        "to_status",
+        "kind",
+        "parts",
+        "state",
+        "problems",
+    ),
     *("task", "model", "prompt", "error", "where"),
     # how much and how long
     *("ms", "attempt", "retries", "input_tokens", "output_tokens", "cost_usd", "rows_read", "rows_changed"),
@@ -111,5 +123,5 @@ def configure(level: int = logging.INFO) -> None:
         logging.getLogger(name).propagate = True
     # An address can hold what someone searched for, and our own "request" event says the rest.
     logging.getLogger("uvicorn.access").disabled = True
-    for name in ("httpx", "httpx2", "alembic"):  # a line for every request would drown the others
+    for name in ("httpx", "httpx2", "alembic", "mcp"):  # a line for every request would drown the others
         logging.getLogger(name).setLevel(logging.WARNING)

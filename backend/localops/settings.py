@@ -30,6 +30,9 @@ class Settings(BaseSettings):
     session_idle_minutes: int = 120
     allowed_origins: list[str] = ["http://localhost:3000", "http://127.0.0.1:3000"]
     api_docs: bool = False
+    web_url: str = "http://localhost:3000"  # where people open LocalOps, for links that an AI assistant shows them
+    mcp_url: str = "http://127.0.0.1:8100/mcp"  # where an AI assistant connects, shown with a new access token
+    mcp_hosts: list[str] = ["localhost:*", "127.0.0.1:*"]  # the addresses that the MCP server answers to
 
     # off: publishing is simulated and nothing calls Google. mock: all calls go to the mock server. live: to Google.
     google_mode: Literal["off", "mock", "live"] = "off"

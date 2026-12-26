@@ -8,6 +8,14 @@ import { Mark } from "@/components/mark";
 import { Button } from "@/components/ui";
 import { api } from "@/lib/api";
 
+/** The page they wanted before signing in. An address on another website is ignored. The whole address goes to the
+ * router, because a path that starts with two slashes would be read as another website after all. */
+function whereTo(): string {
+  const { origin, search } = window.location;
+  const next = URL.parse(new URLSearchParams(search).get("next") ?? "/", origin);
+  return next?.origin === origin ? next.href : "/";
+}
+
 export default function LoginPage() {
   const router = useRouter();
   const queries = useQueryClient();
@@ -22,7 +30,7 @@ export default function LoginPage() {
     try {
       await api.post("/auth/login", { email: form.get("email"), password: form.get("password") });
       queries.clear();
-      router.replace("/");
+      router.replace(whereTo());
     } catch (problem) {
       setError((problem as Error).message);
       setBusy(false);

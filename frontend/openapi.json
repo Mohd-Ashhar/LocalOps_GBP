@@ -688,6 +688,30 @@
     }
    }
   },
+  "/api/v1/review-policy": {
+   "get": {
+    "tags": [
+     "evidence"
+    ],
+    "summary": "Review Policy",
+    "description": "What each kind of review content leads to. The same for every client.",
+    "operationId": "review_policy_api_v1_review_policy_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "type": "object",
+         "title": "Response Review Policy Api V1 Review Policy Get"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/reviews/{review_id}": {
    "get": {
     "tags": [
@@ -1761,6 +1785,312 @@
     }
    }
   },
+  "/api/v1/access-tokens": {
+   "get": {
+    "tags": [
+     "assistants"
+    ],
+    "summary": "List Tokens",
+    "operationId": "list_tokens_api_v1_access_tokens_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/TokenOut"
+         },
+         "type": "array",
+         "title": "Response List Tokens Api V1 Access Tokens Get"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "assistants"
+    ],
+    "summary": "Create Token",
+    "operationId": "create_token_api_v1_access_tokens_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/TokenIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/NewToken"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/access-tokens/{token_id}": {
+   "delete": {
+    "tags": [
+     "assistants"
+    ],
+    "summary": "End Token",
+    "description": "Takes effect at once: the token is read again for every call.",
+    "operationId": "end_token_api_v1_access_tokens__token_id__delete",
+    "parameters": [
+     {
+      "name": "token_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Token Id"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/confirmations": {
+   "get": {
+    "tags": [
+     "assistants"
+    ],
+    "summary": "List Confirmations",
+    "description": "What is waiting for this person.",
+    "operationId": "list_confirmations_api_v1_confirmations_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/ConfirmationOut"
+         },
+         "type": "array",
+         "title": "Response List Confirmations Api V1 Confirmations Get"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "assistants"
+    ],
+    "summary": "Ask To Confirm",
+    "description": "Only for an AI assistant. A signed-in person approves, rejects and publishes directly.",
+    "operationId": "ask_to_confirm_api_v1_confirmations_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ConfirmationIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ConfirmationOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/confirmations/{confirmation_id}": {
+   "get": {
+    "tags": [
+     "assistants"
+    ],
+    "summary": "Read Confirmation",
+    "operationId": "read_confirmation_api_v1_confirmations__confirmation_id__get",
+    "parameters": [
+     {
+      "name": "confirmation_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Confirmation Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ConfirmationOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/confirmations/{confirmation_id}/confirm": {
+   "post": {
+    "tags": [
+     "assistants"
+    ],
+    "summary": "Confirm",
+    "operationId": "confirm_api_v1_confirmations__confirmation_id__confirm_post",
+    "parameters": [
+     {
+      "name": "confirmation_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Confirmation Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ConfirmIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ConfirmationOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/confirmations/{confirmation_id}/decline": {
+   "post": {
+    "tags": [
+     "assistants"
+    ],
+    "summary": "Decline",
+    "operationId": "decline_api_v1_confirmations__confirmation_id__decline_post",
+    "parameters": [
+     {
+      "name": "confirmation_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Confirmation Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ConfirmationOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/health": {
    "get": {
     "tags": [
@@ -2342,6 +2672,173 @@
     ],
     "title": "ClientRef"
    },
+   "ConfirmIn": {
+    "properties": {
+     "note": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 1000
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note"
+     }
+    },
+    "type": "object",
+    "title": "ConfirmIn"
+   },
+   "ConfirmationIn": {
+    "properties": {
+     "work_item_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Work Item Id"
+     },
+     "action": {
+      "type": "string",
+      "enum": [
+       "approve",
+       "reject",
+       "publish"
+      ],
+      "title": "Action"
+     },
+     "version_no": {
+      "type": "integer",
+      "title": "Version No"
+     },
+     "reason": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 1000
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reason"
+     }
+    },
+    "type": "object",
+    "required": [
+     "work_item_id",
+     "action",
+     "version_no"
+    ],
+    "title": "ConfirmationIn"
+   },
+   "ConfirmationOut": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Id"
+     },
+     "work_item_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Work Item Id"
+     },
+     "client_id": {
+      "type": "string",
+      "title": "Client Id"
+     },
+     "title": {
+      "type": "string",
+      "title": "Title"
+     },
+     "version_no": {
+      "type": "integer",
+      "title": "Version No"
+     },
+     "action": {
+      "type": "string",
+      "enum": [
+       "approve",
+       "reject",
+       "publish"
+      ],
+      "title": "Action"
+     },
+     "reason": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reason"
+     },
+     "asked_by": {
+      "type": "string",
+      "title": "Asked By"
+     },
+     "state": {
+      "type": "string",
+      "enum": [
+       "waiting",
+       "confirmed",
+       "declined",
+       "expired",
+       "outdated"
+      ],
+      "title": "State"
+     },
+     "item_status": {
+      "$ref": "#/components/schemas/WorkItemStatus"
+     },
+     "link": {
+      "type": "string",
+      "title": "Link"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Created At"
+     },
+     "expires_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Expires At"
+     },
+     "decided_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Decided At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "work_item_id",
+     "client_id",
+     "title",
+     "version_no",
+     "action",
+     "reason",
+     "asked_by",
+     "state",
+     "item_status",
+     "link",
+     "created_at",
+     "expires_at",
+     "decided_at"
+    ],
+    "title": "ConfirmationOut"
+   },
    "ConnectionState": {
     "type": "string",
     "enum": [
@@ -2747,6 +3244,17 @@
       "type": "string",
       "title": "User"
      },
+     "through": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Through"
+     },
      "reason": {
       "anyOf": [
        {
@@ -2771,6 +3279,7 @@
      "to_status",
      "to_version",
      "user",
+     "through",
      "reason",
      "created_at"
     ],
@@ -3979,6 +4488,76 @@
     ],
     "title": "NewPassword"
    },
+   "NewToken": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Id"
+     },
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "client_ids": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Client Ids"
+     },
+     "permissions": {
+      "items": {
+       "$ref": "#/components/schemas/Permission"
+      },
+      "type": "array",
+      "title": "Permissions"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Created At"
+     },
+     "expires_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Expires At"
+     },
+     "last_used_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Last Used At"
+     },
+     "token": {
+      "type": "string",
+      "title": "Token"
+     },
+     "connect_to": {
+      "type": "string",
+      "title": "Connect To"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "name",
+     "client_ids",
+     "permissions",
+     "created_at",
+     "expires_at",
+     "last_used_at",
+     "token",
+     "connect_to"
+    ],
+    "title": "NewToken"
+   },
    "OfferOut": {
     "properties": {
      "offer_id": {
@@ -4158,6 +4737,16 @@
      "locations"
     ],
     "title": "PerformanceOut"
+   },
+   "Permission": {
+    "type": "string",
+    "enum": [
+     "read",
+     "draft",
+     "decide"
+    ],
+    "title": "Permission",
+    "description": "What an AI assistant may do for the person whose access token it uses. Never more than the person may."
    },
    "ProblemOut": {
     "properties": {
@@ -5354,6 +5943,114 @@
     ],
     "title": "SystemStatus"
    },
+   "TokenIn": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "maxLength": 60,
+      "minLength": 1,
+      "title": "Name"
+     },
+     "client_ids": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "maxItems": 100,
+      "minItems": 1,
+      "title": "Client Ids"
+     },
+     "permissions": {
+      "items": {
+       "$ref": "#/components/schemas/Permission"
+      },
+      "type": "array",
+      "uniqueItems": true,
+      "title": "Permissions"
+     },
+     "days": {
+      "type": "integer",
+      "maximum": 90.0,
+      "minimum": 1.0,
+      "title": "Days",
+      "default": 30
+     },
+     "password": {
+      "type": "string",
+      "maxLength": 200,
+      "title": "Password"
+     }
+    },
+    "type": "object",
+    "required": [
+     "name",
+     "client_ids",
+     "permissions",
+     "password"
+    ],
+    "title": "TokenIn",
+    "description": "The password is asked again, because a token lives longer than a browser that was left open."
+   },
+   "TokenOut": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Id"
+     },
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "client_ids": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Client Ids"
+     },
+     "permissions": {
+      "items": {
+       "$ref": "#/components/schemas/Permission"
+      },
+      "type": "array",
+      "title": "Permissions"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Created At"
+     },
+     "expires_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Expires At"
+     },
+     "last_used_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Last Used At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "name",
+     "client_ids",
+     "permissions",
+     "created_at",
+     "expires_at",
+     "last_used_at"
+    ],
+    "title": "TokenOut"
+   },
    "TraceOut": {
     "properties": {
      "readings": {
@@ -5572,6 +6269,10 @@
      "open_sessions": {
       "type": "integer",
       "title": "Open Sessions"
+     },
+     "open_tokens": {
+      "type": "integer",
+      "title": "Open Tokens"
      }
     },
     "type": "object",
@@ -5581,7 +6282,8 @@
      "email",
      "role",
      "clients",
-     "open_sessions"
+     "open_sessions",
+     "open_tokens"
     ],
     "title": "UserOut"
    },

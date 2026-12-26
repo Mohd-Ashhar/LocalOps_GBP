@@ -27,6 +27,7 @@ from localops.api.schemas import (
     RequestPreview,
     VersionOut,
 )
+from localops.api.tokens import needs_a_person
 from localops.approvals.actions import (
     CHECKED,
     act,
@@ -43,13 +44,21 @@ from localops.approvals.publisher import build_request
 from localops.approvals.queue import current_version
 from localops.approvals.target import find_target
 from localops.content.copy import buttons_for
-from localops.db.models import ClientRow, LocationRow, PublishJob, User, WorkItem, WorkItemEvent, WorkItemVersion
+from localops.db.models import (
+    AccessToken,
+    ClientRow,
+    LocationRow,
+    PublishJob,
+    User,
+    WorkItem,
+    WorkItemEvent,
+    WorkItemVersion,
+)
 from localops.domain.enums import (
     OPEN_STATUSES,
     CheckState,
     OfferKind,
     PublishState,
-    Role,
     WorkItemStatus,
     WorkItemType,
 )
@@ -146,7 +155,7 @@ def list_items(
     return ItemPage(items=[summary(*row) for row in rows], total=total or 0, counts=counts)
 
 
-def _get(session: Session, access: Scope, item_id: uuid.UUID, lock: bool = False) -> WorkItem:
+def get_item(session: Session, access: Scope, item_id: uuid.UUID, lock: bool = False) -> WorkItem:
     item = lock_item(session, item_id) if lock else session.get(WorkItem, item_id)
     if item is None:
         raise not_found("This item")
@@ -160,6 +169,7 @@ def _detail(session: Session, access: Scope, item: WorkItem) -> ItemDetail:
     version = current_version(session, item)
     check = readiness(session, item, version)
     names = dict(session.execute(select(User.id, User.name)).all())
+    assistants = dict(session.execute(select(AccessToken.id, AccessToken.name)).all())
     versions = session.scalars(
         select(WorkItemVersion)
         .where(WorkItemVersion.work_item_id == item.id)
@@ -188,7 +198,7 @@ def _detail(session: Session, access: Scope, item: WorkItem) -> ItemDetail:
         buttons=buttons_for(item.client_id, OfferKind(item.context["offer"]["kind"])) if item.type in POSTS else [],
         allowed_actions=allowed_actions(item, access.user, check),
         escalation_owner=client.escalation_contact
-        if item.status == WorkItemStatus.ESCALATED and access.user.role != Role.VIEWER
+        if item.status == WorkItemStatus.ESCALATED and access.sees_contacts
         else None,
         versions=[
             VersionOut(
@@ -210,6 +220,7 @@ def _detail(session: Session, access: Scope, item: WorkItem) -> ItemDetail:
                 to_status=e.to_status,
                 to_version=e.to_version,
                 user=names.get(e.user_id, "LocalOps"),
+                through=assistants.get(e.token_id),
                 reason=e.reason,
                 created_at=e.created_at,
             )
@@ -237,13 +248,13 @@ def _published_at(job: PublishJob | None) -> datetime | None:
 
 @router.get("/work-items/{item_id}")
 def read_item(session: Db, access: Access, item_id: uuid.UUID) -> ItemDetail:
-    return _detail(session, access, _get(session, access, item_id))
+    return _detail(session, access, get_item(session, access, item_id))
 
 
 @router.post("/work-items/{item_id}/check")
 def check_item(session: Db, access: Editor, item_id: uuid.UUID, body: PayloadIn) -> CheckOut:
     """Checks a draft with code while someone is typing. Saves nothing and costs nothing."""
-    item = _get(session, access, item_id)
+    item = get_item(session, access, item_id)
     _, problems = check_with_code(session, item, body.payload)
     note = None if item.type == WorkItemType.LISTING_FIX else "The AI check for meaning runs when you save"
     return CheckOut(problems=[ProblemOut(**p.as_dict()) for p in problems], blocked=bool(problems), note=note)
@@ -253,9 +264,12 @@ def check_item(session: Db, access: Editor, item_id: uuid.UUID, body: PayloadIn)
 def take_action(
     session: Db, access: Editor, ai: Ai, item_id: uuid.UUID, body: ActionIn, request: Request
 ) -> ItemDetail:
-    item = _get(session, access, item_id, lock=body.action not in CHECKED)
+    if access.token and body.action not in CHECKED:
+        raise needs_a_person()
+    item = get_item(session, access, item_id, lock=body.action not in CHECKED)
     if body.action in CHECKED:
-        edit_and_check(item_id, access.user, body.action, body.version_no, body.payload, ai)
+        token_id = access.token.id if access.token else None
+        edit_and_check(item_id, access.user, body.action, body.version_no, body.payload, ai, token_id)
         return _detail(session, access, item)
     act(session, item, access.user, body.action, body.version_no, body.reason)
     if body.action == "accept_unchecked":
@@ -278,8 +292,14 @@ def bulk_approve(session: Db, access: Editor, body: BulkIn, request: Request) ->
 @router.post("/work-items/{item_id}/publish")
 def publish_item(session: Db, access: Editor, item_id: uuid.UUID, body: PublishIn, request: Request) -> ItemDetail:
     """Hands the approved text to the publisher. If the client's data was imported, it only records the request."""
-    item = _get(session, access, item_id, lock=True)
+    item = get_item(session, access, item_id, lock=True)
     job = publish(session, item, access.user, body.version_no, body.replace)
-    what = {"work_item": str(item.id), "version": job.version_no, "mode": job.mode, "replace": body.replace}
-    record(session, request, "publish_requested", access.user, item.client_id, **what)
+    record_publishing(session, request, access.user, item, job, body.replace)
     return _detail(session, access, item)
+
+
+def record_publishing(
+    session: Session, request: Request, user: User, item: WorkItem, job: PublishJob, replace: bool = False
+) -> None:
+    what = {"work_item": str(item.id), "version": job.version_no, "mode": job.mode, "replace": replace}
+    record(session, request, "publish_requested", user, item.client_id, **what)

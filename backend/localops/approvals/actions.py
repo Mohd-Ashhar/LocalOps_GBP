@@ -15,7 +15,7 @@ from localops import clock, logs
 from localops.approvals.checks import POSTS, check_in_full, check_with_code, clean_payload, is_outdated
 from localops.approvals.publisher import build_request
 from localops.approvals.queue import current_version
-from localops.approvals.target import SIMULATED, digest, find_target
+from localops.approvals.target import SIMULATED, Target, digest, find_target
 from localops.db.models import PublishJob, User, WorkItem, WorkItemEvent, WorkItemVersion
 from localops.db.session import session_scope
 from localops.domain.enums import OPEN_STATUSES, CheckState, Decision, PublishState, Role, WorkItemStatus
@@ -137,15 +137,16 @@ def edit_and_check(
     version_no: int,
     payload: dict[str, Any] | None,
     gateway: Gateway | None,
+    token_id: uuid.UUID | None = None,
 ) -> None:
-    """Saves an edit, then checks it, or checks a text again.
+    """Saves an edit, then checks it, or checks a text again. `token_id` is set when an AI assistant asked for it.
 
     The words are saved first, as pending: an interrupted check loses nothing and approves nothing. No lock is held
     while Claude reads, so the result goes to the version it was made for, even if there is a newer one by then.
     """
     with session_scope() as session:
         item = session.get_one(WorkItem, item_id, with_for_update=True)
-        version = _save_pending(session, item, user, action, version_no, payload)
+        version = _save_pending(session, item, user, action, version_no, payload, token_id)
     started = time.monotonic()
     with session_scope() as session:
         checked = check_in_full(session, session.get_one(WorkItem, item_id), version.payload, gateway)
@@ -169,7 +170,13 @@ def edit_and_check(
 
 
 def _save_pending(
-    session: Session, item: WorkItem, user: User, action: str, version_no: int, raw: dict[str, Any] | None
+    session: Session,
+    item: WorkItem,
+    user: User,
+    action: str,
+    version_no: int,
+    raw: dict[str, Any] | None,
+    token_id: uuid.UUID | None,
 ) -> WorkItemVersion:
     _check_allowed(session, item, user, action)
     _check_version(item, version_no)
@@ -188,7 +195,7 @@ def _save_pending(
             work_item_id=item.id, version_no=item.current_version, payload=payload, created_by=author
         )
         session.add(version)
-    _record(session, item, user, action, item.status, now.version_no, None)
+    _record(session, item, user, action, item.status, now.version_no, None, token_id)
     return version
 
 
@@ -202,15 +209,13 @@ def act(
 ) -> None:
     """Applies one action to a locked item, or raises Refused and changes nothing. Edits go to `edit_and_check`."""
     assert action not in CHECKED, "an edit has to be checked"
-    _check_allowed(session, item, user, action)
-    _check_version(item, version_no)
+    check_possible(session, item, user, action, version_no)
     rule, reason = RULES[action], (reason or "").strip() or None
     if rule.needs_reason and not reason:
         raise Refused("reason_required", "Please give a reason")
 
     before, version_before = item.status, item.current_version
     if action == "approve":
-        check_ready(session, item, current_version(session, item))
         if needs_confirmation(item) and not reason:
             raise Refused("confirmation_required", "Confirm this with the client first, then note who confirmed it")
         item.status = S.APPROVED
@@ -222,6 +227,17 @@ def act(
     elif rule.target:
         item.status = rule.target
     _record(session, item, user, action, before, version_before, reason)
+
+
+def check_possible(session: Session, item: WorkItem, user: User, action: str, version_no: int) -> None:
+    """Raises Refused if this person cannot do this to this version now. Changes nothing."""
+    if action == "publish":
+        check_publish(session, item, user, version_no)
+        return
+    _check_allowed(session, item, user, action)
+    _check_version(item, version_no)
+    if action == "approve":
+        check_ready(session, item, current_version(session, item))
 
 
 def approve_many(
@@ -258,20 +274,26 @@ def why_not_bulk(item: WorkItem, version: WorkItemVersion) -> str | None:
     return None
 
 
-def publish(session: Session, item: WorkItem, user: User, version_no: int, replace: bool = False) -> PublishJob:
-    """Puts the request in the queue for google/publish.py, or only records it if the item is not from Google.
-
-    Nothing is sent here. `replace` means that the person saw the reply that is on Google and wants another one.
-    """
+def check_publish(session: Session, item: WorkItem, user: User, version_no: int, replace: bool = False) -> Target:
+    """Where it would go, or Refused with the reason why it cannot go there now."""
     _check_allowed(session, item, user, "publish")
     _check_version(item, version_no)
-    version = current_version(session, item)
-    check_ready(session, item, version)
+    check_ready(session, item, current_version(session, item))
     target = find_target(session, item)
     if target.problem:
         raise Refused("cannot_publish", target.problem)
     if target.reply and not replace:
         raise Refused("has_reply", "This review already has a reply on Google. Replace it, or reject this one")
+    return target
+
+
+def publish(session: Session, item: WorkItem, user: User, version_no: int, replace: bool = False) -> PublishJob:
+    """Puts the request in the queue for google/publish.py, or only records it if the item is not from Google.
+
+    Nothing is sent here. `replace` means that the person saw the reply that is on Google and wants another one.
+    """
+    target = check_publish(session, item, user, version_no, replace)
+    version = current_version(session, item)
     before, job = item.status, PublishJob(work_item_id=item.id, version_no=version.version_no, created_by=user.id)
     job.mode, job.request = target.mode, build_request(item, version, target)
     if target.mode == SIMULATED:
@@ -385,7 +407,14 @@ def _status_before_decision(session: Session, item: WorkItem) -> str:
 
 
 def _record(
-    session: Session, item: WorkItem, user: User, action: str, before: str, version_before: int, reason: str | None
+    session: Session,
+    item: WorkItem,
+    user: User,
+    action: str,
+    before: str,
+    version_before: int,
+    reason: str | None,
+    token_id: uuid.UUID | None = None,
 ) -> None:
     session.add(
         WorkItemEvent(
@@ -398,6 +427,7 @@ def _record(
             user_id=user.id,
             reason=reason,
             run_id=item.run_id,
+            token_id=token_id,
         )
     )
     session.flush()

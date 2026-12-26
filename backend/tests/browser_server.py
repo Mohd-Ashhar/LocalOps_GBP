@@ -22,6 +22,8 @@ os.environ["GOOGLE_MODE"] = "mock"
 os.environ["GOOGLE_CLIENT_ID"], os.environ["GOOGLE_CLIENT_SECRET"] = "mock-client", "mock-secret"
 os.environ["GOOGLE_TOKEN_KEY"] = "browser-test-only-browser-test-only-0000000="  # noqa: S105
 os.environ["GOOGLE_REDIRECT_URL"] = "http://localhost:3100/api/v1/google/callback"
+MCP_PORT = PORT + 2
+os.environ["WEB_URL"], os.environ["MCP_URL"] = "http://localhost:3100", f"http://127.0.0.1:{MCP_PORT}/mcp"
 os.environ["GOOGLE_MOCK_URL"] = os.environ["GOOGLE_MOCK_BROWSER_URL"] = f"http://127.0.0.1:{GOOGLE_PORT}"
 
 
@@ -108,6 +110,7 @@ def main() -> None:
     from localops.google import publish
     from localops.ingest.own_client import read_client_file
     from localops.ingest.snapshot import save_snapshot
+    from localops.mcp.server import http_app
     from localops.settings import ROOT, load_config
     from localops.workflows.runner import claim, create_run, execute, work_forever
     from mock_google.__main__ import app as google_app
@@ -140,7 +143,9 @@ def main() -> None:
     threading.Thread(target=work_forever, args=(model, 0.2), daemon=True).start()
     threading.Thread(target=publish.work_forever, args=(0.2,), daemon=True).start()
     google = uvicorn.Server(uvicorn.Config(google_app(demo_world()), port=GOOGLE_PORT, log_level="warning"))
-    threading.Thread(target=google.run, daemon=True).start()
+    assistants = uvicorn.Server(uvicorn.Config(http_app(), port=MCP_PORT, log_level="warning"))
+    for server in (google, assistants):
+        threading.Thread(target=server.run, daemon=True).start()
     # Without "lifespan" there is no line for every request.
     uvicorn.run(app, host="127.0.0.1", port=PORT, log_level="warning", lifespan="off")
 

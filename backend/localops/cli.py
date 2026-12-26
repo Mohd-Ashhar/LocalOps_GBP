@@ -1,6 +1,7 @@
 """Command line entry points. Run `uv run localops --help`."""
 
 import logging
+import os
 from datetime import datetime
 from decimal import Decimal
 from pathlib import Path
@@ -187,6 +188,29 @@ def worker():
     if get_settings().google_mode != "off":
         Thread(target=publish.work_forever, name="publisher", daemon=True).start()
     work_forever(AnthropicTransport() if ai_is_ready() else None)
+
+
+@app.command()
+def mcp(
+    stdio: bool = typer.Option(False, help="Talk to one assistant on this computer. Its token is in LOCALOPS_TOKEN"),
+    host: str = typer.Option("127.0.0.1"),
+    port: int = typer.Option(8100),
+):
+    """Let an AI assistant such as Claude work with LocalOps, within the rights of an access token."""
+    from localops.settings import get_settings
+
+    for name in ("GOOGLE_CLIENT_SECRET", "GOOGLE_TOKEN_KEY"):
+        os.environ[name] = ""  # only the worker and the web app talk to Google, so this program must not be able to
+    get_settings.cache_clear()
+    from localops.mcp import server
+
+    if not stdio:
+        server.run_http(host, port)
+        return
+    try:
+        server.run_stdio(os.environ.pop("LOCALOPS_TOKEN", ""))
+    except ValueError as problem:
+        raise _stop(str(problem)) from None
 
 
 @app.command()

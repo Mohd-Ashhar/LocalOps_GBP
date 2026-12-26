@@ -377,7 +377,8 @@ function History({ detail }: { detail: ItemDetail }) {
           return (
             <li key={event.created_at + event.action} className="border-l-2 border-line pl-3">
               <p>
-                <strong>{event.user}</strong> {didWhat(event)}{" "}
+                <strong>{event.user}</strong> {didWhat(event)}
+                {event.through && `, through the assistant "${event.through}"`}{" "}
                 <time className="text-quiet" dateTime={event.created_at} title={showDate(event.created_at)}>
                   {showTime(event.created_at)}
                 </time>

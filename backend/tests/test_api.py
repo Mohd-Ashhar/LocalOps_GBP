@@ -74,6 +74,7 @@ def test_every_route_refuses_the_wrong_client(world):
     other_run = admin.get("/api/v1/runs?client_id=T2").json()[0]["id"]
     ids = {"item_id": other_item, "run_id": other_run, "client_id": "T2", "filename": "listing_audit.csv"}
     ids |= {"review_id": "r-other", "google_id": uuid.uuid4()}
+    ids |= {"token_id": uuid.uuid4(), "confirmation_id": uuid.uuid4()}
     bodies = {
         "/work-items/{item_id}/actions": {"action": "approve", "version_no": 1},
         "/work-items/{item_id}/check": {"payload": {"text": "Hi"}},
@@ -81,10 +82,13 @@ def test_every_route_refuses_the_wrong_client(world):
         "/runs": {"client_id": "T2", "as_of": "2026-12-24", "parts": ["listings"]},
         "/clients/{client_id}/google/publishing": {"agreed": True, "note": "x"},
         "/clients/{client_id}/google/locations/{google_id}": {"mapping": "ignored"},
+        "/confirmations/{confirmation_id}/confirm": {},
     }
-    # These only ever concern the person who is signed in.
+    # These only ever concern the person who is signed in. test_confirmations.py has other people try the last two.
     own = {"/auth/login", "/auth/logout", "/auth/logout-all", "/auth/password", "/me"}
-    skip = own | {"/health", "/overview", "/system", "/work-items/bulk-approve"}
+    own |= {"/access-tokens", "/confirmations"}
+    same_for_everyone = {"/health", "/system", "/review-policy"}
+    skip = own | same_for_everyone | {"/overview", "/work-items/bulk-approve"}
     admin_only = {"/settings", "/evaluations", "/evaluations/{evaluation_id}", "/users/{user_id}/revoke-sessions"}
     checked = 0
     for path, methods in app.openapi()["paths"].items():

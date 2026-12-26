@@ -104,13 +104,17 @@ def test_unreadable_hours_are_rejected(text):
 
 
 def test_only_one_module_can_reach_google():
-    """The AI gateway uses Anthropic's library, and google/client.py calls Google. Nothing else uses the network."""
+    """The AI gateway uses Anthropic's library, and google/client.py calls Google. Nothing else uses the network.
+
+    mcp/bridge.py uses the same library, but only to call our own API inside its process."""
     root = Path(localops.__file__).parent
     network = re.compile(
         r"^\s*(?:import|from)\s+(?:requests|httpx|urllib\.request|aiohttp|googleapiclient|google)\b", re.M
     )
     users = {str(path.relative_to(root)) for path in root.rglob("*.py") if network.search(path.read_text())}
-    assert users == {"google/client.py"}
+    assert users == {"google/client.py", "mcp/bridge.py"}
+    bridge = (root / "mcp" / "bridge.py").read_text()
+    assert bridge.count("httpx.") == 2 and "httpx.AsyncClient(transport=inside" in bridge
 
 
 def test_only_the_publisher_changes_anything_on_google():

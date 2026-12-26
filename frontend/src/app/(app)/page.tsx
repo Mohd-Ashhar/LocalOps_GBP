@@ -15,6 +15,11 @@ export default function TodayPage() {
     queryKey: ["overview"],
     queryFn: () => api.get<Schemas["Overview"]>("/overview"),
   });
+  const requests = useQuery({
+    queryKey: ["confirmations"],
+    queryFn: () => api.get<Schemas["ConfirmationOut"][]>("/confirmations"),
+    refetchInterval: 60_000,
+  });
   if (error) return <Failed error={error} retry={() => void refetch()} />;
   if (!data) return <Loading />;
 
@@ -44,6 +49,15 @@ export default function TodayPage() {
           .filter(Boolean)
           .join(" ")}
       </p>
+
+      {requests.data && requests.data.length > 0 && (
+        <p className="mt-5 bg-pulp-soft px-4 py-3 text-pulp-ink">
+          Your AI assistant asks you to confirm {count(requests.data.length, "decision")}.{" "}
+          <Link href="/confirm" className="font-semibold underline underline-offset-3">
+            Look at {requests.data.length === 1 ? "it" : "them"}
+          </Link>
+        </p>
+      )}
 
       {unfinished.length > 0 && (
         <Section title="Runs that need a look">

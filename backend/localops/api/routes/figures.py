@@ -68,7 +68,7 @@ def usage(
 ) -> Usage:
     clients, since = access.narrow(client_id), _since(days)
     whose = LlmCall.client_id.in_(clients)
-    if access.user.role == Role.ADMIN and client_id is None:
+    if access.user.role == Role.ADMIN and access.token is None and client_id is None:
         whose = or_(whose, LlmCall.client_id.is_(None))
     where = [whose, LlmCall.created_at > since]
     if run_id:

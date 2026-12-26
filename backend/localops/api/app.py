@@ -71,6 +71,7 @@ def _report(request: Request, status: int, started: float) -> None:
         status=status,
         ms=logs.since(started),
         user_id=getattr(request.state, "user_id", None),
+        token_id=token.id if (token := getattr(request.state, "token", None)) else None,
     )
 
 

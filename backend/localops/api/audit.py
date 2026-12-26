@@ -11,6 +11,12 @@ from localops.db.session import session_scope
 LONGEST = 200
 
 
+def _through(request: Request) -> dict[str, str]:
+    """The access token, when an AI assistant did it for the person."""
+    token = getattr(request.state, "token", None)
+    return {"token": str(token.id)} if token else {}
+
+
 def record(
     session: Session,
     request: Request,
@@ -25,7 +31,7 @@ def record(
             client_id=client_id,
             action=action,
             request_id=request.state.request_id,
-            detail=detail,
+            detail=detail | _through(request),
         )
     )
 
@@ -45,6 +51,6 @@ def record_refusal(request: Request, client_id: str | None = None) -> None:
                 client_id=client_id[:LONGEST] if client_id else None,
                 action="access_refused",
                 request_id=request.state.request_id,
-                detail={"method": request.method, "path": request.url.path[:LONGEST]},
+                detail={"method": request.method, "path": request.url.path[:LONGEST]} | _through(request),
             )
         )

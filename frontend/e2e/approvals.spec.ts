@@ -4,7 +4,7 @@ import { openItem, signIn } from "./helpers";
 
 test("a wrong password is refused, and signed-out pages lead to sign in", async ({ page }) => {
   await page.goto("/approvals");
-  await expect(page).toHaveURL(/\/login$/);
+  await expect(page).toHaveURL(/\/login\?next=%2Fapprovals$/); // and back to it after signing in
   await page.getByLabel("Email").fill("csm@example.test");
   await page.getByLabel("Password").fill("wrong");
   await page.getByRole("button", { name: "Sign in" }).click();

@@ -28,6 +28,7 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 from localops.domain.enums import (
     CheckState,
+    ConfirmationState,
     ConnectionState,
     DataSource,
     Decision,
@@ -115,6 +116,46 @@ class UserSession(Base):
     last_seen_at: Mapped[datetime] = created()
     revoked_at: Mapped[datetime | None]
     device_hash: Mapped[str | None]  # recognises a browser this person has used before
+
+
+class AccessToken(Base):
+    """Lets an AI assistant work for one person through the MCP server. Only the digest is stored."""
+
+    __tablename__ = "access_tokens"
+    __table_args__ = (
+        CheckConstraint("permissions <@ ARRAY['read', 'draft', 'decide']", name="permissions_valid"),
+        CheckConstraint("cardinality(client_ids) > 0", name="for_a_client"),
+    )
+
+    id: Mapped[uuid.UUID] = uuid_pk()
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), index=True)
+    name: Mapped[str]
+    token_hash: Mapped[str] = mapped_column(unique=True)
+    client_ids: Mapped[list[str]]
+    permissions: Mapped[list[str]]
+    created_at: Mapped[datetime] = created()
+    expires_at: Mapped[datetime]
+    revoked_at: Mapped[datetime | None]
+    last_used_at: Mapped[datetime | None]
+    # For the limit on calls: how many since when.
+    minute_from: Mapped[datetime] = created()
+    calls: Mapped[int] = mapped_column(default=0, server_default=text("0"))
+
+
+class ToolCall(Base):
+    """One thing an AI assistant asked for. It never holds what was said, only the IDs. Nothing changes it later."""
+
+    __tablename__ = "tool_calls"
+    __table_args__ = (Index(None, "token_id", "created_at"),)
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    created_at: Mapped[datetime] = created()
+    token_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("access_tokens.id"))
+    kind: Mapped[str]  # tools/call, resources/read or prompts/get
+    name: Mapped[str]
+    about: Mapped[dict[str, Any]] = mapped_column(default=dict)
+    problem: Mapped[str | None]  # empty when it worked
+    ms: Mapped[int]
 
 
 # --- Source snapshot ------------------------------------------------------------------------------
@@ -690,7 +731,32 @@ class WorkItemEvent(Base):
     user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
     reason: Mapped[str | None]
     run_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("workflow_runs.id", ondelete="SET NULL"))
+    token_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("access_tokens.id"))  # an AI assistant did it
     created_at: Mapped[datetime] = created()
+
+
+class Confirmation(Base):
+    """An AI assistant asks its person to approve, reject or publish one exact version. Only the person can."""
+
+    __tablename__ = "confirmations"
+    __table_args__ = (
+        one_of("state", ConfirmationState),
+        CheckConstraint("action IN ('approve', 'reject', 'publish')", name="action_valid"),
+        CheckConstraint("(state = 'waiting') = (decided_at IS NULL)", name="decided_once"),
+        Index(None, "user_id", "created_at"),
+    )
+
+    id: Mapped[uuid.UUID] = uuid_pk()
+    token_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("access_tokens.id"))
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
+    work_item_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("work_items.id", ondelete="CASCADE"), index=True)
+    version_no: Mapped[int]
+    action: Mapped[str]
+    reason: Mapped[str | None]
+    state: Mapped[str] = mapped_column(default=ConfirmationState.WAITING, server_default=text("'waiting'"))
+    created_at: Mapped[datetime] = created()
+    expires_at: Mapped[datetime]
+    decided_at: Mapped[datetime | None]
 
 
 class PublishJob(Base):
@@ -748,7 +814,7 @@ class PublishAttempt(Base):
 class AuditEvent(Base):
     """Security and administration trail: sign-ins, runs started, exports, refused access.
 
-    The database refuses changes to this table, and to versions, events and publish attempts.
+    The database refuses changes to this table, and to versions, events, publish attempts and tool calls.
     """
 
     __tablename__ = "audit_events"

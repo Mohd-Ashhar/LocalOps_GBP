@@ -190,6 +190,20 @@ class Part(StrEnum):
         return self in (Part.REVIEWS, Part.CONTENT)
 
 
+class Permission(StrEnum):
+    """What an AI assistant may do for the person whose access token it uses. Never more than the person may."""
+
+    READ = "read"
+    DRAFT = "draft"  # start runs, and change or check texts that wait for approval
+    DECIDE = "decide"  # ask the person to approve, reject or publish. It never does so itself
+
+
+class ConfirmationState(StrEnum):
+    WAITING = "waiting"
+    CONFIRMED = "confirmed"
+    DECLINED = "declined"
+
+
 class DataSource(StrEnum):
     """Where a client's listings and reviews come from. Never both, or each would look like a copy of the other."""
 

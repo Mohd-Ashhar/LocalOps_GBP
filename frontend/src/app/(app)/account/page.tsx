@@ -4,6 +4,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type FormEvent } from "react";
 
+import { AccessTokens } from "@/components/access-tokens";
 import { Section } from "@/components/parts";
 import { Button, Failed, PageHead } from "@/components/ui";
 import { api, type Schemas } from "@/lib/api";
@@ -17,6 +18,7 @@ export default function AccountPage() {
       <p className="-mt-2 text-quiet">
         {me.name}, {me.email}
       </p>
+      <AccessTokens />
       <NewPassword />
       <SignOutEverywhere />
     </>
@@ -61,7 +63,7 @@ function NewPassword() {
         {change.error && <Failed error={change.error} />}
         {change.isSuccess && (
           <p role="status" className="text-leaf">
-            Password changed. Your other browsers have been signed out.
+            Password changed. Your other browsers have been signed out, and your access tokens have ended.
           </p>
         )}
         <div>
@@ -87,7 +89,8 @@ function SignOutEverywhere() {
   return (
     <Section title="Sign out everywhere">
       <p className="mb-3 max-w-prose text-quiet">
-        Use this if you left LocalOps open on another computer. It signs you out of every browser, this one included.
+        Use this if you left LocalOps open on another computer. It signs you out of every browser, this
+        one included, and ends your access tokens.
       </p>
       {leave.error && <Failed error={leave.error} />}
       <Button disabled={leave.isPending} onClick={() => leave.mutate()}>

@@ -18,7 +18,7 @@ from localops.db.models import (
     WorkItemEvent,
     WorkItemVersion,
 )
-from localops.domain.enums import OPEN_STATUSES, CheckState, Part, Role, Severity, WorkItemStatus, WorkItemType
+from localops.domain.enums import OPEN_STATUSES, CheckState, Part, Severity, WorkItemStatus, WorkItemType
 from localops.domain.models import Client
 from localops.exports import latest_runs
 from localops.validation.meaning import rules_version
@@ -172,8 +172,7 @@ def read_client(session: Db, access: Access, client_id: str) -> ClientDetail:
         client_name=client.client_name,
         brand_voice=client.brand_voice,
         never_say=client.never_say,
-        # Internal contact: people who only read reports do not need it.
-        escalation_contact=client.escalation_contact if access.user.role != Role.VIEWER else None,
+        escalation_contact=client.escalation_contact if access.sees_contacts else None,
         rules=brand_rules(client_id),
         locations=[
             LocationOut(**{f: getattr(place, f) for f in fields}, summary=weekly.get(place.location_id))

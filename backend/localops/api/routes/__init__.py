@@ -1,4 +1,4 @@
-from localops.api.routes import clients, evidence, figures, google, operations, session, work_items
+from localops.api.routes import assistants, clients, evidence, figures, google, operations, session, work_items
 
 ROUTERS = [
     session.router,
@@ -8,4 +8,5 @@ ROUTERS = [
     work_items.router,
     figures.router,
     operations.router,
+    assistants.router,
 ]

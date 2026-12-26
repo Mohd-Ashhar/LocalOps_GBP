@@ -9,6 +9,7 @@ from fastapi import APIRouter, Query, Request, Response
 from sqlalchemy import and_, func, select
 from sqlalchemy.orm import Session, aliased
 
+from localops.api import tokens
 from localops.api.access import Access, Admin, Db, Editor, Scope
 from localops.api.accounts import open_sessions
 from localops.api.audit import record
@@ -234,7 +235,7 @@ def settings(session: Db, access: Admin) -> SettingsOut:
     for user_id, client_id in session.execute(select(UserClient.user_id, UserClient.client_id)):
         clients.setdefault(user_id, []).append(client_id)
     users = session.scalars(select(User).order_by(User.role, User.name))
-    sessions = open_sessions(session)
+    sessions, assistants = open_sessions(session), tokens.count_open(session)
     names = ("models", "scoring", "matching", "review_policy", "brands", "content", "evaluation")
     return SettingsOut(
         ai_configured=ai_is_ready(),
@@ -246,6 +247,7 @@ def settings(session: Db, access: Admin) -> SettingsOut:
                 role=user.role,
                 clients=list(access.client_ids) if user.role == "admin" else sorted(clients.get(user.id, [])),
                 open_sessions=sessions.get(user.id, 0),
+                open_tokens=assistants.get(user.id, 0),
             )
             for user in users
         ],

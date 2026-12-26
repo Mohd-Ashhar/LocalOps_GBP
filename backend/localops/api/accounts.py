@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 
 from localops.api.audit import record
 from localops.api.errors import ApiError
-from localops.db.models import AuditEvent, User, UserSession
+from localops.db.models import AccessToken, AuditEvent, User, UserSession
 from localops.db.session import session_scope
 from localops.settings import get_settings
 
@@ -172,7 +172,10 @@ def sign_out(session: Session, request: Request) -> None:
 
 
 def end_sessions(session: Session, user_id: uuid.UUID, keep: str | None = None) -> int:
-    """Signs a person out everywhere, except in the browser whose session token is given."""
+    """Signs a person out everywhere, except in the browser whose session token is given. AI assistants that work
+    for this person are stopped as well."""
+    mine = (AccessToken.user_id == user_id, AccessToken.revoked_at.is_(None))
+    session.execute(update(AccessToken).where(*mine).values(revoked_at=datetime.now(UTC)))
     ended = session.execute(
         update(UserSession)
         .where(

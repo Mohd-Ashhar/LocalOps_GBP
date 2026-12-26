@@ -14,7 +14,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const { data, error, refetch } = useQuery({ queryKey: ["me"], queryFn: () => api.get<Me>("/me") });
   const signedOut = error instanceof ApiError && error.status === 401;
   useEffect(() => {
-    if (signedOut) router.replace("/login");
+    if (!signedOut) return;
+    const here = window.location.pathname + window.location.search;
+    router.replace(here === "/" ? "/login" : `/login?next=${encodeURIComponent(here)}`);
   }, [signedOut, router]);
   if (error && !signedOut) return <div className="p-8"><Failed error={error} retry={() => void refetch()} /></div>;
   if (!data) return <div className="p-8"><Loading /></div>;
