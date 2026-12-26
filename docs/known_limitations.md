@@ -65,8 +65,25 @@ LocalOps must not go live for a real client before these are done.
 Besides the blockers above:
 
 - Adding people in the web app.
-- Alerts by email or chat. Problems show on the Today and Operations pages, and in the logs.
+- Alerts by email or chat. Problems show on the Overview and Workflow runs pages, and in the logs.
 - A place that collects the logs. They stay with Docker, which removes them together with the container.
+
+## What the screens cannot show
+
+The API does not return these, so the screens say what they show instead. Nothing is filled in.
+
+| Not available | What the screen shows |
+|---|---|
+| The email of the connected Google account | Who connected it, and when |
+| Changes to Google connections and refused access, which are only in the audit log | Nothing. The activity lists leave them out |
+| Every decision for one client | The latest 8 decisions of all clients, narrowed to this one |
+| What each person decided | Totals for the team |
+| Ratings and visits over time | 28 days against the 28 before |
+| The draft and its check in the list of reviews | Both, after opening the review |
+| The exact time a post is sent | The day in the calendar, the time after opening the post |
+| All locations or connections in one request | The same data, with one request per client. That is fine for dozens of clients and slow for hundreds |
+
+Both demo videos still show the design from before December 2026.
 
 ## Technical limits
 

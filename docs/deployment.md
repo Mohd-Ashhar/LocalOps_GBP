@@ -93,8 +93,8 @@ Docker keeps the logs until the container is replaced. For real use, send them t
 |---|---|
 | "ANTHROPIC_API_KEY is empty" | Add the key to `.env`, or use `--parts listings` |
 | Ingest cannot connect | Check that your network has IPv6, or ask for a pooler address |
-| A run is "Partial" | Open it in Operations to see which steps failed, then press Resume |
-| "A run is already in progress" | Wait for it, or cancel it in Operations. If a worker died, the next one to start takes over within two minutes |
+| A run is "Partial" | Open it in Workflow runs to see which steps failed, then press Resume |
+| "A run is already in progress" | Wait for it, or cancel it in Workflow runs. If a worker died, the next one to start takes over within two minutes |
 | The run reached its budget | Raise `run_budget_usd` in `models.yaml`, or pass `--budget`, then resume. If the whole system reached its total, raise `total_budget_usd` instead |
 | "Not checked by AI" on many items | Look for `ai_call` lines with an `error` in the logs. Once Claude answers again, press "Check again" on each item |
 | "The rules have changed since this text was checked" | Expected after a change of a brand rule, an offer, the check prompt or its model. Press "Check again" |

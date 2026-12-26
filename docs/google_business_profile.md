@@ -66,7 +66,7 @@ Request speed, waiting times and retention are in [google.yaml](../backend/confi
 uv run localops add-client private/my_client.yaml
 ```
 
-**6. Connect it.** As an admin, open Clients, choose the client, and follow these steps:
+**6. Connect it.** As an admin, open Google Business Profile and choose the client. The page marks the step to do next:
 
 1. **Connect to Google.** The owner or a manager of the profiles signs in at Google and agrees.
 2. **Read from Google.** This lists the profiles by name only.

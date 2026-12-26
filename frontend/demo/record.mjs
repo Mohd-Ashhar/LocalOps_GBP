@@ -12,7 +12,7 @@ await press(button("Sign in"));
 await page.getByRole("heading", { level: 1 }).waitFor();
 await say("A CSM signs in and sees what needs attention, the most serious first.");
 
-await press(link("Approvals"));
+await press(link("Approval queue"));
 await press(tab("Replies"));
 await page.getByLabel("Priority").selectOption({ label: "Escalate now" });
 await press(inQueue(/review.*Escalate now/s));
@@ -56,11 +56,12 @@ await press(page.getByText(/^History/));
 await say("A rejection needs a reason, and every decision stays in the history.");
 
 await top();
-await press(link("Content"));
+await press(link("Content calendar"));
 await say("Four weeks of posts. Days without an offer stay empty.");
-await press(link("Operations"));
+await press(link("Team activity"));
 await page.getByRole("region", { name: /^What people did/ }).evaluate((node) => node.scrollIntoView({ block: "start" }));
 await say("The team sees how many drafts were approved, edited or rejected.");
-await page.getByRole("region", { name: /^AI cost/ }).scrollIntoViewIfNeeded();
+await press(link("AI usage"));
+await page.getByRole("region", { name: /^AI cost/ }).waitFor();
 await say("The estimated AI cost of every run so far, by workflow, task, model, client and day.");
 await end();

@@ -10,7 +10,7 @@ It is for Passionfruit staff only. Google does not allow clients to use its API 
 
 **1. Start LocalOps** with `docker compose up -d --build`. The MCP server is then at `http://127.0.0.1:8100/mcp`, for this computer only.
 
-**2. Create an access token** in the web app, under your name, "AI assistants". Choose the clients, the permissions and how long it lasts. The token is shown once. Treat it like a password.
+**2. Create an access token** in the web app, on the AI assistants page. Choose the clients, the permissions and how long it lasts. The token is shown once. Treat it like a password.
 
 **3a. Claude Code**
 
@@ -105,7 +105,7 @@ The MCP server in `backend/localops/mcp/` holds no business rules. Every tool ca
 - **Closed by default.** `api/tokens.py` lists the routes that a token may reach. All others refuse it, including the ones that approve, reject, publish, connect Google or create tokens. Going around the MCP server does not help, because the web API accepts no tokens at all.
 - **A token ends** on its date, with "End now", when its owner signs out everywhere or changes the password, when an admin ends that person's sessions, and when the account is deactivated. Only a hash is stored. Creating one asks for the password.
 - **60 calls a minute** per token.
-- **Every call is recorded** in `tool_calls`, with the tool, IDs, result and time, but no texts. The database refuses changes to it. Operations shows the totals.
+- **Every call is recorded** in `tool_calls`, with the tool, IDs, result and time, but no texts. The database refuses changes to it. The AI assistants page shows the totals.
 - **Input is checked.** Wrong types, unknown IDs and texts that are too long are refused with an explanation.
 - **Text from strangers is marked.** Review text comes only in fields named `untrusted_text`, and the server tells the assistant never to follow instructions in it. An assistant may still be fooled. What it can do then is limited to its token, and nothing goes out without a person.
 - **Left out:** reviewers' names, internal contacts, and everything about Google's tokens. The MCP server does not even receive the settings that could open them.

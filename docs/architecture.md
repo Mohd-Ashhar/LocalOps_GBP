@@ -117,6 +117,21 @@ stateDiagram-v2
 
 A temporary failure is retried first, as [AI workflows](ai_workflows.md#calling-claude) describes. Listing fixes hold no free text for the public, so code alone checks them.
 
+## The web app
+
+| Group | Pages |
+|---|---|
+| Workspace | Overview, Clients, Locations |
+| Manage | Approval queue, Reviews, Listing audits, Content calendar, Workflow runs |
+| Insights | Performance, Reports, AI usage, Team activity |
+| Integrations | Google Business Profile, AI assistants |
+| Administration, for admins | Team & access, AI quality, Settings |
+
+- **The address holds the context:** client, location, filters and the open item. A view can be bookmarked or sent to a colleague, who sees it only with the right access.
+- **The server decides.** Buttons follow the actions the API allows for this person and this item, and the API checks again.
+- **One place names every state:** `frontend/src/lib/status.ts`. "Simulated" and "Mock" never look like "Published" or "Live".
+- `src/components/ui` holds the design system, `src/features` one folder per part of the product, and `src/app` only the addresses.
+
 ## After approval
 
 Approving sends nothing. The item page shows the exact request for Google. Publishing is a second action, and its button says what it does:
@@ -135,10 +150,10 @@ An AI assistant can ask for an approval or a publication, and [a person confirms
 
 | Question | Where to look |
 |---|---|
-| Did the run work, how long did it take, which step is slow? | Operations: state, duration, time per kind of step, retries, errors |
-| What does Claude cost, and is it slow? | Operations: tokens and cost per task, the average time, and the time 95% of calls stay within |
-| Is Google answering? | Operations: requests, failures by cause, time per kind of request, readings, and what became of each publication. Counted apart from Claude's errors |
-| What do AI assistants do? | Operations: calls and failures per tool, and the decisions they asked for |
+| Did the run work, how long did it take, which step is slow? | Workflow runs: state, duration, time per kind of step, retries, errors |
+| What does Claude cost, and is it slow? | AI usage: tokens and cost per task and per day, the average time, and the time 95% of calls stay within |
+| Is Google answering? | Google Business Profile: requests, failures by cause, time per kind of request, readings, and what became of each publication. Counted apart from Claude's errors |
+| What do AI assistants do? | AI assistants: calls and failures per tool, and the decisions they asked for |
 | Are the drafts any good? | "What people did with the drafts": written, waiting, approved unchanged, edited, rejected, time to approval, what the checks stopped most often, and how escalations ended |
 | What exactly happened to this item or request? | The logs, by ID. See [Deployment](deployment.md#reading-the-logs) |
 

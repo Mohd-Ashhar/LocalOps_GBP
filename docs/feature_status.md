@@ -62,7 +62,7 @@
 |---|---|
 | Connecting, renewing, reconnecting and disconnecting, with encrypted tokens | Tested against a mock |
 | Deleting Google content after 30 days | Tested |
-| Google requests, errors and waiting times on Operations | Tested against a mock |
+| Google requests, errors and waiting times on the Google page | Tested against a mock |
 
 ## AI assistants
 

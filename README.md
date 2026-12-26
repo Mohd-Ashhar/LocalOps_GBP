@@ -40,7 +40,7 @@ A full run costs about $0.22. No call is made once total spending reaches `total
 | `post_plan.csv` | C | Four weeks of posts |
 | `accepted_differences.csv`, `audit_advisories.csv`, `post_exclusions.csv`, `review_decisions_all.csv` | | What we accepted, asked, left out and decided, with reasons |
 
-Part D is the web app, shown in [this two-minute video](docs/demo.mp4). To record it again, run `sh scripts/record_demo.sh`. [Architecture](docs/architecture.md#after-approval) explains what happens after approval.
+Part D is the web app, shown in [this two-minute video](docs/demo.mp4). The video still shows the design from before December 2026. The steps are the same. To record it again, run `sh scripts/record_demo.sh`. [Architecture](docs/architecture.md#after-approval) explains what happens after approval.
 
 To run one part only, add `--parts listings`, `reviews` or `content`.
 

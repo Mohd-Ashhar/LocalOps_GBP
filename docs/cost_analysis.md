@@ -52,6 +52,6 @@ No new call starts once a limit is reached, and the remaining items go to a pers
 
 ## How cost is tracked
 
-Every call, including failed ones, is saved with its token counts as reported by the API. Code multiplies them by the prices in the configuration. Claude is never asked what something cost. The Operations page shows the total by workflow, task, model, client and day, with the cost per reply and per post, the time calls take, and the share of calls that failed, were repeated or were rewrites. Calls made before the upgrade have no record of repeats and rewrites, so they are left out of those two shares. `localops run` prints the total for that run.
+Every call, including failed ones, is saved with its token counts as reported by the API. Code multiplies them by the prices in the configuration. Claude is never asked what something cost. The AI usage page shows the total by workflow, task, model, client and day, with the cost per reply and per post, the time calls take, and the share of calls that failed, were repeated or were rewrites. Calls made before the upgrade have no record of repeats and rewrites, so they are left out of those two shares. `localops run` prints the total for that run.
 
 This is our estimate. Anthropic's invoice is the final figure.

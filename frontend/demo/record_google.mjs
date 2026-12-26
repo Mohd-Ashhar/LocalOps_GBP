@@ -26,7 +26,7 @@ await press(button("Sign in"));
 await button("Sign out").waitFor();
 
 // --- Connecting, and saying whose each profile is ---
-await page.goto(`${BASE}/clients?client=DEMO`);
+await page.goto(`${BASE}/google?client=DEMO`);
 await google.waitFor();
 await say("An admin connects a client once, on Google's own sign-in page.");
 await press(google.getByRole("button", { name: "Connect to Google" }));
@@ -51,7 +51,8 @@ await region("Performance on Google").evaluate((node) => node.scrollIntoView({ b
 await say("Google's own figures, summed by code. 'Not available' is not the same as zero.");
 
 // --- The runs, and the audit while they work ---
-await press(link("Operations"));
+await press(link("Workflow runs"));
+await press(button("Run checks"));
 const form = page.getByRole("form", { name: "Start a run" });
 await form.getByLabel("Client").selectOption({ label: "Copper Kettle" });
 await form.getByLabel("Listings", { exact: true }).uncheck();
@@ -62,7 +63,7 @@ await press(page.getByRole("list", { name: "Listings" }).getByRole("button", { n
 await article.getByText(/Google changed this itself/).first().scrollIntoViewIfNeeded();
 await say("Meanwhile: the listing audit already ran on the live values. Code compares and scores, so this costs nothing.");
 await say("Google changed this number itself. LocalOps reports it, and never overwrites the client's official details.");
-await page.goto(`${BASE}/operations?client=DEMO`);
+await page.goto(`${BASE}/runs?client=DEMO`);
 await region("Runs").getByRole("row", { name: /Reviews, Content.*(Finished|Succeeded|Done|Partial)/s }).waitFor(run);
 
 // --- Replies ---
@@ -85,7 +86,7 @@ await press(article.getByRole("button", { name: "Publish to the mock" }));
 await say("A post goes out on its own day, and is checked again on that day.");
 
 // --- An AI assistant ---
-await press(page.getByRole("link", { name: /Your account/ }));
+await press(link("AI assistants"));
 const assistants = region("AI assistants");
 await assistants.scrollIntoViewIfNeeded();
 await say("AI assistants such as Claude can work here too, with an access token of their own.");
@@ -160,9 +161,10 @@ await press(page.getByText(/^History/));
 await say("The history shows who decided, and which assistant helped.");
 
 // --- What it all took ---
-await page.goto(`${BASE}/operations?client=DEMO`);
+await page.goto(`${BASE}/google?client=DEMO`);
 await region("Google, last 30 days").evaluate((node) => node.scrollIntoView({ block: "start" }));
 await say("Requests to Google and their errors are counted apart from the AI's.");
+await page.goto(`${BASE}/assistants`);
 await region("AI assistants, last 30 days").evaluate((node) => node.scrollIntoView({ block: "start" }));
 await say("Every call of an assistant is recorded too. A person made every decision.");
 await end();

@@ -1,6 +1,6 @@
 # Evaluation
 
-Run it with `uv run localops evaluate --suite all`. Each result is saved with its dataset, model and prompt versions, and appears on the Evaluation page.
+Run it with `uv run localops evaluate --suite all`. Each result is saved with its dataset, model and prompt versions, and appears on the AI quality page.
 
 ## Results so far
 
@@ -44,7 +44,7 @@ By decision, first contact against today:
 | `needs_human` | 12 | 11 (92%) | 11 (92%) | 11 of 12 | 11 of 12 |
 | `auto_approve` | 21 | 21 (100%) | 20 (95%) | 21 of 22 | 20 of 21 |
 
-On the 30 practice texts, every decision is found every time. The Evaluation page shows these figures for each run.
+On the 30 practice texts, every decision is found every time. The AI quality page shows these figures for each run.
 
 ### What reading the text found
 
@@ -81,7 +81,7 @@ A gate that fails is reported as failed. The limits are in [evaluation.yaml](../
 
 **Every run is marked.** The first run on the challenge set is "first contact", and there can only ever be one. All later runs, and every practice run, are "regression": they show whether a change broke something. If a label turns out to be wrong, the corrected score goes beside the first one, never over it.
 
-**Accuracy can hide the worst mistake.** The Evaluation page therefore counts the risky reviews that were marked as safe, on their own. This number has no pass mark, because the results were known before one could be chosen. You or the client can set one.
+**Accuracy can hide the worst mistake.** The AI quality page therefore counts the risky reviews that were marked as safe, on their own. This number has no pass mark, because the results were known before one could be chosen. You or the client can set one.
 
 **A score is only given for a complete set.** The IDs, the number of rows and a fingerprint of the file must match [manifest.yaml](../evals/challenge/manifest.yaml). One missing or doubled row stops the evaluation.
 
