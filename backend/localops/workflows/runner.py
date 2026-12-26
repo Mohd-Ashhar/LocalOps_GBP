@@ -6,14 +6,17 @@ import uuid
 from collections.abc import Callable, Iterator
 from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 from contextlib import contextmanager
+from contextvars import copy_context
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
+from typing import Any
 
 from sqlalchemy import func, or_, select, update
 from sqlalchemy.orm import Session
 
-from localops.db.models import WorkflowRun, WorkflowStep
+from localops import logs
+from localops.db.models import LlmCall, WorkflowRun, WorkflowStep
 from localops.db.session import session_scope
 from localops.domain.enums import Part, RunStatus, StepStatus
 from localops.llm.gateway import LlmFailure, Transport, explain
@@ -21,7 +24,6 @@ from localops.settings import get_settings, load_config
 from localops.workflows.context import RunContext, load_context
 from localops.workflows.steps import FATAL, HANDLERS, RetryLater, add_steps, first_steps
 
-log = logging.getLogger("localops.runner")
 LEASE = timedelta(minutes=2)
 MAX_ATTEMPTS = 3
 ACTIVE = (RunStatus.QUEUED, RunStatus.RUNNING)
@@ -69,6 +71,7 @@ def create_run(
     run = WorkflowRun(client_id=client_id, as_of=as_of, parts=parts, requested_by=requested_by, budget_usd=budget)
     session.add(run)
     session.flush()
+    logs.once_saved(session, "run_requested", run_id=run.id, client_id=client_id, parts=parts)
     return run
 
 
@@ -114,6 +117,7 @@ def request_cancel(session: Session, run: WorkflowRun) -> None:
     if run.status not in ACTIVE:
         raise RunRefused("Only a waiting or running run can be cancelled")
     run.cancel_requested = True
+    logs.once_saved(session, "run_cancel_requested", run_id=run.id, client_id=run.client_id)
     if run.status == RunStatus.QUEUED:
         _close(session, run, RunStatus.CANCELLED)
 
@@ -138,7 +142,9 @@ def resume(session: Session, run: WorkflowRun) -> None:
         .where(WorkflowStep.run_id == run.id, or_(unfinished, WorkflowStep.kind.in_(again)))
         .values(status=StepStatus.PENDING, attempts=0, error=None, not_before=None)
     )
-    run.status, run.cancel_requested, run.error, run.finished_at = RunStatus.QUEUED, False, None, None
+    run.status, run.cancel_requested, run.error = RunStatus.QUEUED, False, None
+    run.started_at = run.finished_at = None  # the time it waited for someone to resume it is not working time
+    logs.once_saved(session, "run_resumed", run_id=run.id, client_id=run.client_id, retries=len(left))
 
 
 def execute(
@@ -148,9 +154,10 @@ def execute(
 ) -> RunStatus:
     """Works through a claimed run, stage by stage, with several AI steps at a time."""
     try:
-        return _work(mine, transport, retry_delay)
+        with logs.about(run_id=mine.run_id):
+            return _work(mine, transport, retry_delay)
     except LeaseLost:
-        log.warning("Run %s was taken over by another worker", mine.run_id)
+        logs.event("run_taken_over", logging.WARNING, run_id=mine.run_id)
         with session_scope() as session:
             return RunStatus(session.get_one(WorkflowRun, mine.run_id).status)
 
@@ -159,10 +166,11 @@ def _work(mine: Claim, transport: Transport | None, retry_delay: Callable[[int],
     try:
         ctx = load_context(mine.run_id, transport)
         _prepare(ctx, mine)
+        logs.event("run_started", client_id=ctx.client.client_id)
     except LeaseLost:
         raise
     except Exception as error:
-        log.exception("Run %s could not start", mine.run_id)
+        logs.unexpected("run_could_not_start", error)
         return _end(mine, f"Could not start: {type(error).__name__}")
 
     workers = load_config("models")["concurrency"]
@@ -172,7 +180,10 @@ def _work(mine: Claim, transport: Transport | None, retry_delay: Callable[[int],
         while True:
             stop = _renew_lease(mine) or fatal is not None
             ready, waiting = ([], False) if stop else _take_ready(mine, workers - len(in_flight))
-            in_flight |= {pool.submit(_run_step, ctx, mine, step_id, retry_delay) for step_id in ready}
+            # Each thread gets a copy of the context, so its events name the run.
+            in_flight |= {
+                pool.submit(copy_context().run, _run_step, ctx, mine, step_id, retry_delay) for step_id in ready
+            }
             if not in_flight:
                 if not waiting:
                     break
@@ -238,7 +249,9 @@ def _run_step(ctx: RunContext, mine: Claim, step_id: int, retry_delay: Callable[
     with session_scope() as session:
         step = session.get_one(WorkflowStep, step_id)
         kind, subject, attempts = step.kind, step.subject, step.attempts
-    last_try = attempts >= MAX_ATTEMPTS
+    last_try, started = attempts >= MAX_ATTEMPTS, time.monotonic()
+    step_is = {"step_id": step_id, "kind": kind, "attempt": attempts}
+    logs.event("step_started", **step_is)
     try:
         save = HANDLERS[kind](ctx, subject, last_try)
         with _as_owner(mine) as (session, _):
@@ -248,6 +261,7 @@ def _run_step(ctx: RunContext, mine: Claim, step_id: int, retry_delay: Callable[
             step = session.get_one(WorkflowStep, step_id)
             step.status = StepStatus.FAILED if failure else StepStatus.SUCCEEDED
             step.result, step.error, step.finished_at = result, failure, now()
+            _report_step(session, step, started, step_is)
         return None
     except LeaseLost:
         raise
@@ -257,7 +271,7 @@ def _run_step(ctx: RunContext, mine: Claim, step_id: int, retry_delay: Callable[
         error, again, stop = str(later), not last_try, False
     except Exception as problem:
         # Only the type is stored. The message could contain review text or names.
-        log.exception("Step %s failed", step_id)
+        logs.unexpected("step_error", problem, **step_is)
         error, again, stop = type(problem).__name__, not last_try, False
     with _as_owner(mine) as (session, _):
         step = session.get_one(WorkflowStep, step_id)
@@ -267,7 +281,16 @@ def _run_step(ctx: RunContext, mine: Claim, step_id: int, retry_delay: Callable[
             step.not_before = now() + timedelta(seconds=retry_delay(attempts))
         else:
             step.status, step.finished_at = StepStatus.FAILED, now()
+        _report_step(session, step, started, step_is)
     return f"AI access failed ({error}). Check ANTHROPIC_API_KEY, then resume the run" if stop else None
+
+
+def _report_step(session: Session, step: WorkflowStep, started: float, step_is: dict[str, Any]) -> None:
+    again = step.status == StepStatus.PENDING
+    name, level = ("step_retry", logging.WARNING) if again else ("step_ended", logging.INFO)
+    if step.status == StepStatus.FAILED:
+        level = logging.WARNING
+    logs.once_saved(session, name, level, status=step.status, error=step.error, ms=logs.since(started), **step_is)
 
 
 def _end(mine: Claim, error: str | None) -> RunStatus:
@@ -289,6 +312,12 @@ def _end(mine: Claim, error: str | None) -> RunStatus:
         else:
             status = RunStatus.PARTIAL if counts.get(StepStatus.SUCCEEDED) else RunStatus.FAILED
         _close(session, run, status)
+        spent = session.scalar(select(func.sum(LlmCall.estimated_cost_usd)).where(LlmCall.run_id == run.id))
+        level = logging.INFO if status == RunStatus.SUCCEEDED else logging.WARNING
+        took = round(1000 * (run.finished_at - run.started_at).total_seconds())
+        logs.once_saved(
+            session, "run_ended", level, client_id=run.client_id, status=status, ms=took, cost_usd=float(spent or 0)
+        )
         return status
 
 
@@ -324,12 +353,11 @@ def _close(session: Session, run: WorkflowRun, status: RunStatus) -> None:
 
 def work_forever(transport: Transport | None, idle_seconds: float = 2.0) -> None:
     """The worker process: wait for a run, do it, repeat."""
-    log.info("Worker ready")
+    logs.event("worker_ready")
     while True:
         with session_scope() as session:
             mine = claim_next(session)
         if mine is None:
             time.sleep(idle_seconds)
             continue
-        log.info("Run %s started", mine.run_id)
-        log.info("Run %s ended: %s", mine.run_id, execute(mine, transport))
+        execute(mine, transport)

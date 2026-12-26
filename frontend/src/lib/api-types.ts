@@ -1406,6 +1406,8 @@ export interface components {
             run: components["schemas"]["RunOut"];
             /** Steps */
             steps: components["schemas"]["StepOut"][];
+            /** Times */
+            times: components["schemas"]["StepTime"][];
         };
         /** RunIn */
         RunIn: {
@@ -1447,6 +1449,8 @@ export interface components {
             started_at: string | null;
             /** Finished At */
             finished_at: string | null;
+            /** Seconds */
+            seconds: number | null;
             /** Requested By */
             requested_by: string;
             /** Steps Done */
@@ -1554,6 +1558,18 @@ export interface components {
          * @enum {string}
          */
         StepStatus: "pending" | "running" | "succeeded" | "failed" | "cancelled";
+        /**
+         * StepTime
+         * @description How long steps of one kind took. A step that was tried again counts with its last try.
+         */
+        StepTime: {
+            /** Kind */
+            kind: string;
+            /** Average Seconds */
+            average_seconds: number;
+            /** Slowest Seconds */
+            slowest_seconds: number;
+        };
         /** SystemStatus */
         SystemStatus: {
             /** Ai Configured */
@@ -1634,6 +1650,8 @@ export interface components {
             cost_share: number | null;
             /** Average Ms */
             average_ms: number;
+            /** Slow Ms */
+            slow_ms: number;
         };
         /** UserOut */
         UserOut: {

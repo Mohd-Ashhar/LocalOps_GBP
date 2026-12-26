@@ -3946,12 +3946,20 @@
       },
       "type": "array",
       "title": "Steps"
+     },
+     "times": {
+      "items": {
+       "$ref": "#/components/schemas/StepTime"
+      },
+      "type": "array",
+      "title": "Times"
      }
     },
     "type": "object",
     "required": [
      "run",
-     "steps"
+     "steps",
+     "times"
     ],
     "title": "RunDetail"
    },
@@ -4049,6 +4057,17 @@
       ],
       "title": "Finished At"
      },
+     "seconds": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Seconds"
+     },
      "requested_by": {
       "type": "string",
       "title": "Requested By"
@@ -4085,6 +4104,7 @@
      "created_at",
      "started_at",
      "finished_at",
+     "seconds",
      "requested_by",
      "steps_done",
      "steps_failed",
@@ -4350,6 +4370,30 @@
     ],
     "title": "StepStatus"
    },
+   "StepTime": {
+    "properties": {
+     "kind": {
+      "type": "string",
+      "title": "Kind"
+     },
+     "average_seconds": {
+      "type": "number",
+      "title": "Average Seconds"
+     },
+     "slowest_seconds": {
+      "type": "number",
+      "title": "Slowest Seconds"
+     }
+    },
+    "type": "object",
+    "required": [
+     "kind",
+     "average_seconds",
+     "slowest_seconds"
+    ],
+    "title": "StepTime",
+    "description": "How long steps of one kind took. A step that was tried again counts with its last try."
+   },
    "SystemStatus": {
     "properties": {
      "ai_configured": {
@@ -4538,6 +4582,10 @@
      "average_ms": {
       "type": "integer",
       "title": "Average Ms"
+     },
+     "slow_ms": {
+      "type": "integer",
+      "title": "Slow Ms"
      }
     },
     "type": "object",
@@ -4552,7 +4600,8 @@
      "cached_tokens",
      "cost_usd",
      "cost_share",
-     "average_ms"
+     "average_ms",
+     "slow_ms"
     ],
     "title": "UsageRow"
    },

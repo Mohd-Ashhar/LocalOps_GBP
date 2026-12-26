@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import time
 from datetime import UTC, datetime
 from typing import Any
 
@@ -9,6 +10,7 @@ from sqlalchemy import func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
+from localops import logs
 from localops.db.models import (
     ClientRow,
     EvalLabel,
@@ -45,6 +47,7 @@ def check_offer_locations(data: dict[str, list[dict[str, Any]]]) -> None:
 
 
 def save_snapshot(session: Session, data: dict[str, list[dict[str, Any]]]) -> IngestRun:
+    started = time.monotonic()
     check_offer_locations(data)
     run = IngestRun(rows_read={}, rows_changed={})
     session.add(run)
@@ -59,6 +62,7 @@ def save_snapshot(session: Session, data: dict[str, list[dict[str, Any]]]) -> In
     _mark_withdrawn(session, [row["offer_id"] for row in data["offers"]])
     run.rows_read, run.rows_changed = read, changed
     run.finished_at = datetime.now(UTC)
+    logs.once_saved(session, "ingested", rows_read=read, rows_changed=changed, ms=logs.since(started))
     return run
 
 

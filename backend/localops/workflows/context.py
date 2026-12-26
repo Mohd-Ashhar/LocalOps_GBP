@@ -1,5 +1,6 @@
 """Everything a run's steps share: the data, the matches, and access to the model."""
 
+import logging
 import uuid
 from collections.abc import Iterator, MutableMapping
 from dataclasses import dataclass, field
@@ -10,6 +11,7 @@ from typing import Any
 from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert
 
+from localops import logs
 from localops.content.offers import expected_special_hours, parse_offer
 from localops.db.models import AnalysisCache, LlmCall, WorkflowRun
 from localops.db.session import session_scope
@@ -50,6 +52,22 @@ class StoredAnswers(MutableMapping[str, dict[str, Any]]):
 
 def record_call(call: CallRecord) -> None:
     """Saved straight away in its own transaction, so a step that fails later still shows its cost."""
+    logs.event(
+        "ai_call",
+        logging.INFO if call.success else logging.WARNING,
+        client_id=call.context.client_id,
+        run_id=call.context.run_id,
+        task=call.task,
+        model=call.model,
+        prompt=call.prompt_version,
+        ms=call.latency_ms,
+        attempt=call.attempt,
+        retries=call.sdk_retries,
+        input_tokens=call.usage.input_tokens,
+        output_tokens=call.usage.output_tokens,
+        cost_usd=float(call.cost_usd),
+        error=call.error_type,
+    )
     with session_scope() as session:
         session.add(
             LlmCall(

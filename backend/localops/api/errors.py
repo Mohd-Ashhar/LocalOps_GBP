@@ -1,6 +1,5 @@
 """One error shape for the whole API: {code, message, details, request_id}."""
 
-import logging
 from typing import Any
 
 from fastapi import FastAPI, Request
@@ -9,11 +8,10 @@ from fastapi.responses import JSONResponse
 from pydantic import ValidationError
 from starlette.exceptions import HTTPException
 
+from localops import logs
 from localops.api.audit import record_refusal
 from localops.approvals.actions import Refused
 from localops.workflows.runner import RunRefused
-
-log = logging.getLogger("localops.api")
 
 REFUSED_STATUS = {"forbidden": 403, "conflict": 409, "wrong_status": 409}
 HTTP_CODES = {404: "not_found", 405: "method_not_allowed"}
@@ -87,5 +85,5 @@ def install(app: FastAPI) -> None:
 
     @app.exception_handler(Exception)
     def unexpected(request: Request, error: Exception):
-        log.error("Unexpected error on %s", request.url.path, exc_info=error)
+        logs.unexpected("request_failed", error, request_id=request.state.request_id)
         return answer(request, 500, "server_error", "Something went wrong. Please try again")

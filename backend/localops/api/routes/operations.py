@@ -23,6 +23,7 @@ from localops.api.schemas import (
     RunOut,
     SettingsOut,
     StepOut,
+    StepTime,
     SystemStatus,
     UserOut,
 )
@@ -55,6 +56,7 @@ def _run_out(session: Session, run: WorkflowRun) -> RunOut:
     columns = ("id", "client_id", "as_of", "parts", "status", "error", "created_at", "started_at", "finished_at")
     return RunOut(
         **{column: getattr(run, column) for column in columns},
+        seconds=(run.finished_at - run.started_at).total_seconds() if run.started_at and run.finished_at else None,
         requested_by=user.name if user else "Command line",
         steps_done=steps.get(StepStatus.SUCCEEDED, 0),
         steps_failed=steps.get(StepStatus.FAILED, 0),
@@ -109,7 +111,21 @@ def read_run(session: Db, access: Access, run_id: uuid.UUID) -> RunDetail:
     steps = session.scalars(
         select(WorkflowStep).where(WorkflowStep.run_id == run_id).order_by(WorkflowStep.stage, WorkflowStep.id)
     )
-    return RunDetail(run=_run_out(session, run), steps=[StepOut.model_validate(step) for step in steps])
+    seconds = func.extract("epoch", WorkflowStep.finished_at - WorkflowStep.started_at)
+    times = session.execute(
+        select(
+            WorkflowStep.kind,
+            func.round(func.avg(seconds), 2).label("average_seconds"),
+            func.round(func.max(seconds), 2).label("slowest_seconds"),
+        )
+        .where(WorkflowStep.run_id == run_id, seconds.is_not(None))
+        .group_by(WorkflowStep.kind)
+    )
+    return RunDetail(
+        run=_run_out(session, run),
+        steps=[StepOut.model_validate(step) for step in steps],
+        times=[StepTime.model_validate(row) for row in times],
+    )
 
 
 @router.post("/runs/{run_id}/cancel")

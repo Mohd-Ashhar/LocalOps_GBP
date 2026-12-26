@@ -8,6 +8,7 @@ from pathlib import Path
 import typer
 from sqlalchemy import func, select
 
+from localops import logs
 from localops.db.session import session_scope
 
 app = typer.Typer(no_args_is_help=True, add_completion=False, pretty_exceptions_enable=False)
@@ -20,11 +21,11 @@ NO_KEY = (
 
 
 @app.callback()
-def main() -> None:
+def main(context: typer.Context) -> None:
     """Listing audits, review replies and post plans for multi-location clients."""
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
-    for name in ("httpx", "httpx2"):  # one line per request would drown the results
-        logging.getLogger(name).setLevel(logging.WARNING)
+    # Someone is reading the results of these two, so hundreds of events would only be in the way.
+    watched = context.invoked_subcommand in ("run", "evaluate")
+    logs.configure(logging.WARNING if watched else logging.INFO)
 
 
 def _stop(message: str) -> typer.Exit:

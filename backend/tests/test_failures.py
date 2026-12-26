@@ -19,6 +19,7 @@ from localops.db.models import (
 )
 from localops.domain.enums import RunStatus, WorkItemStatus
 from localops.workflows.runner import claim_next, execute, resume
+from tests.people import act, add_people, item_id, sign_in
 from tests.test_runs import go
 from tests.world import SensibleModel, load_world
 
@@ -192,6 +193,25 @@ def test_resuming_reads_the_failed_reviews_and_writes_their_replies_again(db):
     with db() as session:
         assert session.scalar(select(func.count()).select_from(ReviewAnalysis)) == 5  # replaced, not repeated
         assert "failure" not in set(session.scalars(select(ReviewAnalysis.decided_by)))
+
+
+def test_resuming_makes_no_second_item_and_keeps_what_a_person_wrote_meanwhile(db, claude):
+    load_world(db)
+    with db() as session:
+        add_people(session)
+    _, run_id, _ = go(db, SensibleModel({"reply": ["timeout"] * 99}), parts=["reviews"])
+    before = drafts(db)
+    assert before["r-praise-1"][1] == ""  # the review has its place in the queue, and no draft yet
+    mine = "Written by me while the AI was away."
+    act(sign_in("csm"), item_id(db, "r-praise-1"), "edit", payload={"text": mine})
+    writer = SensibleModel()
+    assert finish(db, run_id, writer) is RunStatus.SUCCEEDED
+    after = drafts(db)
+    assert after.keys() == before.keys()
+    assert after["r-praise-1"][1:] == (mine, 2)
+    assert after["r-praise-2"][1]  # the others got their drafts
+    with db() as session:
+        assert session.scalar(select(func.count()).select_from(WorkItem)) == len(before)
 
 
 def test_planning_posts_again_does_not_repeat_the_plan(db):

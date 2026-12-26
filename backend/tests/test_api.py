@@ -1,13 +1,23 @@
 import json
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 
 from localops.api.app import app
-from localops.db.models import AuditEvent, EvalResult, EvalRun, PublishJob, WorkItem, WorkItemVersion
+from localops.db.models import (
+    AuditEvent,
+    EvalResult,
+    EvalRun,
+    LlmCall,
+    PublishJob,
+    WorkflowRun,
+    WorkflowStep,
+    WorkItem,
+    WorkItemVersion,
+)
 from localops.domain.enums import WorkItemStatus as S
 from localops.settings import ROOT
 from tests.people import act, item_id, rewriting_history, sign_in
@@ -246,6 +256,26 @@ def test_runs_can_be_started_cancelled_and_resumed(world):
     assert client.post("/api/v1/runs", json=body).json()["code"] == "run_refused"
     assert client.post(f"/api/v1/runs/{run['id']}/cancel").json()["status"] == "cancelled"
     assert client.post(f"/api/v1/runs/{run['id']}/resume").json()["status"] == "queued"
+
+
+def test_durations_come_from_the_recorded_times(world):
+    client = sign_in("csm")
+    run_id = client.get("/api/v1/runs").json()[0]["id"]
+    noon = datetime(2026, 12, 24, 12, tzinfo=UTC)
+    with world() as session:
+        run = session.get_one(WorkflowRun, uuid.UUID(run_id))
+        run.started_at, run.finished_at = noon, noon + timedelta(seconds=90)
+        steps = session.scalars(select(WorkflowStep).filter_by(run_id=run.id, kind="classify")).all()
+        for number, step in enumerate(steps, start=1):
+            step.started_at, step.finished_at = noon, noon + timedelta(seconds=number)
+        for number, call in enumerate(session.scalars(select(LlmCall).filter_by(client_id="T1"))):
+            call.latency_ms = 9000 if number == 0 else 1000
+    detail = client.get(f"/api/v1/runs/{run_id}").json()
+    assert detail["run"]["seconds"] == 90
+    (reading,) = [row for row in detail["times"] if row["kind"] == "classify"]
+    assert (reading["average_seconds"], reading["slowest_seconds"]) == ((len(steps) + 1) / 2, len(steps))
+    total = client.get("/api/v1/usage").json()["total"]
+    assert 1000 < total["average_ms"] < total["slow_ms"] <= 9000
 
 
 def test_ai_parts_are_refused_without_a_key(world):

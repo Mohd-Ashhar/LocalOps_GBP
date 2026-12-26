@@ -189,6 +189,7 @@ class RunOut(Out):
     created_at: datetime
     started_at: datetime | None
     finished_at: datetime | None
+    seconds: float | None  # how long the work took, once it has ended
     requested_by: str
     steps_done: int
     steps_failed: int
@@ -209,9 +210,18 @@ class StepOut(Out):
     finished_at: datetime | None
 
 
+class StepTime(Out):
+    """How long steps of one kind took. A step that was tried again counts with its last try."""
+
+    kind: str
+    average_seconds: float
+    slowest_seconds: float
+
+
 class RunDetail(Out):
     run: RunOut
     steps: list[StepOut]
+    times: list[StepTime]
 
 
 class LastRun(Out):
@@ -464,6 +474,7 @@ class UsageRow(Out):
     cost_usd: float
     cost_share: float | None
     average_ms: int
+    slow_ms: int  # 95 of 100 calls were faster than this
 
 
 class UnitCost(Out):

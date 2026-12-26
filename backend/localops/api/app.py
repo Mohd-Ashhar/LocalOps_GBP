@@ -1,17 +1,29 @@
 """The web API. Start it with `uv run uvicorn localops.api.app:app`."""
 
+import logging
+import time
 import uuid
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from urllib.parse import unquote_plus
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
 
+from localops import logs
 from localops.api import errors
 from localops.api.access import Db
 from localops.api.routes import ROUTERS
 from localops.domain.plain_text import has_control_characters
 from localops.settings import get_settings
+
+
+@asynccontextmanager
+async def _started(_: FastAPI) -> AsyncIterator[None]:
+    logs.configure()
+    yield
+
 
 _docs = get_settings().api_docs  # off unless someone asks, so a public server does not describe itself
 app = FastAPI(
@@ -20,6 +32,7 @@ app = FastAPI(
     openapi_url="/api/v1/openapi.json" if _docs else None,
     docs_url="/api/v1/docs",
     redoc_url=None,
+    lifespan=_started,
 )
 errors.install(app)
 for router in ROUTERS:
@@ -45,10 +58,29 @@ def _refuse_early(request: Request) -> JSONResponse | None:
     return None
 
 
+def _report(request: Request, status: int, started: float) -> None:
+    """The route and not the address, because an address can hold what someone searched for."""
+    route = getattr(request.scope.get("route"), "path", None)
+    if route == "/api/v1/health" and status == 200:
+        return  # asked every few seconds
+    logs.event(
+        "request",
+        logging.WARNING if status >= 400 else logging.INFO,
+        method=request.method,
+        route=route or "none",
+        status=status,
+        ms=logs.since(started),
+        user_id=getattr(request.state, "user_id", None),
+    )
+
+
 @app.middleware("http")
 async def protect(request: Request, call_next):
     request.state.request_id = str(uuid.uuid4())
-    response = _refuse_early(request) or await call_next(request)
+    started = time.monotonic()
+    with logs.about(request_id=request.state.request_id):
+        response = _refuse_early(request) or await call_next(request)
+        _report(request, response.status_code, started)
     response.headers["X-Request-ID"] = request.state.request_id
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["Cache-Control"] = "no-store"

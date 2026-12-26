@@ -226,11 +226,16 @@ def test_a_cancelled_run_stops_and_can_be_resumed(db):
     assert execute(claim, SensibleModel()) is RunStatus.CANCELLED
     assert items(db) == {}
     with db() as session:
-        resume(session, session.get_one(WorkflowRun, claim.run_id))
+        run = session.get_one(WorkflowRun, claim.run_id)
+        run.started_at = now() - timedelta(days=3)
+        resume(session, run)
     with db() as session:
         claim = claim_next(session)
     assert execute(claim, SensibleModel()) is RunStatus.SUCCEEDED
     assert len(items(db)) == 9
+    with db() as session:
+        run = session.get_one(WorkflowRun, claim.run_id)
+        assert run.finished_at - run.started_at < timedelta(minutes=5)  # not the days it waited for a person
 
 
 def test_a_dead_worker_is_replaced(db):

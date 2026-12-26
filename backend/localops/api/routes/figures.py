@@ -43,6 +43,7 @@ TOTALS = [
     func.coalesce(func.sum(LlmCall.cache_read_tokens), 0).label("cached_tokens"),
     func.coalesce(func.sum(LlmCall.estimated_cost_usd), 0).label("cost"),
     func.coalesce(func.round(func.avg(LlmCall.latency_ms)), 0).label("latency"),
+    func.coalesce(func.percentile_cont(0.95).within_group(LlmCall.latency_ms), 0).label("slow"),
 ]
 
 
@@ -100,6 +101,7 @@ def _usage_row(key: str, row: Any, all_cost: Any) -> UsageRow:
         cost_usd=float(row.cost),
         cost_share=round(float(row.cost / all_cost), 4) if all_cost else None,
         average_ms=int(row.latency),
+        slow_ms=round(row.slow),
     )
 
 

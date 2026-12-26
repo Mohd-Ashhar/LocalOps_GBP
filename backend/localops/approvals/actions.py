@@ -1,5 +1,6 @@
 """What a person may do with a proposal. Every change is checked, versioned and recorded."""
 
+import time
 import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -8,6 +9,7 @@ from typing import Any
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
+from localops import logs
 from localops.approvals.checks import check_in_full, check_with_code, clean_payload, is_outdated
 from localops.approvals.publisher import build_request
 from localops.approvals.queue import current_version
@@ -125,15 +127,25 @@ def edit_and_check(
     with session_scope() as session:
         item = session.get_one(WorkItem, item_id, with_for_update=True)
         version = _save_pending(session, item, user, action, version_no, payload)
+    started = time.monotonic()
     with session_scope() as session:
         checked = check_in_full(session, session.get_one(WorkItem, item_id), version.payload, gateway)
+    state = state_of(checked.problems)
     with session_scope() as session:
+        logs.once_saved(
+            session,
+            "text_checked",
+            client_id=item.client_id,
+            work_item=item_id,
+            version=version.version_no,
+            state=state,
+            problems=[problem["code"] for problem in checked.problems],
+            ms=logs.since(started),
+        )
         session.execute(
             update(WorkItemVersion)
             .where(WorkItemVersion.id == version.id, WorkItemVersion.validation == CheckState.PENDING)
-            .values(
-                validation=state_of(checked.problems), problems=checked.problems, checked_with=checked.checked_with
-            )
+            .values(validation=state, problems=checked.problems, checked_with=checked.checked_with)
         )
 
 
@@ -320,3 +332,14 @@ def _record(
         )
     )
     session.flush()
+    logs.once_saved(
+        session,
+        "decision",
+        client_id=item.client_id,
+        work_item=item.id,
+        version=item.current_version,
+        action=action,
+        from_status=before,
+        to_status=item.status,
+        user_id=user.id,
+    )

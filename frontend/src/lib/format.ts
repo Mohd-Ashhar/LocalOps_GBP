@@ -20,6 +20,12 @@ export function showCost(dollars: number): string {
   return `$${dollars.toFixed(dollars < 0.01 ? 4 : 2)}`;
 }
 
+export function showSeconds(seconds: number): string {
+  if (seconds < 60) return `${seconds.toFixed(1)} s`;
+  const whole = Math.round(seconds);
+  return `${Math.floor(whole / 60)} min ${whole % 60} s`;
+}
+
 export const capital = (words: string) => words.charAt(0).toUpperCase() + words.slice(1);
 
 /** "needs_human" becomes "Needs human". */

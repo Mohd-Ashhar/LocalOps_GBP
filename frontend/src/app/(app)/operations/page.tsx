@@ -7,7 +7,7 @@ import { PeopleAndDrafts } from "@/components/feedback";
 import { Download, Section, TableBox, Tabs } from "@/components/parts";
 import { Button, Empty, Failed, Loading, PageHead, StatusTag } from "@/components/ui";
 import { api, query, type Run, type Schemas } from "@/lib/api";
-import { capital, count, plain, showCost, showDate, showShare, showTime } from "@/lib/format";
+import { capital, count, plain, showCost, showDate, showSeconds, showShare, showTime } from "@/lib/format";
 import { useFilters, useSession } from "@/lib/session";
 
 const ACTIVE = ["queued", "running"];
@@ -50,7 +50,7 @@ export default function OperationsPage() {
         {data?.length === 0 && <Empty title="No runs yet" />}
         {data && data.length > 0 && (
           <TableBox>
-            <table className="grid-table min-w-200">
+            <table className="grid-table min-w-220">
               <thead>
                 <tr>
                   <th>Started</th>
@@ -58,6 +58,7 @@ export default function OperationsPage() {
                   <th>As of</th>
                   <th>Parts</th>
                   <th>Status</th>
+                  <th className="num">Time</th>
                   <th className="num">Steps</th>
                   <th className="num">AI calls</th>
                   <th className="num">AI cost</th>
@@ -78,6 +79,7 @@ export default function OperationsPage() {
                       <StatusTag status={run.status} />
                       {run.error && <span className="mt-1 block max-w-80 text-quiet">{run.error}</span>}
                     </td>
+                    <td className="num whitespace-nowrap">{run.seconds !== null && showSeconds(run.seconds)}</td>
                     <td className="num">
                       {run.steps_done} of {run.steps_total}
                       {run.steps_failed > 0 && <span className="block text-alarm">{run.steps_failed} failed</span>}
@@ -205,7 +207,7 @@ function RunSteps({ id }: { id: string }) {
   });
   if (error) return <Failed error={error} />;
   if (!data) return <Loading />;
-  const { run, steps } = data;
+  const { run, steps, times } = data;
   const kinds = [...new Set(steps.map((step) => step.kind))];
   const failed = steps.filter((step) => step.status === "failed");
   return (
@@ -231,7 +233,7 @@ function RunSteps({ id }: { id: string }) {
       {run.error && <p className="mb-3 border-l-4 border-alarm bg-alarm-soft px-4 py-3">{run.error}</p>}
       {change.error && <Failed error={change.error} />}
       <TableBox>
-        <table className="grid-table min-w-140">
+        <table className="grid-table min-w-180">
           <thead>
             <tr>
               <th>Step</th>
@@ -239,6 +241,8 @@ function RunSteps({ id }: { id: string }) {
               <th className="num">Failed</th>
               <th className="num">Left</th>
               <th className="num">Tried again</th>
+              <th className="num">Average time</th>
+              <th className="num">Slowest</th>
             </tr>
           </thead>
           <tbody>
@@ -246,6 +250,7 @@ function RunSteps({ id }: { id: string }) {
               const these = steps.filter((step) => step.kind === kind);
               const done = these.filter((step) => step.status === "succeeded").length;
               const bad = these.filter((step) => step.status === "failed").length;
+              const time = times.find((one) => one.kind === kind);
               return (
                 <tr key={kind}>
                   <td>{STEPS[kind] ?? plain(kind)}</td>
@@ -253,6 +258,8 @@ function RunSteps({ id }: { id: string }) {
                   <td className={`num ${bad ? "font-semibold text-alarm" : ""}`}>{bad}</td>
                   <td className="num">{these.length - done - bad}</td>
                   <td className="num">{these.filter((step) => step.attempts > 1).length}</td>
+                  <td className="num">{time && showSeconds(time.average_seconds)}</td>
+                  <td className="num">{time && showSeconds(time.slowest_seconds)}</td>
                 </tr>
               );
             })}
@@ -322,6 +329,7 @@ function Cost({ client }: { client: string | null }) {
                 <th className="num">From cache</th>
                 <th className="num">Tokens out</th>
                 <th className="num">Average time</th>
+                <th className="num">95% within</th>
               </tr>
             </thead>
             <tbody>
@@ -370,7 +378,7 @@ function CostFigures({ usage }: { usage: Schemas["Usage"] }) {
     ["Calls that failed", showShare(total.failed)],
     ["Calls tried again", showShare(total.retried)],
     ["Texts written again after a check", showShare(total.rewritten)],
-    ["Average answer time", `${(total.average_ms / 1000).toFixed(1)} seconds`],
+    ["Average answer time", `${showSeconds(total.average_ms / 1000)}. 95% within ${showSeconds(total.slow_ms / 1000)}`],
   ];
   return (
     <dl className="panel mb-6 grid gap-x-10 gap-y-3 sm:grid-cols-2 xl:grid-cols-3">
@@ -395,7 +403,8 @@ function UsageCells({ row }: { row: Schemas["UsageRow"] }) {
       <td className="num">{number.format(row.input_tokens)}</td>
       <td className="num">{number.format(row.cached_tokens)}</td>
       <td className="num">{number.format(row.output_tokens)}</td>
-      <td className="num">{(row.average_ms / 1000).toFixed(1)} s</td>
+      <td className="num">{showSeconds(row.average_ms / 1000)}</td>
+      <td className="num">{showSeconds(row.slow_ms / 1000)}</td>
     </>
   );
 }
