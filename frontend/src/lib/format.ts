@@ -38,25 +38,6 @@ export function showShare({ count, of, rate }: { count: number; of: number; rate
   return `${percent > 0 && percent < 1 ? percent.toFixed(1) : Math.round(percent)}% (${count} of ${of})`;
 }
 
-export const LANES: Record<string, string> = {
-  escalate_now: "Escalate now",
-  flag_fake: "Looks fake",
-  needs_human: "Needs a person",
-  auto_approve: "Standard reply",
-  high: "High",
-  medium: "Medium",
-  low: "Low",
-  confirm: "Confirm first",
-  ready: "Ready to review",
-};
-
-export const CHECKS: Record<string, string> = {
-  passed: "Passed every check",
-  failed: "Needs editing",
-  pending: "Being checked",
-  not_checked: "Not checked by AI",
-};
-
 /** The kinds of problem a check can find, where the code itself does not say enough. */
 export const PROBLEMS: Record<string, string> = {
   area: "Does not name its area",
@@ -112,19 +93,6 @@ export const TYPES: Record<string, string> = {
   review_reply: "Review reply",
   post: "Post",
   hours_post: "Hours notice",
-};
-
-export const STATUSES: Record<string, string> = {
-  PENDING_REVIEW: "Waiting for review",
-  CLARIFICATION: "Question asked",
-  ESCALATED: "Escalated",
-  APPROVED: "Approved",
-  REJECTED: "Rejected",
-  PUBLISHING: "Being published",
-  PUBLISHED: "Published",
-  PUBLISH_FAILED: "Not published",
-  PUBLISHED_SIMULATED: "Published (simulated)",
-  SUPERSEDED: "No longer needed",
 };
 
 export const area = (locationName: string) => locationName.split("–").at(-1)?.trim() ?? locationName;

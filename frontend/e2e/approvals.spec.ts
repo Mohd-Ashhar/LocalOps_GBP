@@ -110,7 +110,7 @@ test("rejecting a listing fix needs a reason, which is kept", async ({ page }) =
   await signIn(page);
   await openItem(page, "Listing fixes", "Phone mismatch: Riverside");
   await expect(page.locator("mark")).toHaveText("+91 80 5550 7777");
-  await page.getByRole("button", { name: "Reject" }).click();
+  await page.getByRole("button", { name: "Reject", exact: true }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("button", { name: "Reject" }).click();
   await expect(dialog).toBeVisible(); // The browser asks for the missing reason.
@@ -138,10 +138,11 @@ test("only an admin can clear an escalated review", async ({ page }) => {
 
 test("replies that passed every check can be approved together", async ({ page }) => {
   await signIn(page);
-  await page.getByRole("link", { name: "Approvals" }).click();
+  await page.getByRole("link", { name: "Approval queue", exact: true }).click();
   await page.getByRole("button", { name: "Replies", exact: true }).click();
   await page.getByLabel(/^Select the \d+ that passed every check$/).check();
   await page.getByRole("button", { name: /^Approve \d+$/ }).click();
+  await page.getByRole("dialog").getByRole("button", { name: /^Approve \d+$/ }).click();
   await expect(page.getByRole("status").filter({ hasText: "Approved" })).toBeVisible();
   // The escalated one is still waiting for an admin.
   await expect(page.getByRole("region", { name: "Queue" }).getByText("1-star review: Riverside")).toBeVisible();

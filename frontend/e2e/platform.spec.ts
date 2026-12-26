@@ -20,7 +20,7 @@ test("choosing a client narrows every screen", async ({ page }) => {
 test("run the listing audit and read its evidence", async ({ page }) => {
   await signIn(page);
   await run(page, ["Listings"]);
-  await go(page, "Listings");
+  await go(page, "Listing audits");
   await page.getByRole("list", { name: "Listings" }).getByRole("button", { name: "Phone mismatch" }).click();
   const detail = page.getByRole("article", { name: "Teal Bakery – Riverside" });
   await expect(detail.locator("mark")).toHaveText("+91 80 5550 7777");
@@ -41,7 +41,7 @@ test("analyse reviews", async ({ page }) => {
 test("generate posts and see them on the calendar", async ({ page }) => {
   await signIn(page);
   await run(page, ["Content"]);
-  await go(page, "Content");
+  await go(page, "Content calendar");
   await page.getByRole("group", { name: "Calendar" }).getByRole("button", { name: /7 Jan/ }).click();
   await expect(page.getByRole("region", { name: /7 Jan: 2 posts/ })).toContainText("Up to 30% off selected rye loaves");
   await expect(card(page, "Left out, and why")).toContainText("No content was invented");
@@ -49,7 +49,7 @@ test("generate posts and see them on the calendar", async ({ page }) => {
 
 test("see what the AI cost, by workflow, by task and by model", async ({ page }) => {
   await signIn(page);
-  await go(page, "Operations");
+  await go(page, "AI usage");
   const cost = card(page, "AI cost, last 30 days");
   await expect(cost.getByText("100 replies cost")).toBeVisible();
   await expect(cost.getByRole("row", { name: /^Replies/ })).toContainText("$0.");
@@ -63,7 +63,7 @@ test("see what the AI cost, by workflow, by task and by model", async ({ page })
 
 test("download the listing audit as a CSV", async ({ page }) => {
   await signIn(page);
-  await go(page, "Listings");
+  await go(page, "Listing audits");
   const [file] = await Promise.all([page.waitForEvent("download"), page.getByText("Download the audit").click()]);
   expect(file.suggestedFilename()).toBe("listing_audit.csv");
   const text = await readFile(await file.path(), "utf8");
@@ -77,8 +77,8 @@ test("admin screens stay hidden from a CSM", async ({ page }) => {
   await expect(page.getByRole("alert")).toBeVisible();
   await page.getByRole("button", { name: "Sign out" }).click();
   await signIn(page, "admin");
-  await go(page, "Settings");
+  await go(page, "Team & access");
   await expect(page.getByText("Test viewer")).toBeVisible();
-  await go(page, "Evaluation");
+  await go(page, "AI quality");
   await expect(page.getByLabel("Evaluation")).toBeVisible();
 });

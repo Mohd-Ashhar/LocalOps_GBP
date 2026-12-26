@@ -12,7 +12,7 @@ async function use(request: APIRequestContext, token: string, name: string, give
 
 test("an assistant drafts and asks, and the person decides", async ({ page, request, context }) => {
   await signIn(page, "admin");
-  await page.getByRole("link", { name: /Your account/ }).click();
+  await go(page, "AI assistants");
   const assistants = card(page, "AI assistants");
   await assistants.getByRole("button", { name: "Create an access token" }).click();
   await assistants.getByLabel(/Name, so that/).fill("Claude in a test");
@@ -54,7 +54,7 @@ test("an assistant drafts and asks, and the person decides", async ({ page, requ
   await expect(page.getByRole("heading", { level: 1, name: "Approve this post?" })).toBeVisible();
   await expect(page.getByRole("heading", { level: 2, name: title })).toBeVisible();
   await expect(page.getByText(words)).toBeVisible();
-  await go(page, "Today");
+  await go(page, "Overview");
   await expect(page.getByText("asks you to confirm 1 decision")).toBeVisible();
   await page.getByRole("link", { name: "Look at it" }).click();
   await page.getByRole("link", { name: /^Approve: / }).click();
@@ -71,7 +71,7 @@ test("an assistant drafts and asks, and the person decides", async ({ page, requ
   await page.getByRole("button", { name: "Decline the request" }).click();
   await expect(page.getByRole("status")).toContainText("You declined this");
 
-  await page.getByRole("link", { name: /Your account/ }).click();
+  await go(page, "AI assistants");
   await assistants.getByRole("button", { name: "End Claude in a test" }).click();
   await expect(assistants.getByRole("row", { name: /Claude in a test/ })).toHaveCount(0);
   expect((await use(request, token, "list_clients")).status).toBe(401);
@@ -79,7 +79,7 @@ test("an assistant drafts and asks, and the person decides", async ({ page, requ
 
 test("a viewer can only let an assistant read", async ({ page }) => {
   await signIn(page, "viewer");
-  await page.getByRole("link", { name: /Your account/ }).click();
+  await go(page, "AI assistants");
   await page.getByRole("button", { name: "Create an access token" }).click();
   await expect(page.getByText("Read listings, reviews, posts")).toBeVisible();
   await expect(page.getByLabel(/Start runs/)).toHaveCount(0);

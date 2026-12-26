@@ -1,10 +1,10 @@
-/** A cut passionfruit: rind, pulp and seeds. */
+/** A cut passionfruit: rind, pulp and seeds. The one place, besides evidence, that is yellow. */
 export function Mark() {
   return (
-    <span className="flex items-center gap-2.5 font-display text-xl font-semibold tracking-tight">
-      <svg viewBox="0 0 32 32" className="size-7" aria-hidden="true">
-        <circle cx="16" cy="16" r="15" fill="#fff" />
-        <circle cx="16" cy="16" r="11.5" fill="var(--color-pulp)" />
+    <span className="flex items-center gap-2 text-section font-semibold tracking-tight">
+      <svg viewBox="0 0 32 32" className="size-6" aria-hidden="true">
+        <circle cx="16" cy="16" r="15" fill="var(--color-accent-deep)" />
+        <circle cx="16" cy="16" r="11" fill="#ffc72e" />
         <g fill="var(--color-ink)">
           <ellipse cx="16" cy="10.2" rx="1.6" ry="2.4" />
           <ellipse cx="16" cy="21.8" rx="1.6" ry="2.4" />

@@ -14,6 +14,7 @@ export class ApiError extends Error {
     readonly code: string,
     message: string,
     readonly details: Record<string, unknown> = {},
+    readonly requestId: string | null = null, // finds the request in the logs
   ) {
     super(message);
   }
@@ -50,6 +51,7 @@ async function send<T>(method: string, path: string, body?: unknown): Promise<T>
       data?.code ?? "server_error",
       data?.message ?? "LocalOps could not finish that. Check that the API is running, then try again.",
       data?.details,
+      data?.request_id,
     );
   }
   return data as T;

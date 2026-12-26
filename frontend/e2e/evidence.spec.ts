@@ -16,7 +16,7 @@ test("a review shows what decided it, and the panel works by keyboard", async ({
   await expect(panel.getByText("High risk")).toBeVisible();
   await expect(panel.getByText("A strong sign: the AI cannot lower it.")).toBeVisible();
   await expect(panel.getByRole("listitem").filter({ hasText: "First reading" })).toContainText("claude-haiku-5-5, prompt");
-  await expect(panel.getByRole("link", { name: "Open it in Approvals" })).toBeVisible();
+  await expect(panel.getByRole("link", { name: "Open it in the approval queue" })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(panel).toBeHidden();
   await expect(open).toBeFocused();
@@ -43,7 +43,7 @@ test("the AI's words stay beside what a person wrote, and count in the figures",
   await page.getByRole("button", { name: "Approve", exact: true }).click();
   await expect(page.getByRole("article").getByText("Approved", { exact: true })).toBeVisible();
 
-  await go(page, "Operations");
+  await go(page, "Team activity");
   const people = card(page, "What people did with the drafts, last 30 days");
   const draft = people.getByRole("listitem").filter({ hasText: `Written by AI${written}` });
   await expect(draft).toContainText(`Written by AI${written}`);
@@ -52,13 +52,13 @@ test("the AI's words stay beside what a person wrote, and count in the figures",
   // This test and the one before it changed their texts, so not every approval was of an unchanged draft.
   await expect(people.getByText("Approved without a change").locator("..")).not.toContainText("100%");
 
-  await go(page, "Today");
+  await go(page, "Overview");
   await expect(card(page, "Latest decisions").getByRole("listitem").first()).toContainText(/Lakeside.*: Test csm approved it/);
 });
 
 test("only the first contact counts as a test of new reviews", async ({ page }) => {
   await signIn(page, "admin");
-  await go(page, "Evaluation");
+  await go(page, "AI quality");
   await expect(page.getByText("Regression run.")).toBeVisible();
   await expect(page.getByText("Risky reviews marked as safe: 0 of 3")).toBeVisible();
   await expect(card(page, /^Since the run before/)).toContainText(/X-2\s*Standard reply became Looks fake\s*Now right/);
@@ -100,7 +100,7 @@ test("an admin can end someone's sessions", async ({ page, browser }) => {
   const elsewhere = await (await browser.newContext()).newPage();
   await signIn(elsewhere, "viewer");
   await signIn(page, "admin");
-  await go(page, "Settings");
+  await go(page, "Team & access");
   const button = page.getByRole("button", { name: "Sign out everywhere: Test viewer" });
   await button.click();
   await expect(button).toBeHidden();
@@ -109,22 +109,28 @@ test("an admin can end someone's sessions", async ({ page, browser }) => {
 });
 
 test("every screen fits on a phone, and none of them breaks", async ({ page }) => {
-  test.slow(); // it opens eleven pages
+  test.setTimeout(90_000); // it opens every page
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(`${page.url()}: ${error.message}`));
   await page.setViewportSize({ width: 390, height: 844 });
   await signIn(page, "admin");
-  const screens = ["", "approvals", "listings", "reviews?review=", "reviews?review=r-nail", "content", "clients", "operations", "evaluation", "settings"];
-  for (const screen of [...screens, "account"]) {
+  const screens = ["", "approvals", "listings", "reviews?review=", "reviews?review=r-nail", "content", "clients", "clients?client=T1", "runs"];
+  const more = ["performance?client=T1", "reports", "usage", "team-activity", "google?client=DEMO", "assistants", "team", "evaluation", "settings"];
+  for (const screen of [...screens, ...more, "account"]) {
     await page.goto(`/${screen}`);
     await expect(page.getByRole("main").getByRole("heading").first()).toBeVisible();
     await page.waitForLoadState("networkidle");
     const extra = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(extra, `/${screen} is wider than the phone`).toBeLessThanOrEqual(0);
   }
-  await go(page, "Settings");
-  await expect(page.getByRole("link", { name: "Settings", exact: true })).toBeInViewport();
-  await go(page, "Today");
-  await expect(page.getByRole("link", { name: "Today", exact: true })).toBeInViewport();
+  for (const name of ["Settings", "Overview"]) {
+    await page.getByRole("button", { name: "Open the menu" }).click();
+    await go(page, name);
+    await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
+    await expect(page.getByRole("dialog", { name: "Menu" })).toBeHidden(); // choosing a page closes it
+    await page.getByRole("button", { name: "Open the menu" }).click();
+    await expect(page.getByRole("link", { name, exact: true })).toBeInViewport();
+    await page.keyboard.press("Escape");
+  }
   expect(errors).toEqual([]);
 });

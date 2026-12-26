@@ -52,7 +52,7 @@ export function Facts({ rows }: { rows: [string, ReactNode][] }) {
     <dl className="mt-4 grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4 gap-y-1.5">
       {rows.map(([name, value]) => (
         <Fragment key={name}>
-          <dt className="text-quiet">{name}</dt>
+          <dt className="text-muted">{name}</dt>
           <dd>{value}</dd>
         </Fragment>
       ))}

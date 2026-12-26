@@ -7,7 +7,7 @@ const section = (page: Page) => page.getByRole("region", { name: "Google Busines
 const row = (page: Page, title: string) => section(page).getByRole("row", { name: new RegExp(title) });
 
 async function openClient(page: Page) {
-  await page.goto("/clients?client=DEMO");
+  await page.goto("/google?client=DEMO");
   await expect(section(page)).toBeVisible();
 }
 
@@ -58,7 +58,7 @@ test("connect a client, say whose each profile is, and audit what customers see"
 
 test("only an admin sees the buttons that change the connection", async ({ page }) => {
   await signIn(page, "csm");
-  await page.goto("/clients?client=T1");
+  await page.goto("/google?client=T1");
   await expect(section(page).getByText("An admin can connect it.")).toBeVisible();
   await expect(section(page).getByRole("button")).toHaveCount(0);
 });
@@ -92,10 +92,11 @@ test("publish an approved reply, and call it published only when Google shows it
 
 test("operations count what was asked of Google, apart from the AI", async ({ page }) => {
   await signIn(page, "admin");
-  await page.goto("/operations?client=DEMO");
+  await page.goto("/google?client=DEMO");
   const google = page.getByRole("region", { name: "Google, last 30 days" });
   await expect(google.getByText("Mock: a test server, not Google")).toBeVisible();
   await expect(google.getByRole("row", { name: /^Publish a reply/ }).getByRole("cell").nth(1)).toHaveText("1");
   await expect(google.getByText("1 (1 live)")).toBeVisible();
+  await page.goto("/usage?client=DEMO");
   await expect(page.getByRole("region", { name: "AI cost, last 30 days" }).getByRole("cell", { name: "Publish a reply" })).toHaveCount(0);
 });
