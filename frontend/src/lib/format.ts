@@ -57,6 +57,30 @@ export const CHECKS: Record<string, string> = {
   not_checked: "Not checked by AI",
 };
 
+/** The kinds of problem a check can find, where the code itself does not say enough. */
+export const PROBLEMS: Record<string, string> = {
+  area: "Does not name its area",
+  banned_meaning: "Means something the client never says",
+  button: "Wrong button for the offer",
+  claimed_action: "Claims an action nobody confirmed",
+  compensation: "Offers compensation nobody approved",
+  dates: "Wrong or missing dates",
+  fault: "Admits or denies fault",
+  instructions: "Speaks to an AI",
+  last_day: "Wrong last day",
+  liability: "Admits or denies fault",
+  loose_date: "Vague date",
+  meaning: "Another objection by the AI check",
+  medical: "Medical promise",
+  mismatch: "Does not fit the review or the offer",
+  never_say: "Words the client never says",
+  not_checked: "The AI check did not run",
+  number: "A figure nobody checked",
+  offer_terms: "Offer terms changed or missing",
+  one_day: "Wrong day",
+  promise: "Promises an outcome",
+};
+
 /** What a person or the system did to an item, as the end of a sentence that starts with a name. */
 export const DID: Record<string, string> = {
   created: "proposed this",

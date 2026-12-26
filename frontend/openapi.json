@@ -1781,6 +1781,29 @@
     ],
     "title": "ChangedPrediction"
    },
+   "CheckFailure": {
+    "properties": {
+     "code": {
+      "type": "string",
+      "title": "Code"
+     },
+     "drafts": {
+      "type": "integer",
+      "title": "Drafts"
+     },
+     "edits": {
+      "type": "integer",
+      "title": "Edits"
+     }
+    },
+    "type": "object",
+    "required": [
+     "code",
+     "drafts",
+     "edits"
+    ],
+    "title": "CheckFailure"
+   },
    "CheckOut": {
     "properties": {
      "problems": {
@@ -2160,6 +2183,51 @@
     "title": "Decision",
     "description": "Ordered from most to least urgent. When several apply, the first one wins."
    },
+   "Escalations": {
+    "properties": {
+     "opened": {
+      "type": "integer",
+      "title": "Opened"
+     },
+     "waiting": {
+      "type": "integer",
+      "title": "Waiting"
+     },
+     "approved": {
+      "type": "integer",
+      "title": "Approved"
+     },
+     "rejected": {
+      "type": "integer",
+      "title": "Rejected"
+     },
+     "closed": {
+      "type": "integer",
+      "title": "Closed"
+     },
+     "average_hours": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Average Hours"
+     }
+    },
+    "type": "object",
+    "required": [
+     "opened",
+     "waiting",
+     "approved",
+     "rejected",
+     "closed",
+     "average_hours"
+    ],
+    "title": "Escalations"
+   },
    "EvalStage": {
     "type": "string",
     "enum": [
@@ -2469,6 +2537,18 @@
    },
    "Feedback": {
     "properties": {
+     "written": {
+      "type": "integer",
+      "title": "Written"
+     },
+     "waiting": {
+      "type": "integer",
+      "title": "Waiting"
+     },
+     "accepted_unchecked": {
+      "type": "integer",
+      "title": "Accepted Unchecked"
+     },
      "rows": {
       "items": {
        "$ref": "#/components/schemas/FeedbackRow"
@@ -2481,6 +2561,16 @@
      },
      "drafts_with_problems": {
       "$ref": "#/components/schemas/Share"
+     },
+     "failures": {
+      "items": {
+       "$ref": "#/components/schemas/CheckFailure"
+      },
+      "type": "array",
+      "title": "Failures"
+     },
+     "escalations": {
+      "$ref": "#/components/schemas/Escalations"
      },
      "edits": {
       "items": {
@@ -2499,9 +2589,14 @@
     },
     "type": "object",
     "required": [
+     "written",
+     "waiting",
+     "accepted_unchecked",
      "rows",
      "total",
      "drafts_with_problems",
+     "failures",
+     "escalations",
      "edits",
      "rejections"
     ],
@@ -2524,6 +2619,9 @@
       "$ref": "#/components/schemas/Share"
      },
      "edited": {
+      "$ref": "#/components/schemas/Share"
+     },
+     "unchanged": {
       "$ref": "#/components/schemas/Share"
      },
      "intervened": {
@@ -2559,6 +2657,7 @@
      "approved",
      "rejected",
      "edited",
+     "unchanged",
      "intervened",
      "average_edits",
      "average_hours_to_approval"

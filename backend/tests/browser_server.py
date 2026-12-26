@@ -123,7 +123,8 @@ def main() -> None:
         interrupt_an_edit(session)
     add_evaluations(session_scope)
     threading.Thread(target=work_forever, args=(model, 0.2), daemon=True).start()
-    uvicorn.run(app, host="127.0.0.1", port=PORT, log_level="warning")
+    # Without "lifespan" there is no line for every request.
+    uvicorn.run(app, host="127.0.0.1", port=PORT, log_level="warning", lifespan="off")
 
 
 if __name__ == "__main__":

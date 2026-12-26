@@ -8,7 +8,17 @@ from fastapi import APIRouter, Query
 from sqlalchemy import func, or_, select
 
 from localops.api.access import Access, Db
-from localops.api.schemas import DecidedDraft, Feedback, FeedbackRow, Share, UnitCost, Usage, UsageRow
+from localops.api.schemas import (
+    CheckFailure,
+    DecidedDraft,
+    Escalations,
+    Feedback,
+    FeedbackRow,
+    Share,
+    UnitCost,
+    Usage,
+    UsageRow,
+)
 from localops.approvals import analytics
 from localops.db.models import LlmCall
 from localops.domain.enums import Role, Workflow, WorkItemType
@@ -126,10 +136,19 @@ def _since(days: int) -> datetime:
 def feedback(session: Db, access: Access, client_id: str | None = None, days: Days = 30) -> Feedback:
     clients, since = access.narrow(client_id), _since(days)
     rows = [_feedback_row(row) for row in analytics.decisions(session, clients, since)]
+    escalated = analytics.escalations(session, clients, since)
     return Feedback(
+        written=sum(analytics.drafts_written(session, clients, since).values()),
+        waiting=analytics.waiting(session, clients),
+        accepted_unchecked=analytics.accepted_unchecked(session, clients, since),
         rows=[row for row in rows if row.key != "total"],
         total=rows[-1],  # the database always adds this one, even when nothing was decided
         drafts_with_problems=_share(*analytics.drafts_with_problems(session, clients, since)),
+        failures=[CheckFailure.model_validate(row) for row in analytics.common_failures(session, clients, since, 8)],
+        escalations=Escalations(
+            **{name: getattr(escalated, name) for name in ("opened", "waiting", "approved", "rejected", "closed")},
+            average_hours=_hours(escalated.average_seconds),
+        ),
         edits=[DecidedDraft.model_validate(row) for row in analytics.latest(session, clients, since, True, 20)],
         rejections=[DecidedDraft.model_validate(row) for row in analytics.latest(session, clients, since, False, 20)],
     )
@@ -142,9 +161,12 @@ def _feedback_row(row: Any) -> FeedbackRow:
         approved=_share(row.approved, row.decided),
         rejected=_share(row.rejected, row.decided),
         edited=_share(row.edited, row.decided),
+        unchanged=_share(row.unchanged, row.approved),
         intervened=_share(row.intervened, row.decided),
         average_edits=None if row.average_edits is None else round(float(row.average_edits), 2),
-        average_hours_to_approval=None
-        if row.average_seconds is None
-        else round(float(row.average_seconds) / 3600, 1),
+        average_hours_to_approval=_hours(row.average_seconds),
     )
+
+
+def _hours(seconds: Any) -> float | None:
+    return None if seconds is None else round(float(seconds) / 3600, 1)

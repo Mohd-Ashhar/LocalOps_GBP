@@ -4,12 +4,21 @@ import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useState } from "react";
 
-import { Section, TableBox, Tabs } from "@/components/parts";
+import { Figures, Section, TableBox, Tabs } from "@/components/parts";
 import { Empty, Failed } from "@/components/ui";
 import { api, query, type Schemas } from "@/lib/api";
-import { showShare, showTime, TYPES } from "@/lib/format";
+import { plain, PROBLEMS, showShare, showTime, TYPES } from "@/lib/format";
 
 type Row = Schemas["FeedbackRow"];
+
+function escalated({ opened, waiting, approved, rejected, closed, average_hours }: Schemas["Escalations"]): string {
+  if (!opened) return "None";
+  const now = Object.entries({ waiting, approved, rejected, closed })
+    .filter(([, many]) => many > 0)
+    .map(([name, many]) => `${many} ${name}`);
+  const took = average_hours === null ? "" : `. Decided after ${average_hours} hours on average`;
+  return `${opened} (${now.join(", ")})${took}`;
+}
 const orNone = (value: number | null, unit: string) => (value === null ? "None yet" : `${value} ${unit}`);
 
 /** What people did with the drafts. Counted from the saved versions and decisions, not estimated. */
@@ -24,7 +33,16 @@ export function PeopleAndDrafts({ client }: { client: string | null }) {
   const examples = data[shown];
   return (
     <Section title="What people did with the drafts, last 30 days">
-      <p className="mb-3 text-quiet">Drafts that arrived with a problem to fix: {showShare(data.drafts_with_problems)}.</p>
+      <Figures
+        of={[
+          ["Drafts written by AI", String(data.written)],
+          ["Waiting for a decision now", String(data.waiting)],
+          ["Approved without a change", showShare(data.total.unchanged)],
+          ["Arrived with a problem to fix", showShare(data.drafts_with_problems)],
+          ["Accepted without the AI check", String(data.accepted_unchecked)],
+          ["Escalated", escalated(data.escalations)],
+        ]}
+      />
       {data.total.decided === 0 ? (
         <Empty title="Nothing decided yet">Approvals, edits and rejections are counted here.</Empty>
       ) : (
@@ -57,7 +75,7 @@ export function PeopleAndDrafts({ client }: { client: string | null }) {
               </tbody>
             </table>
           </TableBox>
-          <p className="mt-2 mb-5 text-quiet">
+          <p className="mt-2 mb-6 text-quiet">
             &ldquo;Needed a person&rdquo; means that someone changed it, rejected it, or had to ask a question first.
           </p>
           <Tabs
@@ -97,7 +115,36 @@ export function PeopleAndDrafts({ client }: { client: string | null }) {
           </ul>
         </>
       )}
+      {data.failures.length > 0 && <CommonFailures rows={data.failures} />}
     </Section>
+  );
+}
+
+function CommonFailures({ rows }: { rows: Schemas["CheckFailure"][] }) {
+  return (
+    <>
+      <h3 className="mt-8 mb-2 text-lg font-semibold">What the checks stopped most often</h3>
+      <TableBox>
+        <table className="grid-table min-w-100">
+          <thead>
+            <tr>
+              <th>Problem</th>
+              <th className="num">Drafts by AI</th>
+              <th className="num">Edits by people</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row) => (
+              <tr key={row.code}>
+                <td>{PROBLEMS[row.code] ?? plain(row.code)}</td>
+                <td className="num">{row.drafts}</td>
+                <td className="num">{row.edits}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </TableBox>
+    </>
   );
 }
 

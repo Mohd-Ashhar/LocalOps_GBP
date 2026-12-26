@@ -198,7 +198,7 @@ export function ItemView({ id, onNext, onClose }: { id: string; onNext: () => vo
             <p className="mt-2 text-quiet">
               {item.check === "failed" && !item.outdated
                 ? "Edit the text to fix the problems above. You can approve it after that."
-                : "You can approve this once the text has been checked or accepted."}
+                : `You can approve this once the text has been checked${item.check === "not_checked" ? " or accepted" : ""}.`}
             </p>
           )}
         </section>

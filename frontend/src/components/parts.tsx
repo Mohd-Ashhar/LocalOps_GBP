@@ -69,3 +69,15 @@ export function Tabs({
     </div>
   );
 }
+
+/** A few figures with their names, for the top of a section. */
+export const Figures = ({ of }: { of: [string, string][] }) => (
+  <dl className="panel mb-6 grid gap-x-10 gap-y-3 sm:grid-cols-2 xl:grid-cols-3">
+    {of.map(([name, value]) => (
+      <div key={name}>
+        <dt className="text-quiet">{name}</dt>
+        <dd className="font-semibold">{value}</dd>
+      </div>
+    ))}
+  </dl>
+);

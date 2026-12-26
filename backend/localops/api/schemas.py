@@ -501,6 +501,7 @@ class FeedbackRow(Out):
     approved: Share
     rejected: Share
     edited: Share
+    unchanged: Share  # among the approved ones
     intervened: Share  # a person changed it, rejected it, or had to ask somebody
     average_edits: float | None
     average_hours_to_approval: float | None
@@ -518,10 +519,30 @@ class DecidedDraft(Out):
     reason: str | None
 
 
+class CheckFailure(Out):
+    code: str
+    drafts: int  # texts written by the AI
+    edits: int  # texts that a person changed
+
+
+class Escalations(Out):
+    opened: int
+    waiting: int
+    approved: int
+    rejected: int
+    closed: int  # a later run no longer proposes it
+    average_hours: float | None  # until an admin approved or rejected it
+
+
 class Feedback(Out):
+    written: int
+    waiting: int  # now, whenever it was written
+    accepted_unchecked: int
     rows: list[FeedbackRow]
     total: FeedbackRow
     drafts_with_problems: Share
+    failures: list[CheckFailure]
+    escalations: Escalations
     edits: list[DecidedDraft]
     rejections: list[DecidedDraft]
 

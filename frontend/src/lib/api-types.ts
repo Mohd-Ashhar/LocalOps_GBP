@@ -634,6 +634,15 @@ export interface components {
             /** After */
             after: string;
         };
+        /** CheckFailure */
+        CheckFailure: {
+            /** Code */
+            code: string;
+            /** Drafts */
+            drafts: number;
+            /** Edits */
+            edits: number;
+        };
         /** CheckOut */
         CheckOut: {
             /** Problems */
@@ -772,6 +781,21 @@ export interface components {
          * @enum {string}
          */
         Decision: "escalate_now" | "flag_fake" | "needs_human" | "auto_approve";
+        /** Escalations */
+        Escalations: {
+            /** Opened */
+            opened: number;
+            /** Waiting */
+            waiting: number;
+            /** Approved */
+            approved: number;
+            /** Rejected */
+            rejected: number;
+            /** Closed */
+            closed: number;
+            /** Average Hours */
+            average_hours: number | null;
+        };
         /**
          * EvalStage
          * @enum {string}
@@ -880,10 +904,19 @@ export interface components {
         };
         /** Feedback */
         Feedback: {
+            /** Written */
+            written: number;
+            /** Waiting */
+            waiting: number;
+            /** Accepted Unchecked */
+            accepted_unchecked: number;
             /** Rows */
             rows: components["schemas"]["FeedbackRow"][];
             total: components["schemas"]["FeedbackRow"];
             drafts_with_problems: components["schemas"]["Share"];
+            /** Failures */
+            failures: components["schemas"]["CheckFailure"][];
+            escalations: components["schemas"]["Escalations"];
             /** Edits */
             edits: components["schemas"]["DecidedDraft"][];
             /** Rejections */
@@ -898,6 +931,7 @@ export interface components {
             approved: components["schemas"]["Share"];
             rejected: components["schemas"]["Share"];
             edited: components["schemas"]["Share"];
+            unchanged: components["schemas"]["Share"];
             intervened: components["schemas"]["Share"];
             /** Average Edits */
             average_edits: number | null;

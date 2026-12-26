@@ -6,12 +6,14 @@ Everything comes from the versions and events that approvals already save. Nothi
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import Row, Subquery, and_, case, func, select
+from sqlalchemy import Row, Subquery, and_, case, func, or_, select, true
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Session, aliased
 
 from localops.db.models import WorkItem, WorkItemEvent, WorkItemVersion
+from localops.domain.enums import OPEN_STATUSES, CheckState, WorkItemType
 from localops.domain.enums import WorkItemStatus as S
-from localops.domain.enums import WorkItemType
+from localops.validation.meaning import NOT_CHECKED
 
 WRITTEN_BY_AI = (WorkItemType.REVIEW_REPLY, WorkItemType.POST, WorkItemType.HOURS_POST)
 APPROVED = (S.APPROVED, S.PUBLISHED_SIMULATED)
@@ -62,6 +64,7 @@ def decisions(session: Session, client_ids: list[str], since: datetime) -> list[
                 approved.label("approved"),
                 (func.count() - approved).label("rejected"),
                 func.count().filter(draft.c.edits > 0).label("edited"),
+                func.count().filter(draft.c.approved, draft.c.edits == 0).label("unchanged"),
                 func.coalesce(func.sum(draft.c.intervened), 0).label("intervened"),
                 func.avg(draft.c.edits).label("average_edits"),
                 func.avg(draft.c.seconds).filter(draft.c.approved).label("average_seconds"),
@@ -108,6 +111,74 @@ def latest(session: Session, client_ids: list[str], since: datetime, approved: b
         .limit(limit)
     )
     return list(session.execute(query.where(draft.c.edits > 0) if approved else query))
+
+
+def waiting(session: Session, client_ids: list[str]) -> int:
+    """Drafts that nobody has decided on yet, however old they are."""
+    drafts = [WorkItem.client_id.in_(client_ids), WorkItem.type.in_(WRITTEN_BY_AI)]
+    return session.scalar(select(func.count(WorkItem.id)).where(*drafts, WorkItem.status.in_(OPEN_STATUSES)))
+
+
+def common_failures(session: Session, client_ids: list[str], since: datetime, limit: int) -> list[Row[Any]]:
+    """What the checks found most often. A text counts once for each kind of problem, however often it was edited."""
+    version = WorkItemVersion
+    code = func.jsonb_array_elements(version.problems).table_valued("value").render_derived()
+    kind = code.c.value.cast(JSONB)["code"].astext.label("code")
+    by_ai = version.created_by.is_(None)
+    count = func.count(version.work_item_id.distinct())
+    return list(
+        session.execute(
+            select(kind, count.filter(by_ai).label("drafts"), count.filter(~by_ai).label("edits"))
+            .select_from(version)
+            .join(WorkItem, WorkItem.id == version.work_item_id)
+            .join(code, true())
+            .where(
+                WorkItem.client_id.in_(client_ids),
+                WorkItem.type.in_(WRITTEN_BY_AI),
+                version.created_at > since,
+                # Beside another problem it only means that the AI had no reason to read the text yet.
+                or_(kind != NOT_CHECKED, version.validation == CheckState.NOT_CHECKED),
+            )
+            .group_by(kind)
+            .order_by(count.desc(), kind)
+            .limit(limit)
+        )
+    )
+
+
+def accepted_unchecked(session: Session, client_ids: list[str], since: datetime) -> int:
+    """How often an admin took responsibility for a text that the AI check had not read."""
+    accepted = [WorkItemEvent.action == "accept_unchecked", WorkItemEvent.created_at > since]
+    query = select(func.count(WorkItemEvent.id)).join(WorkItem, WorkItem.id == WorkItemEvent.work_item_id)
+    return session.scalar(query.where(WorkItem.client_id.in_(client_ids), *accepted))
+
+
+def escalations(session: Session, client_ids: list[str], since: datetime) -> Row[Any]:
+    """Items that were escalated in this period, and where they are now."""
+    event = WorkItemEvent
+    began = func.min(event.created_at).filter(
+        event.to_status == S.ESCALATED, event.from_status.is_distinct_from(S.ESCALATED)
+    )
+    ended = func.max(event.created_at).filter(event.action.in_(["approve", "reject"]))
+    item = (
+        select(WorkItem.status, func.extract("epoch", ended - began).label("seconds"))
+        .join(event, event.work_item_id == WorkItem.id)
+        .where(WorkItem.client_id.in_(client_ids))
+        .group_by(WorkItem.id)
+        .having(began > since)
+        .subquery()
+    )
+    approved, rejected = item.c.status.in_(APPROVED), item.c.status == S.REJECTED
+    return session.execute(
+        select(
+            func.count().label("opened"),
+            func.count().filter(item.c.status.in_(OPEN_STATUSES)).label("waiting"),
+            func.count().filter(approved).label("approved"),
+            func.count().filter(rejected).label("rejected"),
+            func.count().filter(item.c.status == S.SUPERSEDED).label("closed"),
+            func.avg(item.c.seconds).filter(or_(approved, rejected)).label("average_seconds"),
+        ).select_from(item)
+    ).one()
 
 
 def drafts_with_problems(session: Session, client_ids: list[str], since: datetime) -> tuple[int, int]:

@@ -6,8 +6,8 @@ from decimal import Decimal
 import pytest
 from sqlalchemy import func, select, update
 
-from localops.db.models import LlmCall, WorkItem, WorkItemEvent
-from localops.domain.enums import Decision
+from localops.db.models import LlmCall, WorkItem, WorkItemEvent, WorkItemVersion
+from localops.domain.enums import Decision, WorkItemStatus
 from localops.evaluation.suites import Example, reviews_suite
 from localops.llm.gateway import Budget
 from localops.workflows.context import record_call
@@ -155,6 +155,65 @@ def test_feedback_matches_a_count_made_by_hand(decided):
     post = by_key(page)["post"]
     assert (post["decided"], post["edited"]["count"], post["intervened"]["count"]) == (1, 0, 1)  # it was a question
     assert (page["total"]["decided"], page["total"]["approved"]["count"]) == (4, 3)
+
+
+def test_the_whole_way_of_the_drafts_matches_a_count_made_by_hand(decided):
+    page = decided.get("/api/v1/feedback").json()
+    # Four replies and three posts were written. Three replies and one post are decided.
+    assert (page["written"], page["waiting"], page["accepted_unchecked"]) == (7, 3, 0)
+    assert page["total"]["unchanged"] == {"count": 2, "of": 3, "rate": 0.6667}
+
+
+def test_common_check_failures_count_each_text_once(world, claude):
+    client, item, post = sign_in("csm"), item_id(world, "r-praise-1"), item_id(world, "r-praise-2")
+    claude.objections = {"dentist": "medical"}
+    for version, text in enumerate(["Call 98765 43210.", "Call 98765 43211.", "Call me, I am a dentist."], start=1):
+        act(client, item, "edit", version=version, payload={"text": text})
+    act(client, post, "edit", payload={"text": "Write to us at shop@example.test"})
+    with world() as session:  # and one draft of the AI that arrived with a problem
+        version = {"version_no": 2, "problems": [{"code": "medical", "message": "No"}], "validation": "failed"}
+        draft = session.scalars(select(WorkItem).filter_by(subject_key="r-empty")).one()
+        session.add(WorkItemVersion(work_item_id=draft.id, payload={"text": "Hm"}, **version))
+    failures = client.get("/api/v1/feedback").json()["failures"]
+    counted = [(row["code"], row["drafts"], row["edits"]) for row in failures]
+    assert counted[0] == ("contact_details", 0, 2)  # two texts, although one of them had it twice
+    assert ("medical", 1, 1) in counted
+    assert "not_checked" not in {code for code, *_ in counted}  # the AI had no reason to read these yet
+
+
+def test_a_check_that_did_not_run_is_a_failure_of_its_own(world, claude):
+    claude.failures["check"] = ["timeout"]
+    item = item_id(world, "r-praise-1")
+    act(sign_in("csm"), item, "edit", payload=OURS)
+    admin = sign_in("admin")
+    act(admin, item, "accept_unchecked", version=2, reason="I read it")
+    page = admin.get("/api/v1/feedback").json()
+    assert page["failures"] == [{"code": "not_checked", "drafts": 0, "edits": 1}]
+    assert page["accepted_unchecked"] == 1
+
+
+def test_escalations_say_how_they_ended(world):
+    csm, admin = sign_in("csm"), sign_in("admin")
+    opened = {"opened": 1, "waiting": 1, "approved": 0, "rejected": 0, "closed": 0, "average_hours": None}
+    assert csm.get("/api/v1/feedback").json()["escalations"] == opened  # the nail in the roll
+    for key in ("r-praise-1", "r-praise-2", "r-empty"):
+        act(csm, item_id(world, key), "escalate", reason="Please look")
+    act(admin, item_id(world, "r-nail"), "approve")
+    act(admin, item_id(world, "r-praise-1"), "reject", reason="Call them instead")
+    with rewriting_history(world) as session:
+        for key, hours in (("r-nail", 1), ("r-praise-1", 4)):
+            item = session.scalar(select(WorkItem.id).filter_by(subject_key=key))
+            ended = select(func.max(WorkItemEvent.created_at)).filter_by(work_item_id=item).scalar_subquery()
+            session.execute(
+                update(WorkItemEvent)
+                .where(WorkItemEvent.work_item_id == item, WorkItemEvent.action.in_(["created", "escalate"]))
+                .values(created_at=ended - timedelta(hours=hours))
+            )
+        session.execute(
+            update(WorkItem).where(WorkItem.subject_key == "r-empty").values(status=WorkItemStatus.SUPERSEDED)
+        )
+    ended = csm.get("/api/v1/feedback").json()["escalations"]
+    assert ended == {"opened": 4, "waiting": 1, "approved": 1, "rejected": 1, "closed": 1, "average_hours": 2.5}
 
 
 def test_feedback_keeps_the_ai_text_beside_the_approved_one(decided, world):

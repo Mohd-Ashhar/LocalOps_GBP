@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 
 import { PeopleAndDrafts } from "@/components/feedback";
-import { Download, Section, TableBox, Tabs } from "@/components/parts";
+import { Download, Figures, Section, TableBox, Tabs } from "@/components/parts";
 import { Button, Empty, Failed, Loading, PageHead, StatusTag } from "@/components/ui";
 import { api, query, type Run, type Schemas } from "@/lib/api";
 import { capital, count, plain, showCost, showDate, showSeconds, showShare, showTime } from "@/lib/format";
@@ -380,16 +380,7 @@ function CostFigures({ usage }: { usage: Schemas["Usage"] }) {
     ["Texts written again after a check", showShare(total.rewritten)],
     ["Average answer time", `${showSeconds(total.average_ms / 1000)}. 95% within ${showSeconds(total.slow_ms / 1000)}`],
   ];
-  return (
-    <dl className="panel mb-6 grid gap-x-10 gap-y-3 sm:grid-cols-2 xl:grid-cols-3">
-      {figures.map(([name, value]) => (
-        <div key={name}>
-          <dt className="text-quiet">{name}</dt>
-          <dd className="font-semibold">{value}</dd>
-        </div>
-      ))}
-    </dl>
-  );
+  return <Figures of={figures} />;
 }
 
 const number = new Intl.NumberFormat("en-IN");

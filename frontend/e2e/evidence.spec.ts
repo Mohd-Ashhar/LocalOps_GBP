@@ -48,6 +48,9 @@ test("the AI's words stay beside what a person wrote, and count in the figures",
   const draft = people.getByRole("listitem").filter({ hasText: `Written by AI${written}` });
   await expect(draft).toContainText(`Written by AI${written}`);
   await expect(draft).toContainText(`Approved text${written} See you soon.`);
+  await expect(people.getByText("Drafts written by AI")).toBeVisible();
+  // This test and the one before it changed their texts, so not every approval was of an unchanged draft.
+  await expect(people.getByText("Approved without a change").locator("..")).not.toContainText("100%");
 
   await go(page, "Today");
   await expect(card(page, "Latest decisions").getByRole("listitem").first()).toContainText(/Lakeside.*: Test csm approved it/);
