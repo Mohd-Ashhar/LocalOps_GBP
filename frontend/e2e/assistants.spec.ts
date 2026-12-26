@@ -1,36 +1,13 @@
 import { expect, test, type APIRequestContext } from "@playwright/test";
 
+import { callTool } from "../demo/mcp.mjs";
 import { card, go, signIn } from "./helpers";
 
 type Answer = { isError?: boolean; structuredContent?: Record<string, unknown>; content: { text: string }[] };
 
-/** Uses a tool of the MCP server, as an assistant would. */
 async function use(request: APIRequestContext, token: string, name: string, given: Record<string, unknown> = {}) {
-  const version = "2026-07-28";
-  const answer = await request.post("http://127.0.0.1:8112/mcp", {
-    headers: {
-      Authorization: `Bearer ${token}`,
-      Accept: "application/json, text/event-stream",
-      "MCP-Protocol-Version": version,
-      "Mcp-Method": "tools/call",
-      "Mcp-Name": name,
-    },
-    data: {
-      jsonrpc: "2.0",
-      id: 1,
-      method: "tools/call",
-      params: {
-        name,
-        arguments: given,
-        _meta: {
-          "io.modelcontextprotocol/protocolVersion": version,
-          "io.modelcontextprotocol/clientInfo": { name: "browser-test", version: "1" },
-          "io.modelcontextprotocol/clientCapabilities": {},
-        },
-      },
-    },
-  });
-  return { status: answer.status(), result: answer.ok() ? ((await answer.json()).result as Answer) : null };
+  const { status, result } = await callTool(request, "http://127.0.0.1:8112/mcp", token, name, given);
+  return { status, result: result as Answer | null };
 }
 
 test("an assistant drafts and asks, and the person decides", async ({ page, request, context }) => {
