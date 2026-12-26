@@ -16,6 +16,7 @@ os.environ["DATABASE_URL"] = f"postgresql+psycopg://localops:localops@{SERVER}/{
 os.environ["ANTHROPIC_API_KEY"] = ""
 os.environ["SOURCE_DATABASE_URL"] = ""
 os.environ["GOOGLE_MODE"] = "off"
+os.environ["ALERT_TO"] = os.environ["RESEND_API_KEY"] = ""  # no test sends an email
 for name in ("CLIENT_ID", "CLIENT_SECRET", "TOKEN_KEY"):
     os.environ[f"GOOGLE_{name}"] = ""
 

@@ -826,6 +826,17 @@ export interface components {
             /** Question */
             question: string;
         };
+        /** AlertsOut */
+        AlertsOut: {
+            /** To */
+            to: string[];
+            /** Last Sent At */
+            last_sent_at: string | null;
+            /** Waiting */
+            waiting: number;
+            /** Problem */
+            problem: string | null;
+        };
         /** AssistantUsage */
         AssistantUsage: {
             /** Rows */
@@ -2138,6 +2149,7 @@ export interface components {
         SettingsOut: {
             /** Ai Configured */
             ai_configured: boolean;
+            alerts: components["schemas"]["AlertsOut"];
             /** Users */
             users: components["schemas"]["UserOut"][];
             /** Config */

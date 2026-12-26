@@ -43,6 +43,10 @@ class Settings(BaseSettings):
     google_mock_url: str = "http://127.0.0.1:8200"
     google_mock_browser_url: str = "http://127.0.0.1:8200"  # the same server, as the browser reaches it
 
+    alert_to: str = ""  # who gets an email about serious items, separated by commas. Empty: alerts are off
+    alert_from: str = "LocalOps <onboarding@resend.dev>"  # Resend's test sender, which only reaches its account owner
+    resend_api_key: SecretStr | None = None
+
     @model_validator(mode="after")
     def _https_needs_a_secure_cookie(self) -> Self:
         if not self.cookie_secure and any(origin.startswith("https:") for origin in self.allowed_origins):

@@ -12,7 +12,7 @@ The source database is separate. LocalOps opens it with `default_transaction_rea
 | Reviews | `review_analyses`, `analysis_cache`, `location_summaries` |
 | Content | `offer_specs`, `planned_posts`, `post_exclusions` |
 | Questions for clients | `advisories` |
-| Approval | `work_items`, `work_item_versions`, `work_item_events`, `publish_jobs`, `publish_attempts` |
+| Approval | `work_items`, `work_item_versions`, `work_item_events`, `publish_jobs`, `publish_attempts`, `escalation_alerts` |
 | Google | `google_sign_ins`, `google_connections`, `google_locations`, `google_metrics`, `google_calls` |
 | AI assistants | `access_tokens`, `confirmations`, `tool_calls` |
 | Runs and AI | `workflow_runs`, `workflow_steps`, `llm_calls` |
@@ -60,5 +60,7 @@ erDiagram
 | `0010` | The publishing queue, its record of every step, and the states of an item while it is published |
 | `0011` | Performance figures |
 | `0012` | Access tokens, confirmations and the record of assistant calls |
+| `0013` | The serious fault that limits a listing score |
+| `0014` | Email alerts |
 
 They only add tables, columns and allowed values. Existing rows keep their content, and existing publish records count as simulated.

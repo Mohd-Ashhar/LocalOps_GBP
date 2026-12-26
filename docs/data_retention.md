@@ -22,6 +22,8 @@ What LocalOps keeps, for how long, and how to remove it. **Only content read fro
 | Practice labels and results | the `eval` schema | Review text, without names | As long as the evaluation is used |
 | Backups | Where you store them | Everything above | 30 days |
 
+Email alerts go through Resend. They hold the client, the location, the star rating, the kind of problem and a link, but no review and no reviewer's name.
+
 Review text is also sent to Anthropic for the clients with AI switched on. How long Anthropic keeps it depends on the agreement with them, so check that agreement.
 
 ## Google content

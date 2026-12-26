@@ -11,7 +11,7 @@ from typing import Any
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
-from localops import clock, logs
+from localops import alerts, clock, logs
 from localops.approvals.checks import POSTS, check_in_full, check_with_code, clean_payload, is_outdated
 from localops.approvals.publisher import build_request
 from localops.approvals.queue import current_version
@@ -227,6 +227,8 @@ def act(
     elif rule.target:
         item.status = rule.target
     _record(session, item, user, action, before, version_before, reason)
+    if action == "escalate":
+        alerts.about(session, item.client_id, [item.id])
 
 
 def check_possible(session: Session, item: WorkItem, user: User, action: str, version_no: int) -> None:

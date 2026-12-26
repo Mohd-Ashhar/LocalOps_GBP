@@ -779,8 +779,16 @@ class UserOut(Out):
     open_tokens: int
 
 
+class AlertsOut(Out):
+    to: list[str]
+    last_sent_at: datetime | None
+    waiting: int
+    problem: str | None  # why the latest email was not sent
+
+
 class SettingsOut(Out):
     ai_configured: bool
+    alerts: AlertsOut
     users: list[UserOut]
     config: dict[str, Any]
 

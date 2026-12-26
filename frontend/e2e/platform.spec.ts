@@ -84,4 +84,6 @@ test("admin screens stay hidden from a CSM", async ({ page }) => {
   await expect(page.getByText("Test viewer")).toBeVisible();
   await go(page, "AI quality");
   await expect(page.getByLabel("Evaluation")).toBeVisible();
+  await go(page, "Settings");
+  await expect(page.getByText("Sent to team@example.test")).toBeVisible();
 });

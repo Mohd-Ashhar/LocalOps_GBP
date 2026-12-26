@@ -2333,6 +2333,52 @@
     ],
     "title": "AdvisoryOut"
    },
+   "AlertsOut": {
+    "properties": {
+     "to": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "To"
+     },
+     "last_sent_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Last Sent At"
+     },
+     "waiting": {
+      "type": "integer",
+      "title": "Waiting"
+     },
+     "problem": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Problem"
+     }
+    },
+    "type": "object",
+    "required": [
+     "to",
+     "last_sent_at",
+     "waiting",
+     "problem"
+    ],
+    "title": "AlertsOut"
+   },
    "AssistantUsage": {
     "properties": {
      "rows": {
@@ -6018,6 +6064,9 @@
       "type": "boolean",
       "title": "Ai Configured"
      },
+     "alerts": {
+      "$ref": "#/components/schemas/AlertsOut"
+     },
      "users": {
       "items": {
        "$ref": "#/components/schemas/UserOut"
@@ -6034,6 +6083,7 @@
     "type": "object",
     "required": [
      "ai_configured",
+     "alerts",
      "users",
      "config"
     ],

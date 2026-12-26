@@ -9,12 +9,14 @@ from fastapi import APIRouter, Query, Request, Response
 from sqlalchemy import and_, func, select
 from sqlalchemy.orm import Session, aliased
 
+from localops import alerts
 from localops.api import tokens
 from localops.api.access import Access, Admin, Db, Editor, Scope
 from localops.api.accounts import open_sessions
 from localops.api.audit import record
 from localops.api.errors import ApiError, not_found
 from localops.api.schemas import (
+    AlertsOut,
     ChangedPrediction,
     EvaluationDetail,
     EvaluationOut,
@@ -28,9 +30,18 @@ from localops.api.schemas import (
     SystemStatus,
     UserOut,
 )
-from localops.db.models import EvalResult, EvalRun, LlmCall, User, UserClient, WorkflowRun, WorkflowStep
+from localops.db.models import (
+    EscalationAlert,
+    EvalResult,
+    EvalRun,
+    LlmCall,
+    User,
+    UserClient,
+    WorkflowRun,
+    WorkflowStep,
+)
 from localops.domain.contracts import CONTRACTS
-from localops.domain.enums import Decision, Part, StepStatus
+from localops.domain.enums import AlertState, Decision, Part, StepStatus
 from localops.evaluation.metrics import Scored, classification_metrics
 from localops.exports import build_exports
 from localops.settings import load_config
@@ -237,8 +248,16 @@ def settings(session: Db, access: Admin) -> SettingsOut:
     users = session.scalars(select(User).order_by(User.role, User.name))
     sessions, assistants = open_sessions(session), tokens.count_open(session)
     names = ("models", "scoring", "matching", "review_policy", "brands", "content", "evaluation")
+    latest = select(EscalationAlert.problem).order_by(EscalationAlert.created_at.desc()).limit(1)
+    waiting = select(func.count()).where(EscalationAlert.state == AlertState.WAITING)
     return SettingsOut(
         ai_configured=ai_is_ready(),
+        alerts=AlertsOut(
+            to=alerts.recipients(),
+            last_sent_at=session.scalar(select(func.max(EscalationAlert.sent_at))),
+            waiting=session.scalar(waiting) or 0,
+            problem=session.scalar(latest),
+        ),
         users=[
             UserOut(
                 id=user.id,

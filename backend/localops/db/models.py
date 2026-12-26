@@ -27,6 +27,7 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 from localops.domain.enums import (
+    AlertState,
     CheckState,
     ConfirmationState,
     ConnectionState,
@@ -758,6 +759,28 @@ class Confirmation(Base):
     created_at: Mapped[datetime] = created()
     expires_at: Mapped[datetime]
     decided_at: Mapped[datetime | None]
+
+
+class EscalationAlert(Base):
+    """One email to the team. It keeps IDs only, never a review."""
+
+    __tablename__ = "escalation_alerts"
+    __table_args__ = (
+        one_of("state", AlertState),
+        CheckConstraint("(state = 'waiting') = (next_try_at IS NOT NULL)", name="only_waiting_is_tried"),
+        Index("ix_escalation_alerts_due", "next_try_at", postgresql_where=text("next_try_at IS NOT NULL")),
+    )
+
+    id: Mapped[uuid.UUID] = uuid_pk()  # also names the email at Resend, so it is never sent twice
+    client_id: Mapped[str] = mapped_column(ForeignKey("clients.client_id"))
+    run_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("workflow_runs.id"))  # None: a person escalated it
+    item_ids: Mapped[list[str]]
+    state: Mapped[str] = mapped_column(default=AlertState.WAITING, server_default=text("'waiting'"))
+    tries: Mapped[int] = mapped_column(default=0, server_default=text("0"))
+    next_try_at: Mapped[datetime | None]
+    problem: Mapped[str | None]
+    created_at: Mapped[datetime] = created()
+    sent_at: Mapped[datetime | None]
 
 
 class PublishJob(Base):

@@ -179,7 +179,8 @@ def seed_users():
 
 @app.command()
 def worker():
-    """Run queued work: runs started from the web app, and approved replies and posts on their way to Google."""
+    """Run queued work: runs started from the web app, approved texts on their way to Google, and email alerts."""
+    from localops import alerts
     from localops.google import publish
     from localops.llm.gateway import AnthropicTransport
     from localops.settings import get_settings
@@ -187,7 +188,21 @@ def worker():
 
     if get_settings().google_mode != "off":
         Thread(target=publish.work_forever, name="publisher", daemon=True).start()
+    if alerts.recipients():
+        Thread(target=alerts.work_forever, name="alerts", daemon=True).start()
     work_forever(AnthropicTransport() if ai_is_ready() else None)
+
+
+@app.command()
+def test_alert():
+    """Send one test email to the addresses in ALERT_TO."""
+    from localops import alerts
+
+    try:
+        to = alerts.send_test()
+    except alerts.NotSent as problem:
+        raise _stop(str(problem)) from None
+    typer.echo(f"Sent to {', '.join(to)}")
 
 
 @app.command()
@@ -199,8 +214,8 @@ def mcp(
     """Let an AI assistant such as Claude work with LocalOps, within the rights of an access token."""
     from localops.settings import get_settings
 
-    for name in ("GOOGLE_CLIENT_SECRET", "GOOGLE_TOKEN_KEY"):
-        os.environ[name] = ""  # only the worker and the web app talk to Google, so this program must not be able to
+    for name in ("GOOGLE_CLIENT_SECRET", "GOOGLE_TOKEN_KEY", "RESEND_API_KEY"):
+        os.environ[name] = ""  # this program talks to neither Google nor Resend, so it must not be able to
     get_settings.cache_clear()
     from localops.mcp import server
 

@@ -16,6 +16,7 @@ PASSWORD = "browser-test-only"  # noqa: S105  (this database exists only while t
 os.environ["DATABASE_URL"] = f"postgresql+psycopg://localops:localops@{SERVER}/{NAME}"
 os.environ["ANTHROPIC_API_KEY"] = "not-a-real-key"
 os.environ["SOURCE_DATABASE_URL"] = ""
+os.environ["ALERT_TO"], os.environ["RESEND_API_KEY"] = "team@example.test", ""  # shown, and nothing here sends it
 os.environ["ALLOWED_ORIGINS"] = '["http://localhost:3100"]'
 GOOGLE_PORT = PORT + 1
 os.environ["GOOGLE_MODE"] = "mock"

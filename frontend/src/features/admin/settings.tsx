@@ -6,7 +6,7 @@ import { useState } from "react";
 import { PageHeader } from "@/components/page-header";
 import { Badge, ErrorState, Section, SegmentedControl, Skeleton, TableBox } from "@/components/ui";
 import { api, type Schemas } from "@/lib/api";
-import { plain } from "@/lib/format";
+import { count, plain, showTime } from "@/lib/format";
 import { useSession } from "@/lib/session";
 
 import { ReviewPolicy, RuleTables } from "./rules";
@@ -81,6 +81,8 @@ export function SettingsPage() {
         </TableBox>
       </Section>
 
+      <Alerts alerts={data.alerts} />
+
       <Section title="Rules" about="Changing one is a change to its file, and it applies from the next run.">
         <div className="grid gap-2">
           {RULES.map(({ name, label, about }) => (
@@ -89,6 +91,32 @@ export function SettingsPage() {
         </div>
       </Section>
     </>
+  );
+}
+
+function Alerts({ alerts }: { alerts: Schemas["AlertsOut"] }) {
+  const on = alerts.to.length > 0;
+  const facts = [
+    alerts.last_sent_at ? `The last email went out on ${showTime(alerts.last_sent_at)}.` : "No email has been sent yet.",
+    alerts.waiting ? `${count(alerts.waiting, "email")} waiting to be sent.` : "",
+  ];
+  return (
+    <Section
+      title="Email alerts"
+      about="An email when a review or a text is escalated. It names the client, the location and the kind of problem, never the review."
+      aside={
+        <Badge tone={!on || alerts.problem ? "warning" : "success"} icon={!on || alerts.problem ? "alert" : "check"}>
+          {!on ? "Off, because ALERT_TO is empty" : alerts.problem ? "The latest email was not sent" : "On"}
+        </Badge>
+      }
+    >
+      {on && (
+        <p>
+          Sent to {alerts.to.join(", ")}. {facts.filter(Boolean).join(" ")}
+        </p>
+      )}
+      {on && alerts.problem && <p className="mt-1 text-danger">{alerts.problem}</p>}
+    </Section>
   );
 }
 

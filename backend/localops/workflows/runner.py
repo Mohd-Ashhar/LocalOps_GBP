@@ -15,7 +15,7 @@ from typing import Any
 from sqlalchemy import any_, func, or_, select, update
 from sqlalchemy.orm import Session
 
-from localops import clock, logs
+from localops import alerts, clock, logs
 from localops.db.models import GoogleConnection, GoogleLocation, LlmCall, WorkflowRun, WorkflowStep
 from localops.db.session import session_scope
 from localops.domain.enums import ConnectionState, Mapping, Part, RunStatus, StepStatus
@@ -349,6 +349,7 @@ def _end(mine: Claim, error: str | None) -> RunStatus:
         else:
             status = RunStatus.PARTIAL if counts.get(StepStatus.SUCCEEDED) else RunStatus.FAILED
         _close(session, run, status)
+        alerts.after_run(session, run)
         spent = session.scalar(select(func.sum(LlmCall.estimated_cost_usd)).where(LlmCall.run_id == run.id))
         level = logging.INFO if status == RunStatus.SUCCEEDED else logging.WARNING
         took = round(1000 * (run.finished_at - run.started_at).total_seconds())

@@ -9,6 +9,7 @@ x-backend: &backend
     ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
     GOOGLE_MODE: ${GOOGLE_MODE:-off}
     WEB_URL: ${WEB_URL:-http://localhost:3000}
+    ALERT_TO: ${ALERT_TO:-}
 # Only the API and the worker get these. The MCP server, which AI assistants talk to, never sees them.
 x-google: &google
   GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
@@ -50,7 +51,11 @@ services:
 
   worker:
     <<: *backend
-    environment: { <<: [*app, *google] }
+    environment:
+      <<: [*app, *google]
+      # Only the worker sends emails.
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      ALERT_FROM: "${ALERT_FROM:-LocalOps <onboarding@resend.dev>}"
     command: ["localops", "worker"]
     depends_on: { migrate: { condition: service_completed_successfully } }
 

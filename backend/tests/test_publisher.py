@@ -104,7 +104,8 @@ def test_unreadable_hours_are_rejected(text):
 
 
 def test_only_one_module_can_reach_google():
-    """The AI gateway uses Anthropic's library, and google/client.py calls Google. Nothing else uses the network.
+    """The AI gateway uses Anthropic's library, google/client.py calls Google and alerts.py sends emails with Resend.
+    Nothing else uses the network.
 
     mcp/bridge.py uses the same library, but only to call our own API inside its process."""
     root = Path(localops.__file__).parent
@@ -112,7 +113,10 @@ def test_only_one_module_can_reach_google():
         r"^\s*(?:import|from)\s+(?:requests|httpx|urllib\.request|aiohttp|googleapiclient|google)\b", re.M
     )
     users = {str(path.relative_to(root)) for path in root.rglob("*.py") if network.search(path.read_text())}
-    assert users == {"google/client.py", "mcp/bridge.py"}
+    assert users == {"google/client.py", "mcp/bridge.py", "alerts.py"}
+    sender = (root / "alerts.py").read_text()
+    assert re.findall(r"http\.(\w+)\((\w+)", sender) == [("post", "URL")]
+    assert re.findall(r"https?://\S+", sender) == ['https://api.resend.com/emails"']
     bridge = (root / "mcp" / "bridge.py").read_text()
     assert bridge.count("httpx.") == 2 and "httpx.AsyncClient(transport=inside" in bridge
 

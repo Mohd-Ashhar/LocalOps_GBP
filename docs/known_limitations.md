@@ -66,7 +66,9 @@ LocalOps must not go live for a real client before these are done.
 Besides the blockers above:
 
 - Adding people in the web app.
-- Alerts by email or chat. Problems show on the Overview and Workflow runs pages, and in the logs.
+- Alerts about failed runs, and alerts by chat. Only escalations send an email. Other problems show on the Overview and Workflow runs pages, and in the logs.
+- Separate recipients for each client. Everyone in `ALERT_TO` hears about every client.
+- Knowing whether an alert was read or bounced. LocalOps only knows that Resend took it.
 - A place that collects the logs. They stay with Docker, which removes them together with the container.
 
 ## What the screens cannot show

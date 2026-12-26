@@ -56,6 +56,13 @@
 | Publishing for imported clients | **Simulated.** No request leaves the system |
 | Publishing replies and posts to Google, with a last check, retries and no double sending | Tested against a mock. Real use needs approval from Google and from each client. See [Google Business Profile](google_business_profile.md) |
 
+## Alerts
+
+| Feature | Status |
+|---|---|
+| Email to the team when something is escalated, with retries and no double sending | Tested against a scripted Resend, and tried once with the real one and its test inbox |
+| Alerts by chat, or to the client's own contact | Not built |
+
 ## Google connection
 
 | Feature | Status |
@@ -91,7 +98,7 @@
 | Checks on GitHub for every push | Tested |
 | Backup and restore | Implemented, by hand |
 | Removing a client's data | Implemented, as [a script](data_retention.md#removing-a-client) |
-| Automatic deletion of other old data, alerts, password reset by email | Not built |
+| Automatic deletion of other old data, password reset by email | Not built |
 | Single sign-on | Not built. Needs approval from Passionfruit's IT |
 | Sending review text to Anthropic for real clients | Needs approval from each client |
 

@@ -238,6 +238,15 @@ class PublishState(StrEnum):
     WITHDRAWN = "withdrawn"  # a person stopped it in time
 
 
+class AlertState(StrEnum):
+    """Where an email about something serious stands."""
+
+    WAITING = "waiting"
+    SENT = "sent"  # Resend took it
+    NOT_NEEDED = "not_needed"  # a person had decided everything before it was sent
+    FAILED = "failed"  # it was given up
+
+
 class RunStatus(StrEnum):
     QUEUED = "queued"
     RUNNING = "running"

@@ -11,7 +11,7 @@ docker compose up -d --build
 | `db` | PostgreSQL 17 | 127.0.0.1:55432 |
 | `migrate` | Updates the tables, then stops | |
 | `api` | FastAPI | Only from the web app |
-| `worker` | Does the runs, publishes to Google, reads from Google once a day, and deletes old Google content | |
+| `worker` | Does the runs, publishes to Google, reads from Google once a day, deletes old Google content, and sends email alerts | |
 | `mcp` | For AI assistants on this machine | http://127.0.0.1:8100/mcp |
 | `web` | Next.js | http://localhost:3000 |
 
@@ -19,7 +19,7 @@ Ingest runs on your own machine with `uv run localops ingest`, because the sourc
 
 **Before an update, back up the database** with the command [below](#when-something-goes-wrong). `migrate` then updates the tables.
 
-After you add or change `ANTHROPIC_API_KEY` or a `GOOGLE_` setting, run `docker compose up -d` again so the containers receive it.
+After you add or change `ANTHROPIC_API_KEY`, `RESEND_API_KEY`, or an `ALERT_` or `GOOGLE_` setting, run `docker compose up -d` again so the containers receive it.
 
 ## Somewhere else
 
@@ -36,7 +36,9 @@ The two images need a PostgreSQL 17 database and these settings:
 | `SESSION_HOURS`, `SESSION_IDLE_MINUTES` | API. How long a session lasts, 12 hours, and how long it may be left alone, 120 minutes |
 | `GOOGLE_MODE` | API, worker and MCP server. `off`, `mock` or `live` |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_TOKEN_KEY`, `GOOGLE_REDIRECT_URL` | API and worker only. See [Google Business Profile](google_business_profile.md#set-it-up-for-real) |
-| `WEB_URL` | API and MCP server. Where people open LocalOps, for the links that an assistant shows |
+| `ALERT_TO` | API, worker and MCP server. Who gets [email alerts](#email-alerts), separated by commas. Empty means off |
+| `RESEND_API_KEY`, `ALERT_FROM` | Worker only. The key, and the sender on a domain that is verified at Resend |
+| `WEB_URL` | API, worker and MCP server. Where people open LocalOps, for the links in alerts and those that an assistant shows |
 | `MCP_URL` | API. The address of the MCP server, shown with a new access token |
 | `MCP_HOSTS` | MCP server. The host names it answers to, as a JSON list. Only this machine unless you set it |
 | `API_DOCS=true` | API. Shows a description of the API at `/api/v1/docs`. Off unless you set it |
@@ -44,6 +46,18 @@ The two images need a PostgreSQL 17 database and these settings:
 Run `alembic upgrade head` before starting a new version. Keep the API private and expose only the web app. Read [Security](security.md#before-real-use) first.
 
 One worker is enough for this volume. More can run side by side, because each run is claimed by one worker.
+
+## Email alerts
+
+LocalOps sends an email when a review or a text is escalated, by a run or by a person. A run sends one email for everything it found. [Resend](https://resend.com) delivers it.
+
+1. Set `ALERT_TO` and `RESEND_API_KEY` in `.env`.
+2. Run `uv run localops test-alert`. It sends one test email, or says why it cannot.
+3. Run `docker compose up -d`.
+
+**Without a verified domain, Resend only delivers to the address that owns the Resend account.** To reach a team, verify a domain there and set `ALERT_FROM` to an address on it.
+
+Everyone in `ALERT_TO` hears about every client. The contacts in the client records are never written to. An email that fails is tried again for about 13 hours. The Settings page shows whether the latest one went out.
 
 ## Without Docker for the app
 
@@ -83,6 +97,7 @@ docker compose logs --no-log-prefix api worker | grep '"state": "not_checked"'  
 | `google_connected`, `google_disconnected`, `google_reconnect_needed` | A connection changed |
 | `publishing` | A step of a publication, with its result |
 | `google_content_deleted` | Old Google content was removed |
+| `alert` | An email alert was sent, failed, or was not needed any more |
 | `tool_call`, `tool_call_refused` | An AI assistant used a tool, or was over its limit |
 
 Docker keeps the logs until the container is replaced. For real use, send them to a place that keeps them and warns someone about errors.
@@ -102,6 +117,7 @@ Docker keeps the logs until the container is replaced. For real use, send them t
 | "Google no longer accepts this connection" | An admin presses "Connect again". It happens when someone removed the access at Google, and every 7 days while the Google app is in "Testing" |
 | "Google has not approved this Google Cloud project" | [Apply for access](google_business_profile.md#set-it-up-for-real) |
 | An item is "Not published" | The item says why. If it is unclear whether Google has it, look at the profile first |
+| No email alert arrives | Look at Email alerts on the Settings page, then run `uv run localops test-alert` |
 | An assistant gets 401 | Its token ended. Create a new one under your name in the web app |
 | A browser test says the browser is missing | `npx playwright install chromium` |
 
