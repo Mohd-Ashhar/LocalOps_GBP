@@ -1,8 +1,9 @@
 "use client";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 
+import { ListPanel, ListRow } from "@/components/split";
 import { CheckWarning, LaneBadge, StateBadge } from "@/components/status";
 import { Badge, Banner, Button, ConfirmDialog, ErrorState } from "@/components/ui";
 import { api, type ItemSummary, type Schemas } from "@/lib/api";
@@ -43,21 +44,23 @@ export function Queue({
       return next;
     });
   return (
-    <section
-      aria-label="Queue"
-      className="flex flex-col overflow-hidden rounded-lg border border-line bg-surface xl:max-h-[calc(100dvh-2rem)]"
+    <ListPanel
+      label="Queue"
+      bottom={children}
+      top={
+        canApprove &&
+        (simple.length > 0 || waiting) && (
+          <Together
+            simple={simple}
+            chosen={chosen}
+            rest={waiting ? items.filter((item) => !item.bulk_ok) : []}
+            partial={total > items.length}
+            onAll={(on) => setTicked(new Set(on ? simple.map((item) => item.id) : []))}
+            onDone={() => setTicked(new Set())}
+          />
+        )
+      }
     >
-      {canApprove && (simple.length > 0 || waiting) && (
-        <Together
-          simple={simple}
-          chosen={chosen}
-          rest={waiting ? items.filter((item) => !item.bulk_ok) : []}
-          partial={total > items.length}
-          onAll={(on) => setTicked(new Set(on ? simple.map((item) => item.id) : []))}
-          onDone={() => setTicked(new Set())}
-        />
-      )}
-      <ul className="relative min-h-0 flex-1 divide-y divide-line overflow-y-auto">
         {items.map((item) => (
           <Row
             key={item.id}
@@ -70,9 +73,7 @@ export function Queue({
             onTick={(on) => tick(item.id, on)}
           />
         ))}
-      </ul>
-      <div className="border-t border-line px-3 py-2">{children}</div>
-    </section>
+    </ListPanel>
   );
 }
 
@@ -196,47 +197,39 @@ function Row({
   onOpen: () => void;
   onTick: (on: boolean) => void;
 }) {
-  const row = useRef<HTMLLIElement>(null);
-  useEffect(() => {
-    // Only inside the list: the page itself stays where it is.
-    const list = row.current?.parentElement;
-    if (!open || !row.current || !list) return;
-    const { offsetTop, offsetHeight } = row.current;
-    if (offsetTop < list.scrollTop) list.scrollTop = offsetTop;
-    else if (offsetTop + offsetHeight > list.scrollTop + list.clientHeight) list.scrollTop = offsetTop + offsetHeight - list.clientHeight;
-  }, [open]);
   const said = item.status === "ESCALATED" && item.lane === "escalate_now"; // the lane says it already
   return (
-    <li
-      ref={row}
-      className={`flex gap-2.5 px-3 py-2.5 transition-colors ${open ? "bg-accent-soft shadow-[inset_2px_0_0_var(--color-accent)]" : "hover:bg-page"}`}
+    <ListRow
+      id={item.id}
+      open={open}
+      onOpen={onOpen}
+      before={
+        canTick && (
+          <span className="w-4 shrink-0 pt-0.5">
+            {item.bulk_ok && (
+              <input
+                type="checkbox"
+                aria-label={`Select ${item.title}`}
+                checked={ticked}
+                onChange={(event) => onTick(event.target.checked)}
+              />
+            )}
+          </span>
+        )
+      }
     >
-      {canTick && (
-        <span className="w-4 shrink-0 pt-0.5">
-          {item.bulk_ok && (
-            <input
-              type="checkbox"
-              aria-label={`Select ${item.title}`}
-              checked={ticked}
-              onChange={(event) => onTick(event.target.checked)}
-            />
-          )}
-        </span>
-      )}
-      <button type="button" onClick={onOpen} aria-current={open || undefined} className="min-w-0 flex-1 text-left">
-        <span className="block font-semibold">{item.title}</span>
-        <span className="block truncate text-meta text-muted">
-          {TYPES[item.type]}
-          {client && `, ${client}`}
-        </span>
-        <span className="mt-1 line-clamp-2">{item.preview || "No draft yet"}</span>
-        <span className="mt-1.5 flex flex-wrap gap-1.5">
-          <LaneBadge lane={item.lane} />
-          {item.status !== "PENDING_REVIEW" && !said && <StateBadge of={item} />}
-          <CheckWarning of={item} />
-          {item.due && <Badge icon="calendar">{showWeekday(item.due)}</Badge>}
-        </span>
-      </button>
-    </li>
+      <span className="block font-semibold">{item.title}</span>
+      <span className="block truncate text-meta text-muted">
+        {TYPES[item.type]}
+        {client && `, ${client}`}
+      </span>
+      <span className="mt-1 line-clamp-2">{item.preview || "No draft yet"}</span>
+      <span className="mt-1.5 flex flex-wrap gap-1.5">
+        <LaneBadge lane={item.lane} />
+        {item.status !== "PENDING_REVIEW" && !said && <StateBadge of={item} />}
+        <CheckWarning of={item} />
+        {item.due && <Badge icon="calendar">{showWeekday(item.due)}</Badge>}
+      </span>
+    </ListRow>
   );
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 
 import { ApiError } from "@/lib/api";
 
@@ -139,10 +139,20 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     },
     [drop],
   );
+  // A modal drawer lies above everything on the page, so the message has to join it in the browser's top layer.
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (box.current?.matches(":popover-open")) box.current.hidePopover();
+    if (messages.length) box.current?.showPopover();
+  }, [messages]);
   return (
     <ToastContext value={show}>
       {children}
-      <div className="pointer-events-none fixed inset-x-4 bottom-20 z-40 flex justify-center">
+      <div
+        ref={box}
+        popover="manual"
+        className="pointer-events-none fixed inset-x-4 top-auto bottom-20 m-0 w-auto justify-center overflow-visible border-0 bg-transparent p-0 open:flex"
+      >
         {messages.map(({ id, tone, text }) => (
           <div
             key={id}

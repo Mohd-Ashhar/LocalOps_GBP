@@ -8,10 +8,11 @@ const card = (page: Page, name: string | RegExp) => page.getByRole("region", { n
 test("a review shows what decided it, and the panel works by keyboard", async ({ page }) => {
   await signIn(page);
   await go(page, "Reviews");
-  const open = page.getByRole("row", { name: /nail/ }).getByRole("button", { name: "See the evidence" });
+  const open = card(page, "Inbox").getByRole("button", { name: /nail/ });
   await open.focus();
   await page.keyboard.press("Enter");
-  const panel = page.getByRole("dialog");
+  const panel = page.getByRole("article");
+  await panel.getByText("How this was decided").click();
   await expect(panel.locator("mark").first()).toContainText("nail");
   await expect(panel.getByText("High risk")).toBeVisible();
   await expect(panel.getByText("A strong sign: the AI cannot lower it.")).toBeVisible();
@@ -25,7 +26,7 @@ test("a review shows what decided it, and the panel works by keyboard", async ({
 test("a review that already has a reply can be explained too", async ({ page }) => {
   await signIn(page);
   await page.goto("/reviews?replied=true&review=r-done");
-  const panel = page.getByRole("dialog");
+  const panel = page.getByRole("article");
   await expect(panel.getByText("The client had already replied.")).toBeVisible();
   await expect(panel.getByText("Low risk")).toBeVisible();
 });
@@ -114,8 +115,8 @@ test("every screen fits on a phone, and none of them breaks", async ({ page }) =
   page.on("pageerror", (error) => errors.push(`${page.url()}: ${error.message}`));
   await page.setViewportSize({ width: 390, height: 844 });
   await signIn(page, "admin");
-  const screens = ["", "approvals", "listings", "reviews?review=", "reviews?review=r-nail", "content", "clients", "clients?client=T1", "runs"];
-  const more = ["performance?client=T1", "reports", "usage", "team-activity", "google?client=DEMO", "assistants", "team", "evaluation", "settings"];
+  const screens = ["", "approvals", "listings", "reviews?review=", "reviews?review=r-nail", "content", "clients", "clients?client=T1", "locations", "clients/T1/locations", "clients/T1/listings", "clients/T1/reviews", "clients/T1/content", "clients/T1/locations/T1-01", "content?show=weeks", "runs"];
+  const more = ["performance", "performance?client=T1", "reports", "usage", "team-activity", "google", "google?client=DEMO", "assistants", "team", "evaluation", "settings"];
   for (const screen of [...screens, ...more, "account"]) {
     await page.goto(`/${screen}`);
     await expect(page.getByRole("main").getByRole("heading").first()).toBeVisible();

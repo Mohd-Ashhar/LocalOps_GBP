@@ -7,6 +7,7 @@ import { EmptyState, ErrorState, Section, Skeleton, TableBox } from "@/component
 import type { Weekly } from "@/features/clients/ratings";
 import { query, type Schemas } from "@/lib/api";
 import { area, capital, count, didWhat, showTime } from "@/lib/format";
+import { locationHref } from "@/lib/navigation";
 import { useClientDetails, useRuns } from "@/lib/queries";
 import { useSession } from "@/lib/session";
 
@@ -58,7 +59,7 @@ export function RatingChanges({ client }: { client: string | null }) {
                 <tr key={place.client_id + place.location_id}>
                   <td className="font-medium">
                     <Link
-                      href={`/reviews${query({ client: place.client_id, location: place.location_id })}`}
+                      href={locationHref(place.client_id, place.location_id)}
                       className="underline-offset-3 hover:underline"
                     >
                       {area(place.name)}

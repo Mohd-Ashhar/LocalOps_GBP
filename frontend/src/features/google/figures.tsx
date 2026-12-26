@@ -1,8 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
 
+import { MockBadge } from "@/components/status";
 import { ErrorState, Section, TableBox } from "@/components/ui";
 import { api, query, type Schemas } from "@/lib/api";
 import { area, showDate } from "@/lib/format";
+import { useGoogleStates } from "@/lib/queries";
 
 type Figure = Schemas["FigureOut"];
 
@@ -16,17 +18,20 @@ const FIGURES: Record<string, string> = {
 };
 
 /** Google's own figures. A figure it does not have is named, because it is not the same as 0. */
-export function Performance({ client }: { client: string }) {
+export function Performance({ client, location }: { client: string; location?: string }) {
   const { data, error } = useQuery({
     queryKey: ["performance", client],
     queryFn: () => api.get<Schemas["PerformanceOut"]>(`/performance${query({ client_id: client })}`),
   });
+  const mock = useGoogleStates(client)[0]?.data?.connected_to === "mock";
   if (error) return <ErrorState error={error} />;
-  if (!data || data.locations.length === 0) return null;
+  const places = data?.locations.filter((place) => !location || place.location_id === location) ?? [];
+  if (!data || places.length === 0) return null;
   return (
     <Section
       title="Performance on Google"
-      aside={data.until && <span className="text-muted">{`${data.days} days up to ${showDate(data.until)}, and the ${data.days} days before`}</span>}
+      about={data.until && `${data.days} days up to ${showDate(data.until)}, and the ${data.days} days before.`}
+      aside={mock && <MockBadge />}
     >
       {!data.until && <p className="panel">Google has sent no figures yet. They come some days late.</p>}
       {data.until && (
@@ -41,7 +46,7 @@ export function Performance({ client }: { client: string }) {
               </tr>
             </thead>
             <tbody>
-              {data.locations.map((place) => (
+              {places.map((place) => (
                 <tr key={place.location_id}>
                   <td className="font-semibold">{area(place.name)}</td>
                   {Object.keys(FIGURES).map((name) => (
@@ -64,7 +69,7 @@ function Shown({ figure, days }: { figure: Figure; days: number }) {
   return (
     <>
       <span className="tabular-nums">{figure.value.toLocaleString("en-IN")}</span>
-      <span className="block text-muted">
+      <span className="block text-meta text-muted">
         {figure.days < days
           ? `Only ${figure.days} of ${days} days`
           : figure.before !== null && `Before: ${figure.before.toLocaleString("en-IN")}`}

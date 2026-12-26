@@ -7,8 +7,8 @@ import { useEffect, useRef } from "react";
 
 import { Mark } from "@/components/mark";
 import { Count, Icon, IconButton } from "@/components/ui";
-import { api, query } from "@/lib/api";
-import { isHere, NAVIGATION, type Page } from "@/lib/navigation";
+import { api } from "@/lib/api";
+import { hrefFor, isHere, NAVIGATION, type Page } from "@/lib/navigation";
 import { useConfirmations, useOverview } from "@/lib/queries";
 import { useScope, useSession } from "@/lib/session";
 
@@ -37,7 +37,7 @@ export function Sidebar({ slim = false, onSlim, onLeave }: { slim?: boolean; onS
                 key={page.href}
                 page={page}
                 here={isHere(path, page.href)}
-                href={`${page.href}${query({ client })}`}
+                href={hrefFor(page, client)}
                 slim={slim}
                 count={page.count && counts[page.count]}
                 onLeave={onLeave}

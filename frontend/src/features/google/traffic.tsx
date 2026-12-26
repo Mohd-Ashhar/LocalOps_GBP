@@ -2,7 +2,9 @@
 
 import { useQuery } from "@tanstack/react-query";
 
-import { Badge, EmptyState, ErrorState, Figures, Section, TableBox } from "@/components/ui";
+import { PeriodPicker, usePeriod } from "@/components/period";
+import { MockBadge } from "@/components/status";
+import { EmptyState, ErrorState, Figures, Section, TableBox } from "@/components/ui";
 import { api, query, type Schemas } from "@/lib/api";
 import { plain, showSeconds, showShare, showTime } from "@/lib/format";
 
@@ -19,17 +21,26 @@ function split(states: Record<string, number>): string {
 
 /** Requests to Google. Its errors are counted here, and errors of the AI under "AI cost". */
 export function GoogleTraffic({ client }: { client: string | null }) {
+  const days = usePeriod();
   const { data, error } = useQuery({
-    queryKey: ["usage-google", client],
-    queryFn: () => api.get<Schemas["GoogleUsage"]>(`/usage/google${query({ client_id: client })}`),
+    queryKey: ["usage-google", client, days],
+    queryFn: () => api.get<Schemas["GoogleUsage"]>(`/usage/google${query({ client_id: client, days })}`),
   });
   if (error) return <ErrorState error={error} />;
   if (!data || data.mode === "off") return null;
   const { total } = data;
   return (
-    <Section title="Google, last 30 days" aside={data.mode === "mock" && <Badge tone="warning">Mock: a test server, not Google</Badge>}>
+    <Section
+      title={`Google, last ${days} days`}
+      aside={
+        <span className="flex flex-wrap items-center gap-2">
+          {data.mode === "mock" && <MockBadge />}
+          <PeriodPicker />
+        </span>
+      }
+    >
       {total.calls === 0 ? (
-        <EmptyState title="No requests yet">Connect a client to Google on its page. Every request is counted here.</EmptyState>
+        <EmptyState title="No requests yet">Connect a client to Google. Every request is counted here.</EmptyState>
       ) : (
         <>
           <Figures
@@ -138,7 +149,7 @@ function Problems({ title, rows }: { title: string; rows: Schemas["Counted"][] }
   if (rows.length === 0) return null;
   return (
     <>
-      <h3 className="mt-6 mb-2 text-section font-semibold">{title}</h3>
+      <h3 className="mt-6 mb-2 text-section">{title}</h3>
       <ul className="grid gap-1">
         {rows.map((row) => (
           <li key={row.key}>

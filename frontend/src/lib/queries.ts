@@ -1,5 +1,5 @@
 import { useQueries, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
-import { useCallback } from "react";
+import { useCallback, useEffect, useRef } from "react";
 
 import { api, query, type Run, type Schemas } from "./api";
 import { useSession } from "./session";
@@ -42,13 +42,25 @@ export const useContent = (client: string | null) =>
     queryFn: () => api.get<Schemas["ContentPage"]>(`/content${query({ client_id: client })}`),
   });
 
-export const useRuns = (client: string | null) =>
-  useQuery({
+const isActive = (run: Run) => ACTIVE_RUNS.includes(run.status);
+
+export function useRuns(client: string | null) {
+  const queries = useQueryClient();
+  const answer = useQuery({
     queryKey: ["runs", client],
     queryFn: () => api.get<Run[]>(`/runs${query({ client_id: client })}`),
     // Progress is only worth asking for while something is running.
-    refetchInterval: (state) => (state.state.data?.some((run) => ACTIVE_RUNS.includes(run.status)) ? 1500 : 60_000),
+    refetchInterval: (state) => (state.state.data?.some(isActive) ? 1500 : 60_000),
   });
+  // A run that has just ended changed the work, so every list and count is read again.
+  const going = useRef<string[]>([]);
+  useEffect(() => {
+    const now = answer.data?.filter(isActive).map((run) => run.id) ?? [];
+    if (going.current.some((id) => !now.includes(id))) refreshWork(queries);
+    going.current = now;
+  }, [answer.data, queries]);
+  return answer;
+}
 
 export const useConfirmations = () =>
   useQuery({

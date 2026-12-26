@@ -83,6 +83,7 @@ const RUNS: Record<string, State> = {
 export const runState = (status: string): State => RUNS[status] ?? { label: plain(status), tone: "neutral", explain: "" };
 
 export const OPEN = ["PENDING_REVIEW", "CLARIFICATION", "ESCALATED"];
+export const EVERY = [...OPEN, "APPROVED", "REJECTED", "PUBLISHING", "PUBLISHED", "PUBLISH_FAILED", "PUBLISHED_SIMULATED", "SUPERSEDED"];
 export const ACTIVE_RUNS = ["queued", "running"];
 
 export const sumOf = (counts: Record<string, number> | undefined, names: string[]) =>

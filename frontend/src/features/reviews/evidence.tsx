@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 
 import { Facts, Highlighted, Stars } from "@/components/facts";
 import { LaneBadge } from "@/components/status";
-import { Badge } from "@/components/ui";
+import { Badge, Banner } from "@/components/ui";
 import type { Schemas } from "@/lib/api";
 import { plain, showDate } from "@/lib/format";
 
@@ -57,9 +57,9 @@ export function HowDecided({ of }: { of: Decided }) {
   const { readings = [], doubts = [], conflict = null } = of.trace ?? {};
   return (
     <div className="grid gap-4">
-      {conflict && <p className="bg-warning-soft px-3 py-2 text-warning">{conflict}.</p>}
+      {conflict && <Banner tone="warning">{conflict}.</Banner>}
       <div>
-        <h4 className="font-semibold">Words the rules know</h4>
+        <h4>Words the rules know</h4>
         {of.signals.length === 0 && <p className="text-muted">None in this review.</p>}
         <ul>
           {of.signals.map((signal) => (
@@ -73,7 +73,7 @@ export function HowDecided({ of }: { of: Decided }) {
         </ul>
       </div>
       <div>
-        <h4 className="font-semibold">AI readings</h4>
+        <h4>AI readings</h4>
         {readings.length === 0 && (
           <p className="text-muted">
             {of.decided_by === "rules" ? "None. There was no text to read." : "The separate readings were not kept for this run."}

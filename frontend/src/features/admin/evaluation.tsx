@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 
 import { PageHeader } from "@/components/page-header";
 import { LaneBadge } from "@/components/status";
-import { Badge, EmptyState, ErrorState, Section, Skeleton, TableBox } from "@/components/ui";
+import { Badge, Banner, EmptyState, ErrorState, Section, Skeleton, TableBox } from "@/components/ui";
 import { api, type Schemas } from "@/lib/api";
 import { count, plain, showCost, showTime } from "@/lib/format";
 import { useFilters } from "@/lib/session";
@@ -37,7 +37,13 @@ export function EvaluationPage() {
     enabled: Boolean(chosen),
   });
   const error = list.error ?? detail.error;
-  if (error) return <ErrorState error={error} />;
+  if (error)
+    return (
+      <>
+        <PageHeader scope={false} title="AI quality" />
+        <ErrorState error={error} retry={() => void (list.error ? list : detail).refetch()} />
+      </>
+    );
   if (!list.data) return <Skeleton />;
   return (
     <>
@@ -96,7 +102,8 @@ function Result({ detail }: { detail: Schemas["EvaluationDetail"] }) {
           {Object.keys(evaluation.prompt_versions).length > 0 &&
             ` Prompts: ${[...new Set(Object.values(evaluation.prompt_versions))].join(", ")}.`}
         </p>
-        <table className="grid-table mt-5">
+        <div className="relative mt-4 -mb-4 -ml-4 -mr-4 overflow-x-auto border-t border-line">
+        <table className="grid-table min-w-140">
           <thead>
             <tr>
               <th>Requirement</th>
@@ -118,12 +125,13 @@ function Result({ detail }: { detail: Schemas["EvaluationDetail"] }) {
             ))}
           </tbody>
         </table>
-        {metrics.notes?.map((note) => (
+        </div>
+      </div>
+      {metrics.notes?.map((note) => (
           <p key={note} className="mt-3 max-w-prose text-muted">
             {note}
           </p>
         ))}
-      </div>
 
       {metrics.confusion && (
         <Section title={`Decisions: ${metrics.texts_right} of ${count(metrics.texts ?? 0, "distinct text")} right`}>
@@ -207,18 +215,16 @@ function Result({ detail }: { detail: Schemas["EvaluationDetail"] }) {
 function Stage({ stage, suite }: { stage: string; suite: string }) {
   if (stage === "first_contact") {
     return (
-      <p className="mb-4 border-l-4 border-success bg-success-soft px-4 py-3">
-        <strong>First contact.</strong> The system had never seen these texts. This is the only score that says something about
-        new reviews, and it is kept as it was.
-      </p>
+      <Banner tone="success" title="First contact." className="mb-4">
+        The system had never seen these texts. This is the only score that says something about new reviews, and it is kept as it was.
+      </Banner>
     );
   }
   return (
-    <p className="mb-4 border-l-4 border-warning bg-warning-soft px-4 py-3 text-warning">
-      <strong>Regression run.</strong>{" "}
+    <Banner tone="warning" title="Regression run." className="mb-4">
       {suite === "practice" ? "These texts were known while the system was designed." : "These texts have been scored before."} The
       result shows whether a change broke something. It does not show how the system handles new reviews.
-    </p>
+    </Banner>
   );
 }
 
@@ -231,9 +237,9 @@ function RiskMarkedSafe({ of, results }: { of: FalseSafe; results: Schemas["Eval
         overall accuracy can hide it. There is no pass mark, because the results were known before one could be chosen.
       </p>
       {missed.length > 0 && (
-        <ul className="mt-3 grid gap-2">
+        <ul className="mt-3 divide-y divide-line overflow-hidden rounded-lg border border-danger/40 bg-surface">
           {missed.map((row) => (
-            <li key={row.item_id} className="border-l-4 border-danger bg-white px-4 py-2">
+            <li key={row.item_id} className="px-4 py-2.5">
               {String(row.detail.text ?? row.item_id)}
             </li>
           ))}

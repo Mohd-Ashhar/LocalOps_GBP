@@ -1,19 +1,8 @@
 import type { Tone } from "@/components/ui";
 import type { ItemSummary } from "@/lib/api";
-import { OPEN } from "@/lib/status";
+import { EVERY, OPEN } from "@/lib/status";
 
 type View = { key: string; label: string; status: string[]; problems?: true; tone?: Tone };
-
-const EVERY = [
-  ...OPEN,
-  "APPROVED",
-  "REJECTED",
-  "PUBLISHING",
-  "PUBLISHED",
-  "PUBLISH_FAILED",
-  "PUBLISHED_SIMULATED",
-  "SUPERSEDED",
-];
 
 /** Where a proposal can be on its way from a draft to Google. The first is the work of the day. */
 export const VIEWS: View[] = [

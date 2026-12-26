@@ -15,8 +15,9 @@ export function Shell({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const drawer = useRef<HTMLDialogElement>(null);
   useEffect(() => {
-    if (open) drawer.current?.showModal();
-    else drawer.current?.close();
+    if (!open) return drawer.current?.close();
+    drawer.current?.showModal();
+    drawer.current?.querySelector("[aria-current=page]")?.scrollIntoView({ block: "nearest" });
   }, [open]);
   useEffect(() => {
     // A drawer that stays open would cover the page once the window is wide enough for the real menu.

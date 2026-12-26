@@ -1,6 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import Link from "next/link";
 import { useState } from "react";
 
 import { LaneBadge, StateBadge } from "@/components/status";
@@ -61,13 +62,15 @@ export function WorkItem({
   onNext,
   onPrevious,
   onClose,
-  back = "Back to queue",
+  back = "Back to the list",
+  queueHref,
 }: {
   id: string;
   onNext?: () => void;
   onPrevious?: () => void;
   onClose?: () => void;
   back?: string;
+  queueHref?: string; // where the same item is in the approval queue, for the other places that show it
 }) {
   const queries = useQueryClient();
   const toast = useToast();
@@ -142,6 +145,11 @@ export function WorkItem({
             {TYPES[item.type]} for {item.location_name}
             {!item.location_name.startsWith(clientName(item.client_id)) && `, ${clientName(item.client_id)}`}. Version {item.current_version}.
           </p>
+          {queueHref && (
+            <Link href={queueHref} className="link">
+              Open it in the approval queue
+            </Link>
+          )}
         </div>
         <div className="flex shrink-0 items-center gap-0.5">
           {onPrevious && <IconButton icon="up" label="Previous item" onClick={onPrevious} />}

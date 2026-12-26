@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useState } from "react";
 
 import { PageHeader } from "@/components/page-header";
+import { PeriodPicker, usePeriod } from "@/components/period";
 import { EmptyState, ErrorState, Figures, Section, Skeleton, TableBox, Tabs } from "@/components/ui";
 import { api, query, type Schemas } from "@/lib/api";
 import { plain, PROBLEMS, showShare, showTime, TYPES } from "@/lib/format";
@@ -26,7 +27,9 @@ export function TeamActivityPage() {
   const { client } = useScope();
   return (
     <>
-      <PageHeader title="Team activity" about="What people did with the drafts, counted from saved versions and decisions." />
+      <PageHeader title="Team activity" about="What people did with the drafts, counted from saved versions and decisions. LocalOps counts the whole team together, not each person.">
+        <PeriodPicker />
+      </PageHeader>
       <PeopleAndDrafts client={client} />
     </>
   );
@@ -35,15 +38,16 @@ export function TeamActivityPage() {
 /** What people did with the drafts. Counted from the saved versions and decisions, not estimated. */
 export function PeopleAndDrafts({ client }: { client: string | null }) {
   const [shown, setShown] = useState<"edits" | "rejections">("edits");
-  const { data, error } = useQuery({
-    queryKey: ["feedback", client],
-    queryFn: () => api.get<Schemas["Feedback"]>(`/feedback${query({ client_id: client })}`),
+  const days = usePeriod();
+  const { data, error, refetch } = useQuery({
+    queryKey: ["feedback", client, days],
+    queryFn: () => api.get<Schemas["Feedback"]>(`/feedback${query({ client_id: client, days })}`),
   });
-  if (error) return <ErrorState error={error} />;
+  if (error) return <ErrorState error={error} retry={() => void refetch()} />;
   if (!data) return <Skeleton />;
   const examples = data[shown];
   return (
-    <Section title="What people did with the drafts, last 30 days">
+    <Section title={`What people did with the drafts, last ${days} days`}>
       <Figures
         of={[
           ["Drafts written by AI", String(data.written)],
@@ -93,19 +97,19 @@ export function PeopleAndDrafts({ client }: { client: string | null }) {
             label="Examples"
             value={shown}
             choices={[
-              { key: "edits", label: `Edited and approved ${data.edits.length}` },
-              { key: "rejections", label: `Rejected ${data.rejections.length}` },
+              { key: "edits", label: "Edited and approved", count: data.edits.length },
+              { key: "rejections", label: "Rejected", count: data.rejections.length },
             ]}
             onChange={(key) => setShown(key as typeof shown)}
           />
           {examples.length === 0 && <p className="text-muted">None in this period.</p>}
-          <ul className="grid gap-px overflow-hidden rounded-md bg-line">
+          <ul className={examples.length ? "divide-y divide-line overflow-hidden rounded-lg border border-line bg-surface" : ""}>
             {examples.map((draft) => (
-              <li key={draft.item_id} className="bg-white px-5 py-4">
+              <li key={draft.item_id} className="px-4 py-3">
                 <p className="flex flex-wrap items-baseline justify-between gap-2">
                   <Link
-                    href={`/approvals${query({ client, item: draft.item_id })}`}
-                    className="font-semibold link"
+                    href={`/approvals${query({ client, view: "all", item: draft.item_id })}`}
+                    className="link"
                   >
                     {draft.title}
                   </Link>
@@ -113,11 +117,11 @@ export function PeopleAndDrafts({ client }: { client: string | null }) {
                 </p>
                 <dl className="mt-2 grid gap-x-6 gap-y-2 md:grid-cols-2">
                   <div>
-                    <dt className="text-muted">Written by AI</dt>
+                    <dt className="text-meta text-muted">Written by AI</dt>
                     <dd>{draft.ai_text || "No draft"}</dd>
                   </div>
                   <div>
-                    <dt className="text-muted">{shown === "edits" ? "Approved text" : "Why it was rejected"}</dt>
+                    <dt className="text-meta text-muted">{shown === "edits" ? "Approved text" : "Why it was rejected"}</dt>
                     <dd>{shown === "edits" ? draft.final_text : (draft.reason ?? "No reason given")}</dd>
                   </div>
                 </dl>
@@ -134,7 +138,7 @@ export function PeopleAndDrafts({ client }: { client: string | null }) {
 function CommonFailures({ rows }: { rows: Schemas["CheckFailure"][] }) {
   return (
     <>
-      <h3 className="mt-8 mb-2 text-section font-semibold">What the checks stopped most often</h3>
+      <h3 className="mt-8 mb-2 text-section">What the checks stopped most often</h3>
       <TableBox>
         <table className="grid-table min-w-100">
           <thead>

@@ -1,13 +1,14 @@
 "use client";
 
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect } from "react";
 
+import { LocationFilter, usePlaceName } from "@/components/location-filter";
 import { PageHeader } from "@/components/page-header";
+import { KeyHint, Split, useSteps } from "@/components/split";
 import { Button, EmptyState, ErrorState, FilterBar, FilterSelect, Pagination, SearchInput, SegmentedControl, Skeleton, Tabs } from "@/components/ui";
 import { RunChecks } from "@/features/runs/start";
 import { WorkItem } from "@/features/work-item";
-import { area } from "@/lib/format";
-import { useClient, useWorkItems } from "@/lib/queries";
+import { useWorkItems } from "@/lib/queries";
 import { useFilters, useScope, useSession } from "@/lib/session";
 import { laneOf, sumOf } from "@/lib/status";
 
@@ -20,7 +21,7 @@ export function ApprovalsPage() {
   const { get, set } = useFilters();
   const { client, location } = useScope();
   const { clients } = useSession();
-  const places = useClient(client ?? (clients.length === 1 ? clients[0]!.client_id : null)).data?.locations;
+  const place = usePlaceName();
   const kind = get("type") ?? "";
   const lane = get("lane");
   const search = get("search");
@@ -51,45 +52,19 @@ export function ApprovalsPage() {
     if (beyond) set({ from: null });
   }, [beyond, set]);
 
-  // A decided item leaves the list. Its place is remembered so that "next" carries on from there.
-  const place = useRef(0);
-  const index = items.findIndex((item) => item.id === selected);
-  useEffect(() => {
-    if (index >= 0) place.current = index;
-  }, [index]);
-  const move = useCallback(
-    (step: number) => {
-      const wanted = index >= 0 ? index + step : place.current + Math.min(step, 0);
-      const next = items[Math.min(items.length - 1, Math.max(0, wanted))];
-      if (next) set({ item: next.id });
-    },
-    [items, index, set],
+  const select = useCallback((id: string | null) => set({ item: id }), [set]);
+  const move = useSteps(
+    items.map((item) => item.id),
+    selected,
+    select,
   );
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      const typing = event.target instanceof HTMLElement && event.target.closest("input, textarea, select, dialog");
-      if (typing || event.metaKey || event.ctrlKey || event.altKey) return;
-      if (event.key === "j") move(1);
-      if (event.key === "k") move(-1);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [move]);
 
-  // The next item starts at its top, however far the one before was scrolled.
-  const detail = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const top = detail.current?.getBoundingClientRect().top ?? 0;
-    if (selected && (top < 0 || top > window.innerHeight / 2)) detail.current?.scrollIntoView({ block: "start" });
-  }, [selected]);
-
-  const placeName = places?.find((one) => one.location_id === location)?.name;
   return (
     <>
       <PageHeader
         title="Approval queue"
         about="Nothing reaches Google before a person approves it here, and then publishes it."
-        place={location && (placeName ? area(placeName) : location)}
+        place={place}
       />
       {/* On a small screen an open item takes the whole page, and closing it leads back to the list. */}
       <div className={selected ? "hidden xl:block" : ""}>
@@ -121,17 +96,8 @@ export function ApprovalsPage() {
               ))}
             </FilterSelect>
           )}
-          {places && places.length > 1 && (
-            <FilterSelect label="Location" value={location ?? ""} onChange={(event) => narrow({ location: event.target.value || null })}>
-              <option value="">Any location</option>
-              {places.map((one) => (
-                <option key={one.location_id} value={one.location_id}>
-                  {area(one.name)}
-                </option>
-              ))}
-            </FilterSelect>
-          )}
-          <SearchInput
+          <LocationFilter onChange={(place) => narrow({ location: place })} />
+        <SearchInput
             label="Search titles"
             placeholder="Search by issue, offer or area"
             value={search ?? ""}
@@ -151,15 +117,16 @@ export function ApprovalsPage() {
       {page.data && items.length === 0 && !selected && <Nothing view={view.key} filtered={filtered} />}
 
       {(items.length > 0 || selected) && (
-        <div className="grid items-start gap-5 xl:grid-cols-[23rem_minmax(0,1fr)]">
-          <div className={`xl:sticky xl:top-4 ${selected ? "hidden xl:block" : ""}`}>
+        <Split
+          selected={selected}
+          list={
             <Queue
               items={items}
               total={total}
               selected={selected}
               showClient={!client && clients.length > 1}
               waiting={view.key === ""}
-              onOpen={(id) => set({ item: id })}
+              onOpen={select}
             >
               <Pagination
                 offset={offset}
@@ -169,35 +136,26 @@ export function ApprovalsPage() {
                 onChange={(from) => set({ from: from ? String(from) : null, item: null })}
               />
             </Queue>
-          </div>
-          <div ref={detail} className="min-w-0 scroll-mt-14 lg:scroll-mt-4">
-            {selected ? (
-              <WorkItem
-                key={selected}
-                id={selected}
-                onNext={() => move(1)}
-                onPrevious={() => move(-1)}
-                onClose={() => set({ item: null })}
-              />
-            ) : (
-              <div className="hidden xl:block">
-                <EmptyState title="Choose an item to see the evidence behind it" icon="approvals">
-                  <p>
-                    Press <Key>J</Key> for the next item and <Key>K</Key> for the one before.
-                  </p>
-                </EmptyState>
-              </div>
-            )}
-          </div>
-        </div>
+          }
+          detail={
+            <WorkItem
+              key={selected}
+              id={selected!}
+              onNext={() => move(1)}
+              onPrevious={() => move(-1)}
+              onClose={() => select(null)}
+            />
+          }
+          empty={
+            <EmptyState title="Choose an item to see the evidence behind it" icon="approvals">
+              <KeyHint />
+            </EmptyState>
+          }
+        />
       )}
     </>
   );
 }
-
-const Key = ({ children }: { children: string }) => (
-  <kbd className="rounded border border-line bg-surface px-1.5 py-0.5 font-sans text-meta font-medium text-ink">{children}</kbd>
-);
 
 const NOTHING: Record<string, [string, string]> = {
   "": ["The queue is clear", "New proposals appear here after a run."],

@@ -1,50 +1,66 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import Link from "next/link";
+import { useCallback } from "react";
 
 import { Download } from "@/components/download";
 import { Stars } from "@/components/facts";
+import { LocationFilter, usePlaceName } from "@/components/location-filter";
 import { PageHeader } from "@/components/page-header";
-import { LaneBadge } from "@/components/status";
-import { Button, EmptyState, ErrorState, Skeleton, TableBox, Tabs } from "@/components/ui";
+import { KeyHint, ListPanel, ListRow, Split, useSteps } from "@/components/split";
+import { LaneBadge, StateBadge } from "@/components/status";
+import { Badge, Button, EmptyState, ErrorState, FilterBar, FilterSelect, Pagination, Skeleton, Tabs, type Tone } from "@/components/ui";
+import { RunChecks } from "@/features/runs/start";
 import { api, query, type Schemas } from "@/lib/api";
-import { plain, showDate } from "@/lib/format";
-import { useFilters } from "@/lib/session";
-import { laneOf, stateOf } from "@/lib/status";
+import { area, showDate } from "@/lib/format";
+import { useFilters, useScope, useSession } from "@/lib/session";
+import { laneOf } from "@/lib/status";
 
-import { ReviewPanel } from "./panel";
+import { ReviewDetail } from "./detail";
 
-const DECISIONS = ["escalate_now", "flag_fake", "needs_human", "auto_approve"];
-const PAGE = 50;
+export const DECISIONS: { key: string; tone: Tone }[] = [
+  { key: "escalate_now", tone: "danger" },
+  { key: "flag_fake", tone: "warning" },
+  { key: "needs_human", tone: "warning" },
+  { key: "auto_approve", tone: "neutral" },
+];
+const SIZE = 50;
 
+export function useReviews(filters: { client_id: string | null; location_id?: string | null; decision?: string; replied?: string | null; limit: number; offset?: number }) {
+  return useQuery({
+    queryKey: ["reviews", filters] as const,
+    queryFn: () => api.get<Schemas["ReviewsPage"]>(`/reviews${query(filters)}`),
+    placeholderData: (previous, before) =>
+      before?.queryKey[1].client_id === filters.client_id ? previous : undefined,
+  });
+}
+
+/** Reviews in the order they came in, sorted into four lanes by how much a person has to look at them. */
 export function ReviewsPage() {
   const { get, set } = useFilters();
-  const client = get("client");
+  const { client, location } = useScope();
+  const { clientName, clients } = useSession();
+  const place = usePlaceName();
   const decision = get("decision") ?? "";
   const replied = get("replied");
-  const offset = Number(get("from") ?? 0);
-  const filters = { client_id: client, location_id: get("location"), decision, replied, limit: PAGE, offset };
-  const { data, error, refetch } = useQuery({
-    queryKey: ["reviews", filters],
-    queryFn: () => api.get<Schemas["ReviewsPage"]>(`/reviews${query(filters)}`),
-    placeholderData: (previous) => previous,
-  });
+  const selected = get("review");
+  const offset = Number(get("from")) || 0;
+  const { data, error, refetch } = useReviews({ client_id: client, location_id: location, decision, replied, limit: SIZE, offset });
   const all = Object.values(data?.counts ?? {}).reduce((sum, number) => sum + number, 0);
+  const reviews = data?.reviews ?? [];
+  const narrow = (changes: Record<string, string | null>) => set({ ...changes, review: null, from: null });
+  const select = useCallback((id: string | null) => set({ review: id }), [set]);
+  const move = useSteps(
+    reviews.map((review) => review.review_id),
+    selected,
+    select,
+  );
+  const filtered = Boolean(decision || replied || location);
+  const named = !client && clients.length > 1;
 
   return (
     <>
-      <PageHeader title="Reviews">
-        <select
-          aria-label="Replied"
-          value={replied ?? ""}
-          onChange={(event) => set({ replied: event.target.value || null, from: null })}
-          className="field"
-        >
-          <option value="">Replied or not</option>
-          <option value="false">Not replied yet</option>
-          <option value="true">Already replied</option>
-        </select>
+      <PageHeader title="Reviews" about="What customers wrote, how urgent each review is, and the reply we propose." place={place}>
         <Download file="review_replies.csv" client={client}>
           Download replies
         </Download>
@@ -52,85 +68,105 @@ export function ReviewsPage() {
           Download weekly summary
         </Download>
       </PageHeader>
-      <Tabs
-        label="Decision"
-        value={decision}
-        choices={[
-          { key: "", label: `All ${all}` },
-          ...DECISIONS.map((key) => ({ key, label: `${laneOf(key).label} ${data?.counts[key] ?? 0}` })),
-        ]}
-        onChange={(key) => set({ decision: key || null, from: null })}
-      />
+      <div className={selected ? "hidden xl:block" : ""}>
+        <Tabs
+          label="Decision"
+          value={decision}
+          choices={[
+            { key: "", label: "All", count: data && all },
+            ...DECISIONS.map(({ key, tone }) => ({ key, tone, label: laneOf(key).label, count: data && (data.counts[key] ?? 0) })),
+          ]}
+          onChange={(key) => narrow({ decision: key || null })}
+        />
+        <FilterBar>
+          <FilterSelect label="Replied" value={replied ?? ""} onChange={(event) => narrow({ replied: event.target.value || null })}>
+            <option value="">Replied or not</option>
+            <option value="false">Not replied yet</option>
+            <option value="true">Already replied</option>
+          </FilterSelect>
+          <LocationFilter onChange={(id) => narrow({ location: id })} />
+          {filtered && (
+            <Button look="ghost" onClick={() => narrow({ decision: null, replied: null, location: null })}>
+              Clear filters
+            </Button>
+          )}
+        </FilterBar>
+      </div>
+
       {error && <ErrorState error={error} retry={() => void refetch()} />}
-      {!data && !error && <Skeleton />}
-      {data?.reviews.length === 0 && (
-        <EmptyState title={all ? "Nothing matches these filters" : "No reviews analysed yet"}>
-          {all ? "Clear a filter to see more." : "They appear after a run that includes reviews."}
+      {!data && !error && <Skeleton rows={8} />}
+      {data && reviews.length === 0 && !selected && (
+        <EmptyState
+          title={filtered ? "Nothing matches these filters" : "No reviews analysed yet"}
+          icon="review"
+          action={filtered ? undefined : <RunChecks />}
+        >
+          {filtered ? "Clear a filter to see more." : "They appear after a run that includes reviews."}
         </EmptyState>
       )}
-      {data && data.reviews.length > 0 && (
-        <>
-          <TableBox>
-            <table className="grid-table min-w-220">
-              <thead>
-                <tr>
-                  <th className="w-[38%]">Review</th>
-                  <th>Location</th>
-                  <th>Decision</th>
-                  <th className="w-[26%]">Why</th>
-                  <th>Reply</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.reviews.map((review) => (
-                  <tr key={review.review_id}>
-                    <td>
-                      <Stars rating={review.rating} />
-                      <span className="ml-2 text-muted">{showDate(review.posted_at)}</span>
-                      <p className="mt-0.5">{review.text || <span className="text-muted">Rating only, no text</span>}</p>
-                    </td>
-                    <td>{review.location_name}</td>
-                    <td>
-                      <LaneBadge lane={review.decision} />
-                      <span className="mt-1 block text-muted">{plain(review.theme)}</span>
-                    </td>
-                    <td>
-                      {review.reason}
-                      <Button look="link" className="block py-0!" onClick={() => set({ review: review.review_id })}>
-                        See the evidence
-                      </Button>
-                    </td>
-                    <td>
-                      {review.work_item_id ? (
-                        <Link
-                          href={`/approvals${query({ client, type: "replies", item: review.work_item_id })}`}
-                          className="link"
-                        >
-                          {review.work_item_status ? stateOf({ status: review.work_item_status }).label : "Open"}
-                        </Link>
-                      ) : (
-                        <span className="text-muted">{review.replied ? "Replied before" : "None"}</span>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </TableBox>
-          <div className="mt-4 flex items-center gap-3">
-            <Button disabled={offset === 0} onClick={() => set({ from: String(Math.max(0, offset - PAGE)) })}>
-              Newer
-            </Button>
-            <Button disabled={offset + PAGE >= data.total} onClick={() => set({ from: String(offset + PAGE) })}>
-              Older
-            </Button>
-            <span className="text-muted">
-              {offset + 1} to {Math.min(offset + PAGE, data.total)} of {data.total}
-            </span>
-          </div>
-        </>
+      {(reviews.length > 0 || selected) && (
+        <Split
+          selected={selected}
+          list={
+            <ListPanel
+              label="Inbox"
+              bottom={
+                <Pagination
+                  offset={offset}
+                  size={SIZE}
+                  total={data?.total ?? 0}
+                  noun={data?.total === 1 ? "review" : "reviews"}
+                  onChange={(from) => set({ from: from ? String(from) : null, review: null })}
+                />
+              }
+            >
+              {reviews.map((review) => (
+                <ListRow key={review.review_id} id={review.review_id} open={review.review_id === selected} onOpen={() => select(review.review_id)}>
+                  <span className="flex items-center justify-between gap-2">
+                    <Stars rating={review.rating} />
+                    <span className="text-meta text-muted">{showDate(review.posted_at)}</span>
+                  </span>
+                  <span className="block truncate text-meta text-muted">
+                    {area(review.location_name)}
+                    {named && `, ${clientName(review.client_id)}`}
+                  </span>
+                  <span className="mt-1 line-clamp-2">
+                    {review.text || <span className="text-muted">Rating only, no text</span>}
+                  </span>
+                  <span className="mt-1.5 flex flex-wrap gap-1.5">
+                    <LaneBadge lane={review.decision} />
+                    <ReplyBadge review={review} />
+                  </span>
+                </ListRow>
+              ))}
+            </ListPanel>
+          }
+          detail={
+            <ReviewDetail
+              key={selected}
+              id={selected!}
+              client={client}
+              onNext={() => move(1)}
+              onPrevious={() => move(-1)}
+              onClose={() => select(null)}
+            />
+          }
+          empty={
+            <EmptyState title="Choose a review to see why it was sorted this way" icon="review">
+              <KeyHint />
+            </EmptyState>
+          }
+        />
       )}
-      <ReviewPanel id={get("review")} client={client} onClose={() => set({ review: null })} />
     </>
   );
+}
+
+/** Where the reply stands. The list knows no check, so an open reply only says that it waits. */
+export function ReplyBadge({ review }: { review: Schemas["ReviewOut"] }) {
+  const status = review.work_item_status;
+  if (status === "ESCALATED" && review.decision === "escalate_now") return null; // the lane says it already
+  if (status === "PENDING_REVIEW") return <Badge look="outline">Reply waiting</Badge>;
+  if (status) return <StateBadge of={{ status }} />;
+  return review.replied ? <Badge look="outline">Already replied</Badge> : null;
 }

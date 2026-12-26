@@ -18,6 +18,16 @@ export const CheckBadge = ({ of }: { of: { check: string; outdated?: boolean } }
 export const CheckWarning = ({ of }: { of: { check: string; outdated: boolean } }) =>
   of.check === "passed" && !of.outdated ? null : <CheckBadge of={of} />;
 
+/** Which Google this server talks to. It is said wherever something could be mistaken for the real one. */
+export const ModeBadge = ({ mode }: { mode: "off" | "mock" | "live" }) =>
+  mode === "mock" ? (
+    <MockBadge />
+  ) : (
+    <Badge tone={mode === "live" ? "info" : "neutral"} look={mode === "live" ? "soft" : "outline"} icon={mode === "live" ? "google" : "simulated"}>
+      {mode === "live" ? "Live: Google itself" : "Off: publishing is simulated"}
+    </Badge>
+  );
+
 export const MockBadge = () => (
   <Badge tone="warning" look="dashed" icon="simulated">
     Mock: a test server, not Google

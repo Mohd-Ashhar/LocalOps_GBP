@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useRef, useState, type FormEvent } from "react";
 
 import { PageHeader } from "@/components/page-header";
-import { Button, ErrorState, Section } from "@/components/ui";
+import { Button, ErrorState, Field, Section } from "@/components/ui";
 import { api, type Schemas } from "@/lib/api";
 import { useSession } from "@/lib/session";
 
@@ -38,18 +38,15 @@ function NewPassword() {
   return (
     <Section title="Change your password">
       <form ref={form} onSubmit={submit} className="panel grid max-w-md gap-4">
-        <label>
-          <span className="mb-1 block text-muted">Current password</span>
+        <Field label="Current password">
           <input name="current" type="password" autoComplete="current-password" required maxLength={200} className="field w-full" />
-        </label>
-        <label>
-          <span className="mb-1 block text-muted">New password, at least 12 characters</span>
+        </Field>
+        <Field label="New password, at least 12 characters">
           <input name="new" type="password" autoComplete="new-password" required minLength={12} maxLength={200} className="field w-full" />
-        </label>
-        <label>
-          <span className="mb-1 block text-muted">New password again</span>
+        </Field>
+        <Field label="New password again">
           <input name="again" type="password" autoComplete="new-password" required maxLength={200} className="field w-full" />
-        </label>
+        </Field>
         {differs && (
           <p role="alert" className="text-danger">
             The two new passwords are not the same.
@@ -62,7 +59,7 @@ function NewPassword() {
           </p>
         )}
         <div>
-          <Button type="submit" look="primary" disabled={change.isPending}>
+          <Button type="submit" look="primary" busy={change.isPending}>
             Change password
           </Button>
         </div>
@@ -88,7 +85,7 @@ function SignOutEverywhere() {
         one included, and ends your access tokens.
       </p>
       {leave.error && <ErrorState error={leave.error} />}
-      <Button disabled={leave.isPending} onClick={() => leave.mutate()}>
+      <Button busy={leave.isPending} onClick={() => leave.mutate()}>
         Sign out everywhere
       </Button>
     </Section>

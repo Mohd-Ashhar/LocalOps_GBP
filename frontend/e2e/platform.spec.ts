@@ -25,7 +25,8 @@ test("run the listing audit and read its evidence", async ({ page }) => {
   const detail = page.getByRole("article", { name: "Teal Bakery – Riverside" });
   await expect(detail.locator("mark")).toHaveText("+91 80 5550 7777");
   await expect(detail.getByText(/Completeness score: \d+ out of 100/)).toBeVisible();
-  await expect(detail.getByRole("link", { name: "Decide on this fix" })).toBeVisible();
+  // Another test may have decided it already, and then the link says so.
+  await expect(detail.getByRole("link", { name: /^(Decide on this fix|See the decision)$/ })).toBeVisible();
 });
 
 test("analyse reviews", async ({ page }) => {
@@ -33,8 +34,8 @@ test("analyse reviews", async ({ page }) => {
   await run(page, ["Reviews"]);
   await go(page, "Reviews");
   await page.getByRole("button", { name: /^Escalate now 1$/ }).click();
-  await expect(page.getByRole("row")).toHaveCount(2); // the heading and one review
-  await page.getByRole("row", { name: /nail/ }).getByRole("link", { name: "Escalated" }).click();
+  await expect(card(page, "Inbox").getByRole("listitem")).toHaveCount(1);
+  await card(page, "Inbox").getByRole("button", { name: /nail/ }).click();
   await expect(page.getByRole("heading", { name: "What we found" })).toBeVisible();
 });
 
@@ -44,6 +45,7 @@ test("generate posts and see them on the calendar", async ({ page }) => {
   await go(page, "Content calendar");
   await page.getByRole("group", { name: "Calendar" }).getByRole("button", { name: /7 Jan/ }).click();
   await expect(page.getByRole("region", { name: /7 Jan: 2 posts/ })).toContainText("Up to 30% off selected rye loaves");
+  await page.getByRole("button", { name: /^Left out, and why/ }).click();
   await expect(card(page, "Left out, and why")).toContainText("No content was invented");
 });
 

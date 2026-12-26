@@ -4,12 +4,17 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
-import { Badge, Button, EmptyState, ErrorState, ReasonDialog, Section, Skeleton, TableBox } from "@/components/ui";
+import { ModeBadge } from "@/components/status";
+import { Badge, Banner, Button, ConfirmDialog, ErrorState, ReasonDialog, Section, Skeleton, TableBox } from "@/components/ui";
 import { api, query, type Run, type Schemas } from "@/lib/api";
 import { area, count, plain, showDate, showTime } from "@/lib/format";
+import { locationHref } from "@/lib/navigation";
 import { useFilters, useSession } from "@/lib/session";
+import { ACTIVE_RUNS } from "@/lib/status";
 
+import { SwitchedOff } from "./every-client";
 import { Performance } from "./figures";
+import { isConnected, profilesOf, Steps } from "./steps";
 
 type Google = Schemas["GoogleOut"];
 type Profile = Schemas["GoogleLocationOut"];
@@ -26,7 +31,6 @@ const OUTCOMES: Record<string, string> = {
   other_mode: "Disconnect the old connection first.",
   failed: "Google did not answer as expected. Try again in a few minutes.",
 };
-const ACTIVE = ["queued", "running"];
 const today = () => new Date().toLocaleDateString("en-CA");
 
 export function GoogleSection({ client }: { client: Client }) {
@@ -39,14 +43,15 @@ export function GoogleSection({ client }: { client: Client }) {
     queryKey: ["google-runs", client.client_id],
     queryFn: () => api.get<Run[]>(`/runs${query({ client_id: client.client_id, limit: 5 })}`),
     enabled: Boolean(google?.connected_to),
-    refetchInterval: (state) => (state.state.data?.some((run) => ACTIVE.includes(run.status)) ? 1500 : false),
+    refetchInterval: (state) => (state.state.data?.some((run) => ACTIVE_RUNS.includes(run.status)) ? 1500 : false),
   });
   // The audit follows the reading, so the page is complete when both have ended.
-  const reading = runs.data?.some((run) => ACTIVE.includes(run.status)) ?? false;
+  const reading = runs.data?.some((run) => ACTIVE_RUNS.includes(run.status)) ?? false;
   useEffect(() => {
     if (reading) return;
     void queries.invalidateQueries({ queryKey: ["google", client.client_id] });
     void queries.invalidateQueries({ queryKey: ["performance", client.client_id] });
+    void queries.invalidateQueries({ queryKey: ["usage-google"] });
   }, [reading, queries, client.client_id]);
   const save = (changed: Google) => queries.setQueryData(["google", client.client_id], changed);
   const connect = useMutation({
@@ -62,27 +67,28 @@ export function GoogleSection({ client }: { client: Client }) {
   if (!google) return <Skeleton />;
   if (google.mode === "off") {
     return (
-      <EmptyState title="The connection to Google is switched off on this server" icon="google">
-        LocalOps works with imported data, and publishing is only simulated. To switch it on, set GOOGLE_MODE as the deployment guide says.
-      </EmptyState>
+      <Section title="Google Business Profile" aside={<ModeBadge mode="off" />}>
+        <SwitchedOff />
+      </Section>
     );
   }
   const isAdmin = me.role === "admin";
   const outcome = get("google");
   const latest = runs.data?.find((run) => run.parts.includes("google"));
-  const connected = google.state === "connected" && google.connected_to === google.mode;
+  const connected = isConnected(google);
 
   return (
     <>
       <Section
         title="Google Business Profile"
-        aside={google.mode === "mock" ? <Badge tone="warning">Mock: a test server, not Google</Badge> : undefined}
+        aside={<ModeBadge mode={google.mode} />}
       >
-        {outcome && OUTCOMES[outcome] && (
-          <p role="status" className={`mb-3 ${outcome === "connected" ? "text-success" : "text-danger"}`}>
+        {outcome && OUTCOMES[outcome] && !(outcome === "connected" && google.locations.length > 0) && (
+          <Banner role="status" tone={outcome === "connected" ? "success" : "danger"} className="mb-4">
             {OUTCOMES[outcome]}
-          </p>
+          </Banner>
         )}
+        <Steps google={google} />
         <div className="panel">
           {!google.ready && <p>Google is not set up on this server yet. The deployment guide says how.</p>}
           {google.ready && !google.state && (
@@ -140,18 +146,23 @@ function Disconnect({ url, client }: { url: string; client: Client }) {
         third-party connections.
       </p>
     );
-  if (!sure) return <Button onClick={() => setSure(true)}>Disconnect</Button>;
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <span className="max-w-prose">
-        End the access for {client.client_name}? What was read from Google is deleted. Your decisions stay.
-      </span>
-      <Button look="danger" disabled={end.isPending} onClick={() => end.mutate()}>
+    <>
+      <Button look="danger" onClick={() => setSure(true)}>
         Disconnect
       </Button>
-      <Button onClick={() => setSure(false)}>Keep it</Button>
-      {end.error && <ErrorState error={end.error} />}
-    </div>
+      <ConfirmDialog
+        open={sure}
+        title={`End the access for ${client.client_name}?`}
+        confirm="Disconnect"
+        busy={end.isPending}
+        onCancel={() => setSure(false)}
+        onConfirm={() => end.mutate()}
+      >
+        <p>What was read from Google is deleted. Your decisions stay.</p>
+        {end.error && <ErrorState error={end.error} />}
+      </ConfirmDialog>
+    </>
   );
 }
 
@@ -176,7 +187,7 @@ function Publishing({
   });
   return (
     <div className="panel mt-3">
-      <h3 className="font-semibold">Publishing to Google</h3>
+      <h3>{google.mode === "mock" ? "Publishing to the mock" : "Publishing to Google"}</h3>
       {google.publishing ? (
         <p className="mt-1 max-w-prose">
           On. {google.publishing_agreed_by} noted on {showDate(google.publishing_agreed_at!)}: {google.publishing_note}
@@ -224,11 +235,12 @@ function Profiles({
   isAdmin: boolean;
   save: (changed: Google) => void;
 }) {
-  const waiting = google.locations.filter((one) => one.mapping === "proposed" && !one.gone_at).length;
-  const unread = google.locations.filter((one) => one.mapping === "confirmed" && !one.synced_at && !one.gone_at).length;
+  const { waiting: undecided, unread: missing } = profilesOf(google);
+  const waiting = undecided.length;
+  const unread = missing.length;
   return (
     <div className="mt-6">
-      <h3 className="mb-1 text-section font-semibold">Profiles in the connected account</h3>
+      <h3 className="mb-1 text-section">Profiles in the connected account</h3>
       <p className="mb-3 max-w-prose text-muted">
         {waiting > 0 && `${count(waiting, "profile")} waiting for a decision. `}
         {unread > 0 && "Read from Google again to fetch what you confirmed. "}
@@ -312,7 +324,7 @@ function Belongs({
     return (
       <>
         {profile.mapping === "confirmed" && place && (
-          <Link href={`/listings${query({ client: client.client_id })}`} className="font-semibold underline-offset-3 hover:underline">
+          <Link href={locationHref(client.client_id, place.location_id)} className="font-semibold underline-offset-3 hover:underline">
             {area(place.name)}
           </Link>
         )}

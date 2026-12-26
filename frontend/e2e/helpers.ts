@@ -17,8 +17,8 @@ export async function openItem(page: Page, tab: string, title: string) {
   await expect(page.getByRole("heading", { level: 2, name: title })).toBeVisible();
 }
 
-export const go = (page: Page, name: string) => page.getByRole("link", { name, exact: true }).click();
-export const card = (page: Page, name: string) => page.getByRole("region", { name });
+export const go = (page: Page, name: string) => page.getByRole("navigation", { name: "Main" }).getByRole("link", { name, exact: true }).click();
+export const card = (page: Page, name: string | RegExp) => page.getByRole("region", { name });
 
 /** Starts a run with only the named parts, and waits for it to finish. */
 export async function run(page: Page, parts: string[], { client = "Teal Bakery", by = "Test csm" } = {}) {

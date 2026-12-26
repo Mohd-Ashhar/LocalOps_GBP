@@ -4,40 +4,17 @@ import Link from "next/link";
 
 import { PageHeader } from "@/components/page-header";
 import { RunBadge } from "@/components/status";
-import { Badge, ButtonLink, ErrorState, Meter, Skeleton, TableBox } from "@/components/ui";
+import { ErrorState, Meter, Skeleton, TableBox } from "@/components/ui";
 import { query, type Schemas } from "@/lib/api";
-import { count, showDate } from "@/lib/format";
-import { useClient, useOverview } from "@/lib/queries";
-import { useScope } from "@/lib/session";
-
-import { LocationRatings } from "./ratings";
+import { showDate } from "@/lib/format";
+import { clientHref } from "@/lib/navigation";
+import { useOverview } from "@/lib/queries";
 
 export function ClientsPage() {
-  const { client } = useScope();
-  return client ? <OneClient key={client} id={client} /> : <AllClients />;
-}
-
-function OneClient({ id }: { id: string }) {
-  const { data, error, refetch } = useClient(id);
-  if (error) return <ErrorState error={error} retry={() => void refetch()} />;
-  if (!data) return <Skeleton />;
-  return (
-    <>
-      <PageHeader title={data.client_name} about="Brand rules, locations and ratings">
-        <ButtonLink href={`/google${query({ client: id })}`} icon="google">
-          Google connection
-        </ButtonLink>
-      </PageHeader>
-      <Client client={data} />
-    </>
-  );
-}
-
-function AllClients() {
   const { data, error, refetch } = useOverview();
   return (
     <>
-      <PageHeader title="Clients" about="Choose a client to see its brand rules, locations and ratings." />
+      <PageHeader title="Clients" about="Choose a client to see its locations, brand rules and connections." />
       {error && <ErrorState error={error} retry={() => void refetch()} />}
       {!data && !error && <Skeleton />}
       {data && <ClientTable rows={data.clients} />}
@@ -66,7 +43,7 @@ export function ClientTable({ rows }: { rows: Schemas["ClientOverview"][] }) {
           {rows.map((row) => (
             <tr key={row.client_id}>
               <td>
-                <Link href={link("clients", row.client_id)} className="font-semibold underline-offset-3 hover:underline">
+                <Link href={clientHref(row.client_id)} className="font-semibold underline-offset-3 hover:underline">
                   {row.client_name}
                 </Link>
               </td>
@@ -116,44 +93,5 @@ export function ClientTable({ rows }: { rows: Schemas["ClientOverview"][] }) {
         </tbody>
       </table>
     </TableBox>
-  );
-}
-
-function Client({ client }: { client: Schemas["ClientDetail"] }) {
-  const rules = client.rules as { max_emojis: number; reply_max_characters: number; healthcare: boolean };
-  return (
-    <>
-      <div className="panel grid gap-x-10 gap-y-5 md:grid-cols-2">
-        <div>
-          <h2 className="text-section font-semibold">Brand voice</h2>
-          <p className="mt-1 max-w-prose">{client.brand_voice}</p>
-          <h3 className="mt-4 text-section font-semibold">Never say</h3>
-          <ul className="mt-1.5 flex flex-wrap gap-1.5">
-            {client.never_say.map((phrase) => (
-              <li key={phrase}>
-                <Badge tone="danger">{phrase}</Badge>
-              </li>
-            ))}
-          </ul>
-        </div>
-        <div>
-          <h2 className="text-section font-semibold">What code enforces</h2>
-          <ul className="mt-1 list-disc space-y-1 pl-5">
-            <li>{rules.max_emojis ? `At most ${count(rules.max_emojis, "emoji")}` : "No emojis"}</li>
-            <li>Replies of {rules.reply_max_characters} characters or fewer</li>
-            <li>No links, phone numbers, refunds or admissions of fault</li>
-            {rules.healthcare && <li>Never implies that a reviewer is a patient</li>}
-          </ul>
-          {client.escalation_contact && (
-            <p className="mt-4">
-              <span className="text-muted">Escalations go to</span> {client.escalation_contact}
-              <span className="block text-muted">Internal only. It is never used in a reply.</span>
-            </p>
-          )}
-        </div>
-      </div>
-
-      <LocationRatings client={client} />
-    </>
   );
 }

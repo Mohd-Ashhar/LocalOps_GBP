@@ -3,7 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 
-import { Button, ErrorState, Section, TableBox } from "@/components/ui";
+import { Banner, Button, ErrorState, Field, Section, TableBox, useToast } from "@/components/ui";
 import { api, type Schemas } from "@/lib/api";
 import { showDate, showTime } from "@/lib/format";
 import { useSession } from "@/lib/session";
@@ -22,12 +22,19 @@ const SHORT: Record<Permission, string> = { read: "Read", draft: "Draft", decide
 export function AccessTokens() {
   const { clientName } = useSession();
   const queries = useQueryClient();
+  const toast = useToast();
   const refresh = () => void queries.invalidateQueries({ queryKey: ["access-tokens"] });
   const { data, error } = useQuery({
     queryKey: ["access-tokens"],
     queryFn: () => api.get<Schemas["TokenOut"][]>("/access-tokens"),
   });
-  const end = useMutation({ mutationFn: (id: string) => api.delete<void>(`/access-tokens/${id}`), onSuccess: refresh });
+  const end = useMutation({ 
+    mutationFn: (id: string) => api.delete<void>(`/access-tokens/${id}`),
+    onSuccess: () => {
+      refresh();
+      toast("The access token has ended.");
+    },
+  });
   return (
     <Section title="AI assistants">
       <p className="mb-4 max-w-prose text-muted">
@@ -118,12 +125,11 @@ function NewToken({ onCreated }: { onCreated: () => void }) {
   }
   return (
     <form onSubmit={submit} className="panel grid max-w-xl gap-4">
-      <label>
-        <span className="mb-1 block text-muted">Name, so that you recognise it later</span>
+      <Field label="Name, so that you recognise it later">
         <input name="name" required maxLength={60} placeholder="Claude Code on my laptop" className="field w-full" />
-      </label>
+      </Field>
       <fieldset>
-        <legend className="mb-1 text-muted">Clients it may work with</legend>
+        <legend className="mb-1 font-medium">Clients it may work with</legend>
         {clients.map((client) => (
           <label key={client.client_id} className="flex items-center gap-2 py-0.5">
             <input type="checkbox" name="client" value={client.client_id} defaultChecked={clients.length === 1} />
@@ -132,7 +138,7 @@ function NewToken({ onCreated }: { onCreated: () => void }) {
         ))}
       </fieldset>
       <fieldset>
-        <legend className="mb-1 text-muted">What it may do</legend>
+        <legend className="mb-1 font-medium">What it may do</legend>
         <label className="flex items-baseline gap-2 py-0.5">
           <input type="checkbox" checked disabled readOnly />
           {MAY.read}
@@ -145,17 +151,15 @@ function NewToken({ onCreated }: { onCreated: () => void }) {
             </label>
           ))}
       </fieldset>
-      <label>
-        <span className="mb-1 block text-muted">It ends after</span>
+      <Field label="It ends after">
         <select name="days" defaultValue="30" className="field">
           <option value="1">1 day</option>
           <option value="7">7 days</option>
           <option value="30">30 days</option>
           <option value="90">90 days</option>
         </select>
-      </label>
-      <label>
-        <span className="mb-1 block text-muted">Your password</span>
+      </Field>
+      <Field label="Your password">
         <input
           name="password"
           type="password"
@@ -164,10 +168,10 @@ function NewToken({ onCreated }: { onCreated: () => void }) {
           maxLength={200}
           className="field w-full"
         />
-      </label>
+      </Field>
       {create.error && <ErrorState error={create.error} />}
       <div className="flex gap-2">
-        <Button type="submit" look="primary" disabled={create.isPending}>
+        <Button type="submit" look="primary" busy={create.isPending}>
           Create token
         </Button>
         <Button onClick={() => setOpen(false)}>Cancel</Button>
@@ -179,12 +183,11 @@ function NewToken({ onCreated }: { onCreated: () => void }) {
 function Created({ token }: { token: Schemas["NewToken"] }) {
   const command = `claude mcp add --transport http localops ${token.connect_to} --header "Authorization: Bearer ${token.token}"`;
   return (
-    <div role="status" className="mb-5 max-w-3xl border-l-4 border-success bg-success-soft px-4 py-3">
-      <p className="font-semibold">Copy the token for {token.name} now. It is shown only this once.</p>
+    <Banner role="status" tone="success" title={`Copy the token for ${token.name} now. It is shown only this once.`} className="mb-5 max-w-3xl">
       <Copy label="Access token" text={token.token} />
       <p className="mt-3">For Claude Code, run this in a terminal instead:</p>
       <Copy label="Command for Claude Code" text={command} />
-    </div>
+    </Banner>
   );
 }
 

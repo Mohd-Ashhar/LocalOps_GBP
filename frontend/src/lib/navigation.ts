@@ -1,5 +1,7 @@
 import type { IconName } from "@/components/ui";
 
+import { query } from "./api";
+
 export type Page = { href: string; label: string; icon: IconName; count?: "approvals" | "assistants" };
 type Group = { label: string; admin?: boolean; pages: Page[] };
 
@@ -9,6 +11,7 @@ export const NAVIGATION: Group[] = [
     pages: [
       { href: "/", label: "Overview", icon: "overview" },
       { href: "/clients", label: "Clients", icon: "clients" },
+      { href: "/locations", label: "Locations", icon: "location" },
     ],
   },
   {
@@ -47,5 +50,12 @@ export const NAVIGATION: Group[] = [
     ],
   },
 ];
+
+export const clientHref = (id: string, section = "") => `/clients/${encodeURIComponent(id)}${section ? `/${section}` : ""}`;
+export const locationHref = (client: string, location: string) => clientHref(client, `locations/${encodeURIComponent(location)}`);
+
+/** Where a menu item leads while one client is chosen. */
+export const hrefFor = (page: Page, client: string | null) =>
+  page.href === "/clients" && client ? clientHref(client) : `${page.href}${query({ client })}`;
 
 export const isHere = (path: string, href: string) => (href === "/" ? path === "/" : path === href || path.startsWith(`${href}/`));

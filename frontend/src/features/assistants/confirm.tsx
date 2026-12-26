@@ -7,7 +7,7 @@ import type { ReactNode } from "react";
 import { Facts } from "@/components/facts";
 import { PageHeader } from "@/components/page-header";
 import { LaneBadge, StateBadge } from "@/components/status";
-import { Button, ErrorState, Skeleton } from "@/components/ui";
+import { Banner, Button, ErrorState, Skeleton } from "@/components/ui";
 import { Evidence } from "@/features/work-item/evidence";
 import { api, type ItemDetail, type Schemas } from "@/lib/api";
 import { showDate, showTime, TYPES } from "@/lib/format";
@@ -47,7 +47,13 @@ function OneRequest({ id }: { id: string }) {
     onSettled: () => queries.invalidateQueries(), // the item, the queue and the counts may all have changed
   });
   const error = request.error ?? item.error;
-  if (error) return <ErrorState error={error} />;
+  if (error)
+    return (
+      <>
+        <PageHeader scope={false} title="This request cannot be shown" />
+        <ErrorState error={error} />
+      </>
+    );
   if (!request.data || !item.data) return <Skeleton />;
 
   const { action, state, version_no, asked_by, created_at, reason, item_status } = request.data;
@@ -61,15 +67,17 @@ function OneRequest({ id }: { id: string }) {
   const needsNote = action === "reject" || (action === "approve" && Boolean(detail.needs_confirmation));
   return (
     <>
-      <PageHeader scope={false} title={state === "waiting" ? `${VERBS[action]} this ${what}?` : `Request to ${action} a ${what}`} />
-      <p className="-mt-4 max-w-prose text-muted">
-        {asked_by} asked for this on {showTime(created_at)}.
-        {state === "waiting" && " It cannot decide anything itself. Nothing happens until you press a button below."}
-      </p>
+      <PageHeader
+        scope={false}
+        title={state === "waiting" ? `${VERBS[action]} this ${what}?` : `Request to ${action} a ${what}`}
+        about={`${asked_by} asked for this on ${showTime(created_at)}.${
+          state === "waiting" ? " It cannot decide anything itself. Nothing happens until you press a button below." : ""
+        }`}
+      />
 
-      <article className="panel mt-5 p-0!" aria-label={detail.item.title}>
+      <article className="panel p-0!" aria-label={detail.item.title}>
         <header className="border-b border-line px-5 py-4">
-          <h2 className="text-section font-semibold">{detail.item.title}</h2>
+          <h2 className="text-section">{detail.item.title}</h2>
           <p className="mt-1.5 flex flex-wrap items-center gap-2 text-muted">
             <LaneBadge lane={detail.item.lane} />
             <StateBadge of={{ status: item_status }} />
@@ -93,7 +101,7 @@ function OneRequest({ id }: { id: string }) {
                 }}
               >
                 {publishing?.mode === "live" && (
-                  <p className="bg-warning-soft px-3 py-2 text-warning">Customers will see this on Google.</p>
+                  <Banner tone="warning">Customers will see this on Google.</Banner>
                 )}
                 {needsNote && (
                   <label>
@@ -115,7 +123,7 @@ function OneRequest({ id }: { id: string }) {
                 )}
                 {decide.error && <ErrorState error={decide.error} />}
                 <div className="flex flex-wrap gap-2">
-                  <Button type="submit" look="primary" disabled={decide.isPending}>
+                  <Button type="submit" look="primary" busy={decide.isPending}>
                     {label}
                   </Button>
                   <Button disabled={decide.isPending} onClick={() => decide.mutate({ answer: "decline" })}>
@@ -124,9 +132,9 @@ function OneRequest({ id }: { id: string }) {
                 </div>
               </form>
             ) : (
-              <p role="status" className={`mt-5 px-3 py-2 ${state === "confirmed" ? "bg-success-soft text-success" : "bg-subtle"}`}>
+              <Banner role="status" tone={state === "confirmed" ? "success" : "neutral"} className="mt-5">
                 {CLOSED[state]}
-              </p>
+              </Banner>
             )}
             <p className="mt-4">
               <Link href={`/approvals?item=${detail.item.id}`} className="link">
@@ -142,7 +150,7 @@ function OneRequest({ id }: { id: string }) {
 
 const Half = ({ title, children }: { title: string; children: ReactNode }) => (
   <section className="border-line px-5 py-5 lg:first:border-r" aria-label={title}>
-    <h3 className="mb-3 text-section font-semibold">{title}</h3>
+    <h3 className="mb-3">{title}</h3>
     {children}
   </section>
 );

@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { PageHeader } from "@/components/page-header";
 import { RunBadge } from "@/components/status";
-import { Button, EmptyState, ErrorState, Section, Skeleton, TableBox } from "@/components/ui";
+import { Banner, Button, EmptyState, ErrorState, Meter, Section, Skeleton, TableBox, useToast } from "@/components/ui";
 import { api, type Run, type Schemas } from "@/lib/api";
 import { capital, plain, showCost, showDate, showSeconds, showTime } from "@/lib/format";
 import { useRuns } from "@/lib/queries";
@@ -40,8 +40,8 @@ export function RunsPage() {
                 <tr>
                   <th>Started</th>
                   <th>Client</th>
-                  <th>As of</th>
-                  <th>Parts</th>
+                  <th>Day checked</th>
+                  <th>What it checked</th>
                   <th>Status</th>
                   <th className="num">Time</th>
                   <th className="num">Steps</th>
@@ -55,7 +55,9 @@ export function RunsPage() {
                   <tr key={run.id} className={run.id === chosen ? "bg-accent-soft" : ""}>
                     <td>
                       {showTime(run.created_at)}
-                      <span className="block text-muted">{run.requested_by}</span>
+                      <span className="block text-meta text-muted">
+                        {run.requested_by === "No person" ? "Started by LocalOps" : run.requested_by}
+                      </span>
                     </td>
                     <td>{me.clientName(run.client_id)}</td>
                     <td className="whitespace-nowrap">{showDate(run.as_of)}</td>
@@ -67,6 +69,11 @@ export function RunsPage() {
                     <td className="num whitespace-nowrap">{run.seconds !== null && showSeconds(run.seconds)}</td>
                     <td className="num">
                       {run.steps_done} of {run.steps_total}
+                      {ACTIVE_RUNS.includes(run.status) && run.steps_total > 0 && (
+                        <span className="mt-1 ml-auto block w-16">
+                          <Meter value={(100 * run.steps_done) / run.steps_total} label={`${run.steps_done} of ${run.steps_total} steps done`} />
+                        </span>
+                      )}
                       {run.steps_failed > 0 && <span className="block text-danger">{run.steps_failed} failed</span>}
                     </td>
                     <td className="num">{run.ai_calls}</td>
@@ -90,6 +97,7 @@ export function RunsPage() {
 function RunSteps({ id }: { id: string }) {
   const me = useSession();
   const queries = useQueryClient();
+  const toast = useToast();
   const { data, error } = useQuery({
     queryKey: ["run", id],
     queryFn: () => api.get<Schemas["RunDetail"]>(`/runs/${id}`),
@@ -97,6 +105,7 @@ function RunSteps({ id }: { id: string }) {
   });
   const change = useMutation({
     mutationFn: (what: "cancel" | "resume") => api.post<Run>(`/runs/${id}/${what}`),
+    onSuccess: (_, what) => toast(what === "cancel" ? "The run was cancelled. What it finished stays." : "The run goes on with the steps that were not finished."),
     onSettled: () => {
       void queries.invalidateQueries({ queryKey: ["run", id] });
       void queries.invalidateQueries({ queryKey: ["runs"] });
@@ -127,7 +136,11 @@ function RunSteps({ id }: { id: string }) {
         )
       }
     >
-      {run.error && <p className="mb-3 border-l-4 border-danger bg-danger-soft px-4 py-3">{run.error}</p>}
+      {run.error && (
+        <Banner tone="danger" className="mb-3">
+          {run.error}
+        </Banner>
+      )}
       {change.error && <ErrorState error={change.error} />}
       <TableBox>
         <table className="grid-table min-w-180">
@@ -164,13 +177,20 @@ function RunSteps({ id }: { id: string }) {
         </table>
       </TableBox>
       {failed.length > 0 && (
-        <ul className="mt-3 grid gap-1">
-          {failed.slice(0, 20).map((step) => (
-            <li key={step.step_key}>
-              <strong>{step.step_key}</strong> <span className="text-muted">{capital((step.error ?? "").replaceAll("_", " "))}</span>
-            </li>
-          ))}
-        </ul>
+        <div className="panel mt-3">
+          <h3>{failed.length === 1 ? "The step that failed" : `The ${failed.length} steps that failed`}</h3>
+          <ul className="mt-1.5 grid gap-1">
+            {failed.slice(0, 20).map((step) => (
+              <li key={step.step_key}>
+                <span className="font-medium">{STEPS[step.kind] ?? plain(step.kind)}</span>{" "}
+                <span className="text-muted">
+                  ({step.step_key}). {capital((step.error ?? "").replaceAll("_", " "))}
+                </span>
+              </li>
+            ))}
+          </ul>
+          {failed.length > 20 && <p className="mt-1.5 text-muted">And {failed.length - 20} more.</p>}
+        </div>
       )}
     </Section>
   );
