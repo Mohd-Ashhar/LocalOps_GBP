@@ -15,7 +15,7 @@ test("a review shows what decided it, and the panel works by keyboard", async ({
   await panel.getByText("How this was decided").click();
   await expect(panel.locator("mark").first()).toContainText("nail");
   await expect(panel.getByText("High risk")).toBeVisible();
-  await expect(panel.getByText("A strong sign: the AI cannot lower it.")).toBeVisible();
+  await expect(panel.getByText("A strong sign: it counts, unless two readings both find it harmless.")).toBeVisible();
   await expect(panel.getByRole("listitem").filter({ hasText: "First reading" })).toContainText("claude-haiku-5-5, prompt");
   await expect(panel.getByRole("link", { name: "Open it in the approval queue" })).toBeVisible();
   await page.keyboard.press("Escape");

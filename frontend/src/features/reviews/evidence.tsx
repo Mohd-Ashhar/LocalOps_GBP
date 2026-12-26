@@ -66,7 +66,7 @@ export function HowDecided({ of }: { of: Decided }) {
             <li key={signal.intent}>
               &ldquo;{signal.matched}&rdquo; can mean {plain(signal.intent).toLowerCase()}.{" "}
               <span className="text-muted">
-                {signal.strength === "strong" ? "A strong sign: the AI cannot lower it." : "A weak sign: a reason to read again."}
+                {signal.strength === "strong" ? "A strong sign: it counts, unless two readings both find it harmless." : "A weak sign: a reason to read again."}
               </span>
             </li>
           ))}

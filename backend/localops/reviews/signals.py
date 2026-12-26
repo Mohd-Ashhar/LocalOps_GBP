@@ -5,7 +5,7 @@ from dataclasses import dataclass
 
 from localops.domain.enums import Intent
 from localops.domain.plain_text import clean, compile_rule
-from localops.reviews.patterns import STRONG, WEAK
+from localops.reviews.patterns import MAY_SPEAK_TO_THE_SYSTEM, STRONG, WEAK
 
 # Only something that happened, or is threatened, can be denied like this.
 DENIABLE = (Intent.LEGAL_THREAT, Intent.HEALTH_INCIDENT, Intent.SAFETY_INCIDENT, Intent.MEDICAL_HARM)
@@ -33,6 +33,7 @@ _COMPILED = [
     for intent, patterns in table.items()
     for pattern in patterns
 ]
+_SPEAKS = compile_rule(MAY_SPEAK_TO_THE_SYSTEM)
 
 
 @dataclass(frozen=True)
@@ -58,6 +59,17 @@ def find_signals(text: str) -> list[Signal]:
             else:
                 found.setdefault(intent, Signal(intent, "weak", match[0].strip()))
     return list(found.values())
+
+
+def strong_places(text: str) -> list[tuple[int, int]]:
+    """Where every strong pattern matches, even one that is denied, so that none of them is overlooked."""
+    return [
+        match.span() for _, strength, pattern in _COMPILED if strength == "strong" for match in pattern.finditer(text)
+    ]
+
+
+def may_speak_to_the_system(text: str) -> bool:
+    return bool(_SPEAKS.search(clean(text)))
 
 
 def _is_denied(intent: Intent, text: str, match: re.Match[str]) -> bool:

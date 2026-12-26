@@ -13,7 +13,7 @@ from localops.domain.enums import Decision, Intent, RiskLevel, Theme
 from localops.domain.plain_text import clean
 from localops.llm.gateway import CallContext, Gateway, LlmFailure, explain
 from localops.llm.prompts import data_block, load_prompt
-from localops.reviews.signals import Signal, find_signals
+from localops.reviews.signals import Signal, find_signals, may_speak_to_the_system, strong_places
 from localops.settings import load_config
 
 PROMPT = "classify_review.v2"
@@ -85,7 +85,7 @@ def analyse(
             second, reused = _read(gateway, "second_opinion", business, rating, text, context, cache)
     except LlmFailure as error:
         failure, reused = error.kind, False
-    result = _decide(text, signals, first, second, failure)
+    result = _decide(rating, text, signals, first, second, failure)
     result.reused = reused
     readings = [("classify_review", first), ("second_opinion", second)]
     result.trace |= {
@@ -188,12 +188,46 @@ def main_theme(intents: list[Intent], suggested: Theme) -> Theme:
     return next((Theme(theme) for intent, theme in table.items() if intent in intents), suggested)
 
 
+HARMLESS = {Intent.PRAISE, Intent.MILD_COMPLAINT}
+
+
+def overruled(
+    rating: int, text: str, signals: list[Signal], first: Reading | None, second: Reading | None
+) -> list[Signal]:
+    """Strong words that are harmless here, as in 'the flavours exploded'. All of them, or none.
+
+    Both readings have to be sure that a good rating is sincere praise, and both have to quote every one of the words.
+    A reading that says nothing about a word may have missed it, and then the rule stands.
+    """
+    strong = [s for s in signals if s.strength == "strong"]
+    steering = may_speak_to_the_system(text) or any(s.intent is Intent.MANIPULATION_ATTEMPT for s in signals)
+    if not strong or steering or rating < 4:
+        return []
+    for reading in (first, second):
+        if reading is None or reading.certainty != "clear" or reading.tone != "positive":
+            return []
+        if not reading.intents or not HARMLESS.issuperset(reading.intents) or missing_evidence(reading, text):
+            return []
+        if not _quotes_every_strong_word(reading, text):
+            return []
+    return strong
+
+
+def _quotes_every_strong_word(reading: Reading, text: str) -> bool:
+    plain = _squash(text)
+    quotes = [_squash(item.quote) for item in reading.evidence]
+    # A quote counts for the first place it fits, so for a word that comes twice the bare word is not enough.
+    quoted = [(start := plain.find(quote), start + len(quote)) for quote in quotes]
+    return all(any(a <= start and end <= b for a, b in quoted) for start, end in strong_places(plain))
+
+
 def _decide(
-    text: str, signals: list[Signal], first: Reading | None, second: Reading | None, failure: str | None
+    rating: int, text: str, signals: list[Signal], first: Reading | None, second: Reading | None, failure: str | None
 ) -> Analysis:
-    """Rules and both readings can raise the decision. Nothing the model says can lower it."""
+    """Rules and both readings can raise the decision. Only `overruled` can take a rule back."""
     final = second or first
-    strong = [s.intent for s in signals if s.strength == "strong"]
+    harmless = [] if failure else overruled(rating, text, signals, first, second)
+    strong = [s.intent for s in signals if s.strength == "strong" and s not in harmless]
     views = [reading for reading in (first, second) if reading and reading.intents]
     conflict = len({policy(reading.intents) for reading in views}) > 1
     seen = final.intents if final else [s.intent for s in signals if s.strength == "weak"]
@@ -219,7 +253,10 @@ def _decide(
         decision = min(decision, Decision.NEEDS_HUMAN, key=lambda d: d.rank)
         risk = min(risk, RiskLevel.MEDIUM, key=lambda r: r.rank)
     if final and (unseen := [s for s in signals if s.strength == "strong" and s.intent not in final.intents]):
-        notes.append("rule matched: " + ", ".join(f"'{s.matched}'" for s in unseen))
+        words = ", ".join(f"'{s.matched}'" for s in unseen)
+        notes.append(
+            f"a rule knows {words}, and both readings found it harmless" if harmless else f"rule matched: {words}"
+        )
 
     said = [f"{_labels(intents).capitalize()}. {final.summary.strip()}"] if final else []
     reason = " ".join([*said, f"({'; '.join(notes)})"] if notes and said else said or ["; ".join(notes).capitalize()])

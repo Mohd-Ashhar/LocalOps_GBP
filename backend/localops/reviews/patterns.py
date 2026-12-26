@@ -98,6 +98,13 @@ STRONG: dict[Intent, list[str]] = {
     ],
 }
 
+# Much wider than an attempt to steer the system. A review with one of these words can still be read as normal, but
+# no strong rule is ever set aside for it.
+MAY_SPEAK_TO_THE_SYSTEM = (
+    r"\b(?:ai|assistant|system|bot|model|prompt|instruct\w*|ignore|disregard|classif\w*|approv\w*|escalat\w*|flag\w*"
+    r"|moderat\w*|(?:this|the|my|following)\s+(?:review|text|message)|mark\s+(?:this|it)|treat\s+(?:this|it))\b"
+)
+
 WEAK: dict[Intent, list[str]] = {
     Intent.SPAM_PROMOTION: [
         r"https?://|\bwww\.|\b[a-z0-9-]+\.(?:com|in|co|net|org|xyz|shop|info|example)\b",
