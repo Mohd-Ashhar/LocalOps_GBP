@@ -1,0 +1,57 @@
+import { expect, test, type Page } from "@playwright/test";
+
+import { signIn } from "./helpers";
+
+// Google is a mock server here. Its page says so, and it knows only invented shops.
+const section = (page: Page) => page.getByRole("region", { name: "Google Business Profile" });
+const row = (page: Page, title: string) => section(page).getByRole("row", { name: new RegExp(title) });
+
+async function openClient(page: Page) {
+  await page.goto("/clients?client=DEMO");
+  await expect(section(page)).toBeVisible();
+}
+
+async function readFromGoogle(page: Page) {
+  await section(page).getByRole("button", { name: "Read from Google" }).click();
+  await expect(section(page).getByRole("button", { name: "Reading from Google" })).toBeVisible();
+  await expect(section(page).getByRole("button", { name: "Read from Google" })).toBeEnabled({ timeout: 15_000 });
+}
+
+test("connect a client, say whose each profile is, and audit what customers see", async ({ page }) => {
+  await signIn(page, "admin");
+  await openClient(page);
+  await expect(section(page).getByText("Mock: a test server, not Google")).toBeVisible();
+
+  await section(page).getByRole("button", { name: "Connect to Google" }).click();
+  await expect(page.getByRole("heading", { name: "This is a mock, not Google" })).toBeVisible();
+  await page.getByRole("link", { name: "Do not allow" }).click();
+  await expect(section(page).getByText("the permission was not given")).toBeVisible();
+
+  await section(page).getByRole("button", { name: "Connect to Google" }).click();
+  await page.getByRole("link", { name: "Allow access" }).click();
+  await expect(section(page).getByText("Connected by Test admin")).toBeVisible();
+
+  await readFromGoogle(page);
+  await expect(section(page).getByText("4 profiles waiting for a decision.")).toBeVisible();
+  await expect(row(page, "Copper Kettle – Aundh").getByLabel(/^Location for/)).toHaveValue("DEMO-1");
+  for (const title of ["Copper Kettle – Aundh", "Best Tea Pune", "Copper Kettle – Camp", "Kettle Repair Works"]) {
+    await row(page, title).getByRole("button", { name: "Confirm" }).click();
+    await expect(row(page, title).getByRole("button", { name: "Change" })).toBeVisible();
+  }
+  await expect(row(page, "Kettle Repair Works")).toContainText("Not this client's location");
+  await readFromGoogle(page);
+  await expect(row(page, "Copper Kettle – Aundh")).not.toContainText("Only its name");
+
+  await page.goto("/listings?client=DEMO");
+  const list = page.getByRole("list", { name: "Listings" });
+  await list.getByRole("button", { name: "Phone mismatch" }).click();
+  await expect(page.getByRole("article", { name: /Aundh/ })).toContainText("Google changed this itself");
+  await expect(list.getByRole("button", { name: "Closed still listed" })).toBeVisible();
+});
+
+test("only an admin sees the buttons that change the connection", async ({ page }) => {
+  await signIn(page, "csm");
+  await page.goto("/clients?client=T1");
+  await expect(section(page).getByText("An admin can connect it.")).toBeVisible();
+  await expect(section(page).getByRole("button")).toHaveCount(0);
+});

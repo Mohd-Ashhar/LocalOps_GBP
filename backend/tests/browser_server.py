@@ -11,12 +11,18 @@ import psycopg
 
 NAME = "localops_browser"
 SERVER = "127.0.0.1:55432"
-PORT = int(os.environ.get("BROWSER_API_PORT", "8100"))
+PORT = int(os.environ.get("BROWSER_API_PORT", "8110"))
 PASSWORD = "browser-test-only"  # noqa: S105  (this database exists only while the tests run)
 os.environ["DATABASE_URL"] = f"postgresql+psycopg://localops:localops@{SERVER}/{NAME}"
 os.environ["ANTHROPIC_API_KEY"] = "not-a-real-key"
 os.environ["SOURCE_DATABASE_URL"] = ""
 os.environ["ALLOWED_ORIGINS"] = '["http://localhost:3100"]'
+GOOGLE_PORT = PORT + 1
+os.environ["GOOGLE_MODE"] = "mock"
+os.environ["GOOGLE_CLIENT_ID"], os.environ["GOOGLE_CLIENT_SECRET"] = "mock-client", "mock-secret"
+os.environ["GOOGLE_TOKEN_KEY"] = "browser-test-only-browser-test-only-0000000="  # noqa: S105
+os.environ["GOOGLE_REDIRECT_URL"] = "http://localhost:3100/api/v1/google/callback"
+os.environ["GOOGLE_MOCK_URL"] = os.environ["GOOGLE_MOCK_BROWSER_URL"] = f"http://127.0.0.1:{GOOGLE_PORT}"
 
 
 PEOPLE = [  # one test changes the password of "leaver", so no other test signs in with it
@@ -99,8 +105,12 @@ def main() -> None:
     from localops.api.app import app
     from localops.db.session import session_scope
     from localops.domain.enums import Part
+    from localops.ingest.own_client import read_client_file
+    from localops.ingest.snapshot import save_snapshot
     from localops.settings import ROOT
     from localops.workflows.runner import claim, create_run, execute, work_forever
+    from mock_google.__main__ import app as google_app
+    from mock_google.demo import demo_world
     from tests.factories import AS_OF
     from tests.world import SensibleModel, load_world
 
@@ -116,13 +126,17 @@ def main() -> None:
     app.dependency_overrides[transport] = lambda: model
     for client in ("T1", "T2"):
         with session_scope() as session:
-            mine = claim(create_run(session, client, AS_OF, [part.value for part in Part]))
+            mine = claim(create_run(session, client, AS_OF, [part.value for part in Part if part != Part.GOOGLE]))
         execute(mine, model)
     with session_scope() as session:
+        demo = ROOT / "backend" / "mock_google" / "demo_client.yaml"
+        save_snapshot(session, read_client_file(demo), is_local=True)
         add_people(session)
         interrupt_an_edit(session)
     add_evaluations(session_scope)
     threading.Thread(target=work_forever, args=(model, 0.2), daemon=True).start()
+    google = uvicorn.Server(uvicorn.Config(google_app(demo_world()), port=GOOGLE_PORT, log_level="warning"))
+    threading.Thread(target=google.run, daemon=True).start()
     # Without "lifespan" there is no line for every request.
     uvicorn.run(app, host="127.0.0.1", port=PORT, log_level="warning", lifespan="off")
 

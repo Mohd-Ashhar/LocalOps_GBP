@@ -3,6 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 
+import { GoogleSection } from "@/components/google";
 import { Section, TableBox, Tabs } from "@/components/parts";
 import { Failed, Loading, PageHead, Tag } from "@/components/ui";
 import { api, query, type Schemas } from "@/lib/api";
@@ -35,11 +36,12 @@ export default function ClientsPage() {
         label="Client"
         value={id ?? ""}
         choices={me.clients.map((client) => ({ key: client.client_id, label: client.client_name }))}
-        onChange={(key) => set({ client: key })}
+        onChange={(key) => set({ client: key, google: null })}
       />
       {error && <Failed error={error} retry={() => void refetch()} />}
       {!data && !error && <Loading />}
       {data && <Client client={data} />}
+      {data && <GoogleSection key={data.client_id} client={data} />}
     </>
   );
 }
