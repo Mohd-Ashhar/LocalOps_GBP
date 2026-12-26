@@ -105,9 +105,10 @@ def main() -> None:
     from localops.api.app import app
     from localops.db.session import session_scope
     from localops.domain.enums import Part
+    from localops.google import publish
     from localops.ingest.own_client import read_client_file
     from localops.ingest.snapshot import save_snapshot
-    from localops.settings import ROOT
+    from localops.settings import ROOT, load_config
     from localops.workflows.runner import claim, create_run, execute, work_forever
     from mock_google.__main__ import app as google_app
     from mock_google.demo import demo_world
@@ -135,6 +136,8 @@ def main() -> None:
         interrupt_an_edit(session)
     add_evaluations(session_scope)
     threading.Thread(target=work_forever, args=(model, 0.2), daemon=True).start()
+    load_config("google")["publishing"]["see_result_after_minutes"] = [0.02]  # nobody wants to wait a minute here
+    threading.Thread(target=publish.work_forever, args=(0.2,), daemon=True).start()
     google = uvicorn.Server(uvicorn.Config(google_app(demo_world()), port=GOOGLE_PORT, log_level="warning"))
     threading.Thread(target=google.run, daemon=True).start()
     # Without "lifespan" there is no line for every request.

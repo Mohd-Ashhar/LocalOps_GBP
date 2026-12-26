@@ -5,10 +5,14 @@ import { useEffect, useState, type ReactNode } from "react";
 
 import { DraftCheck, SavedCheck } from "@/components/check-state";
 import { Evidence } from "@/components/evidence";
+import { GoogleRequest, PublishButtons, PublishingState } from "@/components/publishing";
 import { Button, Failed, LaneTag, Loading, ReasonDialog, StatusTag } from "@/components/ui";
 import { api, type ItemDetail, type Schemas } from "@/lib/api";
 import { compareWords } from "@/lib/diff";
-import { CHECKS, DID, plain, showDate, showTime, TYPES } from "@/lib/format";
+import { CHECKS, didWhat, showDate, showTime, TYPES } from "@/lib/format";
+
+/** A post can wait for days, and then there is nothing to see until its hour comes. */
+const isSoon = (moment: string | null) => !moment || new Date(moment).getTime() - Date.now() < 10 * 60_000;
 
 type Payload = Record<string, string>;
 type Action = Schemas["ActionIn"]["action"];
@@ -37,7 +41,11 @@ export function ItemView({ id, onNext, onClose }: { id: string; onNext: () => vo
   const { data, error, refetch } = useQuery({
     queryKey: key,
     queryFn: () => api.get<ItemDetail>(`/work-items/${id}`),
-    refetchInterval: ({ state }) => (state.data?.item.check === "pending" ? 5000 : false),
+    refetchInterval: ({ state }) => {
+      const now = state.data;
+      const moving = now?.item.check === "pending" || (now?.item.status === "PUBLISHING" && isSoon(now.publishing.next_try_at));
+      return moving ? 5000 : false;
+    },
   });
   const [draft, setDraft] = useState<Payload | null>(null);
   const [asking, setAsking] = useState<Action | null>(null);
@@ -144,6 +152,7 @@ export function ItemView({ id, onNext, onClose }: { id: string; onNext: () => vo
               {rejection.user} rejected this: &ldquo;{rejection.reason}&rdquo;
             </p>
           )}
+          <PublishingState detail={data} />
           {change.error && <Failed error={change.error} />}
 
           <div className="mt-5 flex flex-wrap gap-x-3 gap-y-2">
@@ -161,15 +170,15 @@ export function ItemView({ id, onNext, onClose }: { id: string; onNext: () => vo
                     Approve
                   </Button>
                 )}
-                {can("publish") && (
-                  <Button
-                    look="main"
-                    disabled={change.isPending}
-                    onClick={() => change.mutate({ path: "/publish", body: { version_no: item.current_version } })}
-                  >
-                    Publish (simulated)
-                  </Button>
-                )}
+                <PublishButtons
+                  key={`${id}${data.publishing.current_reply}`}
+                  detail={data}
+                  busy={change.isPending}
+                  onPublish={(replace) =>
+                    change.mutate({ path: "/publish", body: { version_no: item.current_version, replace } })
+                  }
+                  onWithdraw={() => act("withdraw")}
+                />
                 {can("answer") && (
                   <Button look="main" onClick={() => start("answer")}>
                     Answer
@@ -354,42 +363,6 @@ function Changed({ detail }: { detail: ItemDetail }) {
   );
 }
 
-function GoogleRequest({ detail }: { detail: ItemDetail }) {
-  const { request, published_at: published } = detail;
-  const decided = ["APPROVED", "PUBLISHED_SIMULATED"].includes(detail.item.status);
-  return (
-    <details key={detail.item.status} open={decided} className="border-t border-line px-5 py-4">
-      <summary className="font-display text-lg font-semibold">
-        {published ? "Request recorded for Google" : "What would be sent to Google"}
-      </summary>
-      <p className="mt-2 max-w-prose text-quiet">
-        {published
-          ? `Recorded on ${showTime(published)}. This is a simulation, so nothing was sent.`
-          : "Publishing is simulated. This system has no connection to Google."}
-      </p>
-      {request.kind === "api" ? (
-        <div className="mt-3 overflow-x-auto rounded-md bg-ink p-4 font-mono text-[13px] leading-relaxed text-white">
-          <p className="mb-2 break-all">
-            <strong className="text-pulp">{request.method}</strong> {request.url}
-          </p>
-          <pre className="whitespace-pre-wrap">{JSON.stringify(request.body, null, 2)}</pre>
-        </div>
-      ) : (
-        <ol className="mt-3 list-decimal space-y-1 pl-5">
-          {request.steps.map((step) => (
-            <li key={step}>{step}</li>
-          ))}
-        </ol>
-      )}
-      <ul className="mt-3 max-w-prose list-disc space-y-1 pl-5 text-quiet">
-        {request.notes.map((note) => (
-          <li key={note}>{note}</li>
-        ))}
-      </ul>
-    </details>
-  );
-}
-
 function History({ detail }: { detail: ItemDetail }) {
   return (
     <details className="border-t border-line px-5 py-4">
@@ -404,7 +377,7 @@ function History({ detail }: { detail: ItemDetail }) {
           return (
             <li key={event.created_at + event.action} className="border-l-2 border-line pl-3">
               <p>
-                <strong>{event.user}</strong> {DID[event.action] ?? plain(event.action)}{" "}
+                <strong>{event.user}</strong> {didWhat(event)}{" "}
                 <time className="text-quiet" dateTime={event.created_at} title={showDate(event.created_at)}>
                   {showTime(event.created_at)}
                 </time>

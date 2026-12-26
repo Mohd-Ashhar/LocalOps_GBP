@@ -9,6 +9,7 @@ from sqlalchemy import select
 
 from localops.db.models import GoogleLocation
 from localops.domain.enums import RunStatus
+from localops.google import publish
 from localops.workflows.runner import claim_next, execute
 from mock_google.world import MockGoogle, Place
 from tests.people import sign_in
@@ -62,8 +63,8 @@ def hilltop(**changes) -> dict:
 
 
 class Clock:
-    def __init__(self) -> None:
-        self.now = NOW
+    def __init__(self, now: datetime = NOW) -> None:
+        self.now = now
 
     def __call__(self) -> datetime:
         return self.now
@@ -122,3 +123,22 @@ def decide(db, name: str, location_id: str | None, mapping: str = "confirmed", c
     """An admin says which official location a profile belongs to."""
     url = f"/api/v1/clients/{client_id}/google/locations/{profiles(db, client_id)[name].id}"
     return sign_in("admin").put(url, json={"mapping": mapping, "location_id": location_id})
+
+
+def agree(client_id: str = "T1", agreed: bool = True):
+    """An admin notes that the client wants its replies and posts published."""
+    note = {"agreed": agreed, "note": "Agreed by e-mail on 2 December"}
+    return sign_in("admin").put(f"/api/v1/clients/{client_id}/google/publishing", json=note)
+
+
+def ask_to_publish(client: TestClient, item: str, version: int = 1, replace: bool = False):
+    return client.post(f"/api/v1/work-items/{item}/publish", json={"version_no": version, "replace": replace})
+
+
+def deliver(db) -> bool:
+    """One step of the publisher. Returns whether anything was due."""
+    with db() as session:
+        mine = publish.claim_next(session)
+    if mine:
+        publish.work_on(mine)
+    return mine is not None

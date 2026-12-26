@@ -378,7 +378,7 @@ export interface paths {
         put?: never;
         /**
          * Publish Item
-         * @description Records the Google request as simulated. Nothing leaves this system.
+         * @description Hands the approved text to the publisher. If the client's data was imported, it only records the request.
          */
         post: operations["publish_item_api_v1_work_items__item_id__publish_post"];
         delete?: never;
@@ -608,7 +608,7 @@ export interface components {
              * Action
              * @enum {string}
              */
-            action: "edit" | "recheck" | "accept_unchecked" | "approve" | "reject" | "ask" | "answer" | "escalate" | "reopen";
+            action: "edit" | "recheck" | "accept_unchecked" | "approve" | "reject" | "ask" | "answer" | "escalate" | "reopen" | "withdraw";
             /** Version No */
             version_no: number;
             /** Reason */
@@ -1179,6 +1179,7 @@ export interface components {
             /** Events */
             events: components["schemas"]["EventOut"][];
             request: components["schemas"]["RequestPreview"];
+            publishing: components["schemas"]["PublishingOut"];
             /** Published At */
             published_at: string | null;
         };
@@ -1389,8 +1390,12 @@ export interface components {
             };
             /** Approved */
             approved: number;
+            /** Publishing */
+            publishing: number;
             /** Published */
             published: number;
+            /** Not Published */
+            not_published: number;
         };
         /**
          * Part
@@ -1412,6 +1417,22 @@ export interface components {
             /** Message */
             message: string;
         };
+        /** PublishIn */
+        PublishIn: {
+            /** Version No */
+            version_no: number;
+            /**
+             * Replace
+             * @default false
+             */
+            replace: boolean;
+        };
+        /**
+         * PublishState
+         * @description Where a request to Google stands. Only what Google itself shows can make it LIVE.
+         * @enum {string}
+         */
+        PublishState: "simulated" | "waiting" | "sending" | "sent" | "live" | "refused" | "failed" | "unclear" | "withdrawn";
         /** PublishingIn */
         PublishingIn: {
             /** Agreed */
@@ -1421,6 +1442,26 @@ export interface components {
              * @default
              */
             note: string;
+        };
+        /**
+         * PublishingOut
+         * @description Where this item goes, and how far it has come.
+         */
+        PublishingOut: {
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "simulated" | "mock" | "live";
+            /** Blocked */
+            blocked: string | null;
+            /** Current Reply */
+            current_reply: string | null;
+            state: components["schemas"]["PublishState"] | null;
+            /** Problem */
+            problem: string | null;
+            /** Next Try At */
+            next_try_at: string | null;
         };
         /** QuoteOut */
         QuoteOut: {
@@ -1465,6 +1506,8 @@ export interface components {
             title: string;
             /** Action */
             action: string;
+            /** To Status */
+            to_status: string | null;
             /** User */
             user: string;
             /** Reason */
@@ -1891,11 +1934,6 @@ export interface components {
             /** Context */
             ctx?: Record<string, never>;
         };
-        /** VersionIn */
-        VersionIn: {
-            /** Version No */
-            version_no: number;
-        };
         /** VersionOut */
         VersionOut: {
             /** Version No */
@@ -1922,7 +1960,7 @@ export interface components {
          * WorkItemStatus
          * @enum {string}
          */
-        WorkItemStatus: "PENDING_REVIEW" | "CLARIFICATION" | "ESCALATED" | "APPROVED" | "REJECTED" | "PUBLISHED_SIMULATED" | "SUPERSEDED";
+        WorkItemStatus: "PENDING_REVIEW" | "CLARIFICATION" | "ESCALATED" | "APPROVED" | "REJECTED" | "PUBLISHING" | "PUBLISHED" | "PUBLISH_FAILED" | "PUBLISHED_SIMULATED" | "SUPERSEDED";
         /**
          * WorkItemType
          * @enum {string}
@@ -2616,7 +2654,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["VersionIn"];
+                "application/json": components["schemas"]["PublishIn"];
             };
         };
         responses: {

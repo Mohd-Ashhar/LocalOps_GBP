@@ -35,6 +35,7 @@ from localops.domain.enums import (
     IssueType,
     Mapping,
     MatchOutcome,
+    PublishState,
     RiskLevel,
     Role,
     RunStatus,
@@ -211,7 +212,7 @@ class ReviewRow(SnapshotMixin, FromGoogleMixin, Base):
     author: Mapped[str]
     posted_at: Mapped[datetime]
     replied: Mapped[bool]
-    google_name: Mapped[str | None] = mapped_column(unique=True)  # accounts/1/locations/2/reviews/3
+    google_name: Mapped[str | None] = mapped_column(unique=True)  # locations/2/reviews/3
     changed_at: Mapped[datetime | None]  # when the reviewer last changed it, according to Google
     reply_text: Mapped[str | None]
     reply_state: Mapped[str | None]  # Google's moderation: PENDING, APPROVED or REJECTED
@@ -265,7 +266,7 @@ class GoogleConnection(Base):
     connected_by: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
     connected_at: Mapped[datetime] = created()
     problem: Mapped[str | None]
-    # Publishing stays simulated until an admin has written down that the client agreed.
+    # Nothing is published until an admin has written down that the client agreed.
     publishing_agreed_at: Mapped[datetime | None]
     publishing_agreed_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
     publishing_note: Mapped[str | None]
@@ -677,24 +678,61 @@ class WorkItemEvent(Base):
 
 
 class PublishJob(Base):
-    """The Google request an approved item would send. Nothing is ever sent."""
+    """One approved version on its way to Google. A simulated one is only recorded, and never sent."""
 
     __tablename__ = "publish_jobs"
-    __table_args__ = (CheckConstraint("status = 'simulated'", name="simulated_only"),)
+    __table_args__ = (
+        one_of("status", PublishState),
+        CheckConstraint("mode IN ('simulated', 'mock', 'live')", name="mode_valid"),
+        CheckConstraint("(mode = 'simulated') = (status = 'simulated')", name="simulated_is_never_sent"),
+        # An item can be tried again only after the last try has ended without a result on Google.
+        Index(
+            "uq_publish_jobs_one_at_a_time",
+            "work_item_id",
+            unique=True,
+            postgresql_where=text("status NOT IN ('refused', 'failed', 'unclear', 'withdrawn')"),
+        ),
+        Index("ix_publish_jobs_due", "next_try_at", postgresql_where=text("next_try_at IS NOT NULL")),
+    )
 
     id: Mapped[uuid.UUID] = uuid_pk()
-    work_item_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("work_items.id", ondelete="CASCADE"), unique=True)
+    work_item_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("work_items.id", ondelete="CASCADE"), index=True)
     version_no: Mapped[int]
     request: Mapped[dict[str, Any]]
-    status: Mapped[str] = mapped_column(default="simulated", server_default=text("'simulated'"))
+    mode: Mapped[str] = mapped_column(server_default=text("'simulated'"))
+    status: Mapped[str]
+    replaces: Mapped[str | None]  # a digest of the reply on Google that the person agreed to replace
+    google_name: Mapped[str | None]  # locations/2/localPosts/3, once Google has it
+    problem: Mapped[str | None]
+    tries: Mapped[int] = mapped_column(default=0, server_default=text("0"))  # that did not settle it
+    next_try_at: Mapped[datetime | None]
+    lease_until: Mapped[datetime | None]
+    lease_owner: Mapped[uuid.UUID | None]
     created_by: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
     created_at: Mapped[datetime] = created()
+    sent_at: Mapped[datetime | None]
+    finished_at: Mapped[datetime | None]
+
+
+class PublishAttempt(Base):
+    """What the publisher did with a job, step by step. A row is written before anything is sent.
+
+    The database refuses changes to this table.
+    """
+
+    __tablename__ = "publish_attempts"
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    job_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("publish_jobs.id", ondelete="CASCADE"), index=True)
+    created_at: Mapped[datetime] = created()
+    step: Mapped[str]  # check, send, look or follow
+    result: Mapped[str]  # one word, never a text
 
 
 class AuditEvent(Base):
     """Security and administration trail: sign-ins, runs started, exports, refused access.
 
-    The database refuses changes to this table, to work_item_versions and to work_item_events.
+    The database refuses changes to this table, and to versions, events and publish attempts.
     """
 
     __tablename__ = "audit_events"

@@ -1113,7 +1113,7 @@
      "approvals"
     ],
     "summary": "Publish Item",
-    "description": "Records the Google request as simulated. Nothing leaves this system.",
+    "description": "Hands the approved text to the publisher. If the client's data was imported, it only records the request.",
     "operationId": "publish_item_api_v1_work_items__item_id__publish_post",
     "parameters": [
      {
@@ -1132,7 +1132,7 @@
      "content": {
       "application/json": {
        "schema": {
-        "$ref": "#/components/schemas/VersionIn"
+        "$ref": "#/components/schemas/PublishIn"
        }
       }
      }
@@ -1759,7 +1759,8 @@
        "ask",
        "answer",
        "escalate",
-       "reopen"
+       "reopen",
+       "withdraw"
       ],
       "title": "Action"
      },
@@ -3379,6 +3380,9 @@
      "request": {
       "$ref": "#/components/schemas/RequestPreview"
      },
+     "publishing": {
+      "$ref": "#/components/schemas/PublishingOut"
+     },
      "published_at": {
       "anyOf": [
        {
@@ -3406,6 +3410,7 @@
      "versions",
      "events",
      "request",
+     "publishing",
      "published_at"
     ],
     "title": "ItemDetail"
@@ -3963,9 +3968,17 @@
       "type": "integer",
       "title": "Approved"
      },
+     "publishing": {
+      "type": "integer",
+      "title": "Publishing"
+     },
      "published": {
       "type": "integer",
       "title": "Published"
+     },
+     "not_published": {
+      "type": "integer",
+      "title": "Not Published"
      }
     },
     "type": "object",
@@ -3975,7 +3988,9 @@
      "decisions",
      "waiting_by_type",
      "approved",
-     "published"
+     "publishing",
+     "published",
+     "not_published"
     ],
     "title": "Overview"
    },
@@ -4022,6 +4037,40 @@
     ],
     "title": "ProblemOut"
    },
+   "PublishIn": {
+    "properties": {
+     "version_no": {
+      "type": "integer",
+      "title": "Version No"
+     },
+     "replace": {
+      "type": "boolean",
+      "title": "Replace",
+      "default": false
+     }
+    },
+    "type": "object",
+    "required": [
+     "version_no"
+    ],
+    "title": "PublishIn"
+   },
+   "PublishState": {
+    "type": "string",
+    "enum": [
+     "simulated",
+     "waiting",
+     "sending",
+     "sent",
+     "live",
+     "refused",
+     "failed",
+     "unclear",
+     "withdrawn"
+    ],
+    "title": "PublishState",
+    "description": "Where a request to Google stands. Only what Google itself shows can make it LIVE."
+   },
    "PublishingIn": {
     "properties": {
      "agreed": {
@@ -4040,6 +4089,85 @@
      "agreed"
     ],
     "title": "PublishingIn"
+   },
+   "PublishingOut": {
+    "properties": {
+     "mode": {
+      "type": "string",
+      "enum": [
+       "simulated",
+       "mock",
+       "live"
+      ],
+      "title": "Mode"
+     },
+     "blocked": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Blocked"
+     },
+     "current_reply": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Current Reply"
+     },
+     "state": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/PublishState"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "problem": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Problem"
+     },
+     "next_try_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Next Try At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "mode",
+     "blocked",
+     "current_reply",
+     "state",
+     "problem",
+     "next_try_at"
+    ],
+    "title": "PublishingOut",
+    "description": "Where this item goes, and how far it has come."
    },
    "QuoteOut": {
     "properties": {
@@ -4151,6 +4279,17 @@
       "type": "string",
       "title": "Action"
      },
+     "to_status": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "To Status"
+     },
      "user": {
       "type": "string",
       "title": "User"
@@ -4178,6 +4317,7 @@
      "client_id",
      "title",
      "action",
+     "to_status",
      "user",
      "reason",
      "created_at"
@@ -5345,19 +5485,6 @@
     ],
     "title": "ValidationError"
    },
-   "VersionIn": {
-    "properties": {
-     "version_no": {
-      "type": "integer",
-      "title": "Version No"
-     }
-    },
-    "type": "object",
-    "required": [
-     "version_no"
-    ],
-    "title": "VersionIn"
-   },
    "VersionOut": {
     "properties": {
      "version_no": {
@@ -5424,6 +5551,9 @@
      "ESCALATED",
      "APPROVED",
      "REJECTED",
+     "PUBLISHING",
+     "PUBLISHED",
+     "PUBLISH_FAILED",
      "PUBLISHED_SIMULATED",
      "SUPERSEDED"
     ],

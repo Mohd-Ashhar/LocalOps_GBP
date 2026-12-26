@@ -3,6 +3,7 @@
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, Literal, Self
+from zoneinfo import ZoneInfo
 
 import yaml
 from pydantic import SecretStr, model_validator
@@ -10,6 +11,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 ROOT = Path(__file__).resolve().parents[2]
 CONFIG_DIR = ROOT / "backend" / "config"
+INDIA = ZoneInfo("Asia/Kolkata")  # every location is there, so its days begin and end there
 
 
 class Settings(BaseSettings):

@@ -3,5 +3,14 @@ requests_per_second: 5          # Google allows 300 a minute for each API
 timeout_seconds: 30
 read_attempts: 4                # for answers that say "try again": 429, 5xx and lost connections
 longest_wait_seconds: 60
+read_all_reviews_every_days: 7  # in between, only new and changed reviews are read
 
 sign_in_minutes: 10             # how long a person has to finish signing in at Google
+
+publishing:
+  posts_go_out_at: "10:00"      # in India, on the day of the post
+  # When Google is busy or an answer was lost. After the last one, a person has to look.
+  try_again_after_minutes: [1, 5, 15, 60]
+  # Google checks every reply and post before it shows it. The last number repeats until it has decided.
+  see_result_after_minutes: [1, 5, 30, 120, 1440]
+  wait_for_result_days: 14

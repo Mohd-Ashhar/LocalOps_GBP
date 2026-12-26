@@ -15,6 +15,7 @@ from localops.domain.enums import (
     EvalStage,
     Mapping,
     Part,
+    PublishState,
     RiskLevel,
     Role,
     RunStatus,
@@ -173,6 +174,17 @@ class RequestPreview(Out):
     notes: list[str]
 
 
+class PublishingOut(Out):
+    """Where this item goes, and how far it has come."""
+
+    mode: Literal["simulated", "mock", "live"]
+    blocked: str | None  # why it cannot be published now
+    current_reply: str | None  # what customers see under the review on Google
+    state: PublishState | None
+    problem: str | None
+    next_try_at: datetime | None
+
+
 class ItemDetail(Out):
     item: ItemSummary
     context: dict[str, Any]
@@ -186,11 +198,15 @@ class ItemDetail(Out):
     versions: list[VersionOut]
     events: list[EventOut]
     request: RequestPreview
+    publishing: PublishingOut
     published_at: datetime | None
 
 
 class ActionIn(BaseModel):
-    action: Literal["edit", "recheck", "accept_unchecked", "approve", "reject", "ask", "answer", "escalate", "reopen"]
+    action: Literal[
+        *("edit", "recheck", "accept_unchecked", "approve", "reject", "ask", "answer", "escalate", "reopen"),
+        "withdraw",
+    ]
     version_no: int
     reason: PlainText | None = Field(default=None, max_length=1000)
     payload: dict[str, Any] | None = None
@@ -206,8 +222,9 @@ class CheckOut(Out):
     note: str | None  # what this quick check leaves out
 
 
-class VersionIn(BaseModel):
+class PublishIn(BaseModel):
     version_no: int
+    replace: bool = False  # the person saw the reply that is on Google, and wants this one instead
 
 
 class ChosenItem(BaseModel):
@@ -304,6 +321,7 @@ class RecentDecision(Out):
     client_id: str
     title: str
     action: str
+    to_status: str | None
     user: str
     reason: str | None
     created_at: datetime
@@ -315,7 +333,9 @@ class Overview(Out):
     decisions: list[RecentDecision]
     waiting_by_type: dict[str, int]
     approved: int
+    publishing: int
     published: int
+    not_published: int
 
 
 class LocationOut(Out):

@@ -184,7 +184,7 @@ function DayList({ day, posts, client }: { day: string; posts: Post[]; client: s
               </Link>
               <StatusTag status={post.status} />
               {post.needs_confirmation && <Tag tone="pulp">Confirm first</Tag>}
-              {post.status !== "PUBLISHED_SIMULATED" && <CheckWarning of={post} />}
+              {!post.status.startsWith("PUBLISH") && <CheckWarning of={post} />}
             </p>
             <p className="mt-1.5 max-w-prose">{post.text || <span className="text-quiet">No draft yet</span>}</p>
             <p className="mt-1 text-quiet">Button: {post.cta}</p>

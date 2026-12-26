@@ -3,13 +3,12 @@
 from collections import Counter
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
-from zoneinfo import ZoneInfo
 
 from localops.domain.enums import Decision, Theme
 from localops.domain.models import Location, Review
 from localops.reviews.classify import Analysis
+from localops.settings import INDIA
 
-INDIA = ZoneInfo("Asia/Kolkata")
 MIN_FOR_TREND = 3
 MIN_CHANGE = 0.3
 

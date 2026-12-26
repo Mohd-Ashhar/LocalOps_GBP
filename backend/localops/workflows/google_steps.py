@@ -40,9 +40,10 @@ def locations_step(ctx: RunContext, subject: dict[str, Any], last_try: bool) -> 
         client_id = ctx.client.client_id
         counts = sync.save_locations(session, client_id, found, list(ctx.locations.values()))
         rows = session.scalars(_confirmed(client_id).order_by(GoogleLocation.name)).all()
-        add_steps(
-            session, ctx, [NewStep(f"listing:{row.name}", "google_listing", 2, {"id": str(row.id)}) for row in rows]
-        )
+        # A review belongs to a listing, so the listings come first.
+        kinds = {"google_listing": 2, "google_reviews": 3}
+        for kind, stage in kinds.items():
+            add_steps(session, ctx, [NewStep(f"{kind}:{row.name}", kind, stage, {"id": str(row.id)}) for row in rows])
         return counts | {"confirmed": len(rows)}
 
     return save
@@ -90,7 +91,17 @@ def listing_step(ctx: RunContext, subject: dict[str, Any], last_try: bool) -> Sa
     )
 
 
+def reviews_step(ctx: RunContext, subject: dict[str, Any], last_try: bool) -> Save:
+    def keep(session: Session, row: GoogleLocation, found: tuple[list[dict[str, Any]], bool]) -> dict[str, Any]:
+        if row.synced_at is None:
+            return {"skipped": "its listing could not be read"}
+        return sync.save_reviews(session, row, *found)
+
+    return _for_one_location(ctx, subject, last_try, sync.read_reviews, keep)
+
+
 HANDLERS: dict[str, Callable[[RunContext, dict[str, Any], bool], Save]] = {
     "google_locations": locations_step,
     "google_listing": listing_step,
+    "google_reviews": reviews_step,
 }

@@ -1,5 +1,6 @@
 import os
 import sys
+from datetime import UTC, datetime
 from pathlib import Path
 
 import psycopg
@@ -117,6 +118,16 @@ def connected(db, claude, google):
         add_people(session)
     assert connect(sign_in("admin"), google).endswith("=connected")
     return db
+
+
+@pytest.fixture
+def later(monkeypatch):
+    """The publisher's clock. It starts at 11:30 in India on the first day of the example offer."""
+    from tests.google_world import Clock
+
+    clock = Clock(datetime(2026, 12, 28, 6, tzinfo=UTC))
+    monkeypatch.setattr("localops.clock.now", clock)
+    return clock
 
 
 @pytest.fixture(scope="session")

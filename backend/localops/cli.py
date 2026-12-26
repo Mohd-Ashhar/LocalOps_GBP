@@ -4,6 +4,7 @@ import logging
 from datetime import datetime
 from decimal import Decimal
 from pathlib import Path
+from threading import Thread
 
 import typer
 from sqlalchemy import func, select
@@ -177,10 +178,14 @@ def seed_users():
 
 @app.command()
 def worker():
-    """Run queued work, such as runs started from the web app."""
+    """Run queued work: runs started from the web app, and approved replies and posts on their way to Google."""
+    from localops.google import publish
     from localops.llm.gateway import AnthropicTransport
+    from localops.settings import get_settings
     from localops.workflows.runner import ai_is_ready, work_forever
 
+    if get_settings().google_mode != "off":
+        Thread(target=publish.work_forever, name="publisher", daemon=True).start()
     work_forever(AnthropicTransport() if ai_is_ready() else None)
 
 

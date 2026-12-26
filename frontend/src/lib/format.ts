@@ -96,7 +96,14 @@ export const DID: Record<string, string> = {
   escalate: "escalated it",
   reopen: "reopened it",
   publish: "published it (simulated)",
+  withdraw: "stopped it before it was sent",
+  sent: "sent it to Google",
+  published: "found it live on Google",
+  publish_failed: "could not publish it",
 };
+
+export const didWhat = ({ action, to_status }: { action: string; to_status: string | null }) =>
+  action === "publish" && to_status === "PUBLISHING" ? "asked to publish it on Google" : (DID[action] ?? plain(action));
 
 export const TYPES: Record<string, string> = {
   listing_fix: "Listing fix",
@@ -111,6 +118,9 @@ export const STATUSES: Record<string, string> = {
   ESCALATED: "Escalated",
   APPROVED: "Approved",
   REJECTED: "Rejected",
+  PUBLISHING: "Being published",
+  PUBLISHED: "Published",
+  PUBLISH_FAILED: "Not published",
   PUBLISHED_SIMULATED: "Published (simulated)",
   SUPERSEDED: "No longer needed",
 };

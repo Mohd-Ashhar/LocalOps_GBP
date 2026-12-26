@@ -4,24 +4,30 @@ import time
 import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import UTC, date, datetime
+from datetime import time as time_of_day
 from typing import Any
 
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
-from localops import logs
-from localops.approvals.checks import check_in_full, check_with_code, clean_payload, is_outdated
+from localops import clock, logs
+from localops.approvals.checks import POSTS, check_in_full, check_with_code, clean_payload, is_outdated
 from localops.approvals.publisher import build_request
 from localops.approvals.queue import current_version
+from localops.approvals.target import SIMULATED, digest, find_target
 from localops.db.models import PublishJob, User, WorkItem, WorkItemEvent, WorkItemVersion
 from localops.db.session import session_scope
-from localops.domain.enums import CheckState, Decision, Role, WorkItemStatus
+from localops.domain.enums import OPEN_STATUSES, CheckState, Decision, PublishState, Role, WorkItemStatus
 from localops.llm.gateway import Gateway
+from localops.settings import INDIA, load_config
 from localops.validation.meaning import state_of
 
 S = WorkItemStatus
 CHECKED = ("edit", "recheck")  # these end with the AI reading the text
 ADMIN_ONLY = {"accept_unchecked"}
+AFTER_APPROVAL = ("publish", "withdraw", "sent", "published", "publish_failed")  # these leave the approval as it is
+TOO_LATE = "It is already on its way to Google, so it cannot be withdrawn"
 
 
 class Refused(Exception):
@@ -49,8 +55,10 @@ RULES = {
     "ask": Rule((S.PENDING_REVIEW,), S.CLARIFICATION, needs_reason=True),
     "answer": Rule((S.CLARIFICATION,), S.PENDING_REVIEW, needs_reason=True),
     "escalate": Rule((S.PENDING_REVIEW, S.CLARIFICATION), S.ESCALATED, needs_reason=True),
-    "reopen": Rule((S.APPROVED, S.REJECTED), None, needs_reason=True),
+    "reopen": Rule((S.APPROVED, S.REJECTED, S.PUBLISH_FAILED), None, needs_reason=True),
+    "withdraw": Rule((S.PUBLISHING,), S.APPROVED),
 }
+MAY_PUBLISH = (S.APPROVED, S.PUBLISH_FAILED)
 
 
 @dataclass(frozen=True)
@@ -60,6 +68,7 @@ class Readiness:
     state: CheckState
     outdated: bool  # the rules or facts have changed since it was checked
     accepted: bool  # an admin took responsibility for this very version, because the AI could not read it
+    unsent: bool = False  # it waits to be sent to Google, so there is still time to stop it
 
     @property
     def ready(self) -> bool:
@@ -85,7 +94,13 @@ def readiness(session: Session, item: WorkItem, version: WorkItemVersion) -> Rea
         CheckState(version.validation),
         is_outdated(session, item, version),
         version.validation == CheckState.NOT_CHECKED and session.scalar(accepted.limit(1)) is not None,
+        item.status == S.PUBLISHING and _unsent_job(session, item) is not None,
     )
+
+
+def _unsent_job(session: Session, item: WorkItem) -> PublishJob | None:
+    waiting = select(PublishJob).filter_by(work_item_id=item.id, status=PublishState.WAITING)
+    return session.scalars(waiting).one_or_none()
 
 
 def needs_confirmation(item: WorkItem) -> bool:
@@ -102,7 +117,9 @@ def allowed_actions(item: WorkItem, user: User, check: Readiness) -> list[str]:
         actions -= {"recheck"}
     if not check.can_accept:
         actions -= {"accept_unchecked"}
-    return [name for name in RULES if name in actions] + (["publish"] if item.status == S.APPROVED else [])
+    if not check.unsent:
+        actions -= {"withdraw"}
+    return [name for name in RULES if name in actions] + (["publish"] if item.status in MAY_PUBLISH else [])
 
 
 def lock_item(session: Session, item_id: uuid.UUID) -> WorkItem | None:
@@ -191,12 +208,15 @@ def act(
 
     before, version_before = item.status, item.current_version
     if action == "approve":
-        _check_ready(session, item, current_version(session, item))
+        check_ready(session, item, current_version(session, item))
         if needs_confirmation(item) and not reason:
             raise Refused("confirmation_required", "Confirm this with the client first, then note who confirmed it")
         item.status = S.APPROVED
     elif action == "reopen":
         item.status = _status_before_decision(session, item)
+    elif action == "withdraw":
+        _withdraw(session, item)
+        item.status = S.APPROVED
     elif rule.target:
         item.status = rule.target
     _record(session, item, user, action, before, version_before, reason)
@@ -236,20 +256,63 @@ def why_not_bulk(item: WorkItem, version: WorkItemVersion) -> str | None:
     return None
 
 
-def publish(session: Session, item: WorkItem, user: User, version_no: int) -> PublishJob:
-    """Records the request Google would get. Nothing is sent: there is no Google client in this code."""
+def publish(session: Session, item: WorkItem, user: User, version_no: int, replace: bool = False) -> PublishJob:
+    """Puts the request in the queue for google/publish.py, or only records it if the item is not from Google.
+
+    Nothing is sent here. `replace` means that the person saw the reply that is on Google and wants another one.
+    """
     _check_allowed(session, item, user, "publish")
     _check_version(item, version_no)
     version = current_version(session, item)
-    _check_ready(session, item, version)
-    job = PublishJob(
-        work_item_id=item.id, version_no=version.version_no, request=build_request(item, version), created_by=user.id
-    )
+    check_ready(session, item, version)
+    target = find_target(session, item)
+    if target.problem:
+        raise Refused("cannot_publish", target.problem)
+    if target.reply and not replace:
+        raise Refused("has_reply", "This review already has a reply on Google. Replace it, or reject this one")
+    before, job = item.status, PublishJob(work_item_id=item.id, version_no=version.version_no, created_by=user.id)
+    job.mode, job.request = target.mode, build_request(item, version, target)
+    if target.mode == SIMULATED:
+        job.status, item.status = PublishState.SIMULATED, S.PUBLISHED_SIMULATED
+    else:
+        job.status, item.status = PublishState.WAITING, S.PUBLISHING
+        job.next_try_at = _when(item, version)
+        job.replaces = digest(target.reply) if target.reply else None
     session.add(job)
-    before = item.status
-    item.status = S.PUBLISHED_SIMULATED
     _record(session, item, user, "publish", before, item.current_version, None)
     return job
+
+
+def _when(item: WorkItem, version: WorkItemVersion) -> datetime:
+    """A reply goes out now, and a post on its day."""
+    if item.type not in POSTS:
+        return clock.now()
+    day = date.fromisoformat(version.payload["post_date"])
+    if day < clock.today():
+        raise Refused("too_late", "The day of this post has passed. Reopen it and choose another date")
+    hour = time_of_day.fromisoformat(load_config("google")["publishing"]["posts_go_out_at"])
+    return max(clock.now(), datetime.combine(day, hour, INDIA).astimezone(UTC))
+
+
+def _withdraw(session: Session, item: WorkItem) -> None:
+    job = _unsent_job(session, item)
+    if job:  # the publisher may take it at this very moment, so look again with a lock
+        session.refresh(job, with_for_update=True)
+    if job is None or job.status != PublishState.WAITING:
+        raise Refused("wrong_status", TOO_LATE)
+    job.status, job.finished_at = PublishState.WITHDRAWN, clock.now()
+    job.next_try_at = job.lease_until = job.lease_owner = None
+
+
+def was_approved(session: Session, item: WorkItem, version_no: int) -> bool:
+    """Whether a person approved this very version, and nobody has decided anything else since."""
+    last = session.scalars(
+        select(WorkItemEvent)
+        .where(WorkItemEvent.work_item_id == item.id, WorkItemEvent.action.not_in(AFTER_APPROVAL))
+        .order_by(WorkItemEvent.id.desc())
+        .limit(1)
+    ).one_or_none()
+    return last is not None and (last.action, last.to_version) == ("approve", version_no) and last.user_id is not None
 
 
 def _check_allowed(session: Session, item: WorkItem, user: User, action: str) -> None:
@@ -266,6 +329,8 @@ def _check_allowed(session: Session, item: WorkItem, user: User, action: str) ->
         raise Refused(
             "wrong_status", f"The check of this text is {check.state.replace('_', ' ')}, so there is no need"
         )
+    if action == "withdraw" and item.status == S.PUBLISHING:
+        raise Refused("wrong_status", TOO_LATE)
     status = item.status.replace("_", " ").lower()
     raise Refused("wrong_status", f"This item is {status}, so you cannot {action} it")
 
@@ -279,8 +344,8 @@ def _check_version(item: WorkItem, version_no: int) -> None:
         )
 
 
-def _check_ready(session: Session, item: WorkItem, version: WorkItemVersion) -> None:
-    """The gate before approval, and again before publishing."""
+def check_ready(session: Session, item: WorkItem, version: WorkItemVersion) -> None:
+    """The gate before approval, again when a person publishes, and again just before anything is sent."""
     check = readiness(session, item, version)
     if check.state == CheckState.PENDING:
         raise Refused("pending", "This text is still being checked. If that takes more than a minute, check it again")
@@ -291,7 +356,7 @@ def _check_ready(session: Session, item: WorkItem, version: WorkItemVersion) -> 
         raise Refused("not_checked", message, problems=version.problems)
     _check_facts(session, item, version)
     if check.outdated:
-        first = "Reopen it and check it again" if item.status == S.APPROVED else "Check it again"
+        first = "Check it again" if item.status in OPEN_STATUSES else "Reopen it and check it again"
         raise Refused("outdated", f"The rules have changed since this text was checked. {first}")
 
 

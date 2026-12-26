@@ -1,4 +1,4 @@
-"""Builds the exact request an approved item would send to Google Business Profile.
+"""Builds the exact request for an approved item, for the preview and for google/publish.py, which sends it.
 
 Nothing here can send anything: there is no Google client, no credentials and no network access.
 Request shapes follow Google's reference as read in December 2026 (see docs/architecture.md).
@@ -7,11 +7,12 @@ Request shapes follow Google's reference as read in December 2026 (see docs/arch
 from datetime import date
 from typing import Any
 
+from localops.approvals.target import SIMULATED, Target
 from localops.db.models import WorkItem, WorkItemVersion
 from localops.domain.enums import Cta, Decision, IssueType, OfferKind, WorkItemType
 from localops.listings.normalize import parse_address, read_hours, read_special_hours
 
-REVIEWS_AND_POSTS = "https://mybusiness.googleapis.com/v4/accounts/{accountId}/locations/{locationId}"
+REVIEWS_AND_POSTS = "https://mybusiness.googleapis.com/v4"
 LISTINGS = "https://mybusinessbusinessinformation.googleapis.com/v1"
 VERIFICATIONS = "https://mybusinessverifications.googleapis.com/v1"
 IDS_NOTE = "{accountId} and {locationId} are Google's own IDs. They become known when the account is connected."
@@ -34,12 +35,14 @@ ACTION_TYPES = {
 }
 
 
-def build_request(item: WorkItem, version: WorkItemVersion) -> dict[str, Any]:
-    if item.type == WorkItemType.REVIEW_REPLY:
-        return _reply(item, version.payload)
+def build_request(item: WorkItem, version: WorkItemVersion, target: Target) -> dict[str, Any]:
     if item.type == WorkItemType.LISTING_FIX:
         return _listing_fix(item, version.payload)
-    return _post(item, version.payload)
+    build = _reply if item.type == WorkItemType.REVIEW_REPLY else _post
+    request = build(item, version.payload, target)
+    if target.mode != SIMULATED:
+        request["notes"].remove(IDS_NOTE)
+    return request
 
 
 def _request(method: str, url: str, body: dict[str, Any], *notes: str) -> dict[str, Any]:
@@ -57,11 +60,12 @@ def _by_hand(*steps: str) -> dict[str, Any]:
     }
 
 
-def _reply(item: WorkItem, payload: dict[str, Any]) -> dict[str, Any]:
+def _reply(item: WorkItem, payload: dict[str, Any], target: Target) -> dict[str, Any]:
     notes = ["Google only accepts replies for verified listings, up to 4096 bytes."]
     if item.lane == Decision.FLAG_FAKE:
         notes.insert(0, "Report this review to Google first. Send the reply only if the review stays up.")
-    return _request("PUT", f"{REVIEWS_AND_POSTS}/reviews/{{reviewId}}/reply", {"comment": payload["text"]}, *notes)
+    url = f"{REVIEWS_AND_POSTS}/{target.account}/{target.review}/reply"
+    return _request("PUT", url, {"comment": payload["text"]}, *notes)
 
 
 def _date(day: date) -> dict[str, int]:
@@ -73,7 +77,7 @@ def _time(value: str) -> dict[str, int]:
     return {"hours": int(hours), "minutes": int(minutes)}
 
 
-def _post(item: WorkItem, payload: dict[str, Any]) -> dict[str, Any]:
+def _post(item: WorkItem, payload: dict[str, Any], target: Target) -> dict[str, Any]:
     offer = item.context["offer"]
     body: dict[str, Any] = {
         "languageCode": "en",
@@ -83,23 +87,24 @@ def _post(item: WorkItem, payload: dict[str, Any]) -> dict[str, Any]:
         "callToAction": {"actionType": ACTION_TYPES[Cta(payload["cta"])]},
     }
     if payload["cta"] != Cta.CALL:
-        body["callToAction"]["url"] = "{landingPageUrl}"
+        body["callToAction"]["url"] = target.website
     if offer["kind"] == OfferKind.EVENT:
         body["topicType"] = "EVENT"
         body["event"] = {
             "title": offer["title"],
             "schedule": {
                 "startDate": _date(date.fromisoformat(offer["start_date"])),
+                "startTime": _time("00:00"),
                 "endDate": _date(date.fromisoformat(offer["end_date"])),
+                "endTime": _time("23:59"),
             },
         }
-    return _request(
-        "POST",
-        f"{REVIEWS_AND_POSTS}/localPosts",
-        body,
-        f"Our scheduler would send this on {payload['post_date']}.",
-        "{landingPageUrl} is the page the button opens. The client has to supply it.",
-    )
+    notes = [f"This goes out on {payload['post_date']}."]
+    if payload["cta"] != Cta.CALL:
+        notes.append("The button opens the location's own page from the client's records.")
+    if offer["kind"] == OfferKind.EVENT:
+        notes.append("Google needs times for an event. The offer has only dates, so these cover whole days.")
+    return _request("POST", f"{REVIEWS_AND_POSTS}/{target.parent}/localPosts", body, *notes)
 
 
 def _patch(mask: str, body: dict[str, Any], *notes: str) -> dict[str, Any]:

@@ -16,7 +16,8 @@ from localops.domain.enums import WorkItemStatus as S
 from localops.validation.meaning import NOT_CHECKED
 
 WRITTEN_BY_AI = (WorkItemType.REVIEW_REPLY, WorkItemType.POST, WorkItemType.HOURS_POST)
-APPROVED = (S.APPROVED, S.PUBLISHED_SIMULATED)
+# What happened at Google later does not change the decision.
+APPROVED = (S.APPROVED, S.PUBLISHING, S.PUBLISHED, S.PUBLISH_FAILED, S.PUBLISHED_SIMULATED)
 
 
 def _histories(client_ids: list[str], since: datetime) -> Subquery:

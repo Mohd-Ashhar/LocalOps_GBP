@@ -25,6 +25,9 @@ BY_STATUS = {  # for a text that passed its check
     S.CLARIFICATION: "edit reject answer escalate",
     S.ESCALATED: "edit approve reject",
     S.APPROVED: "reopen publish",
+    S.PUBLISHING: "",
+    S.PUBLISHED: "",
+    S.PUBLISH_FAILED: "reopen publish",
     S.REJECTED: "reopen",
     S.PUBLISHED_SIMULATED: "",
     S.SUPERSEDED: "",
@@ -53,6 +56,12 @@ def test_every_role_has_exactly_these_actions(role, status):
     for name, check in CHECKS.items():
         actions = allowed_actions(WorkItem(status=status), User(role=role), check)
         assert set(actions) == expected(role, status, name), name
+
+
+def test_only_something_that_was_not_sent_yet_can_be_withdrawn():
+    waiting = Readiness(C.PASSED, outdated=False, accepted=False, unsent=True)
+    for role, may in ((Role.ADMIN, ["withdraw"]), (Role.CSM, ["withdraw"]), (Role.VIEWER, [])):
+        assert allowed_actions(WorkItem(status=S.PUBLISHING), User(role=role), waiting) == may
 
 
 @pytest.mark.parametrize(("name", "ready"), [(name, name in ("passed", "accepted")) for name in CHECKS])

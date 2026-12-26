@@ -1,5 +1,6 @@
 """Google's format, turned into ours. Code only: nothing is guessed, and a value that is missing stays empty."""
 
+import hashlib
 from collections.abc import Iterable
 from datetime import date, datetime
 from typing import Any
@@ -45,6 +46,35 @@ def to_listing(data: dict[str, Any], photos: Iterable[dict[str, Any]] = ()) -> L
         verified=bool((data.get("metadata") or {}).get("hasVoiceOfMerchant")),
         open_status=(data.get("openInfo") or {}).get("status"),
     )
+
+
+STARS = {"ONE": 1, "TWO": 2, "THREE": 3, "FOUR": 4, "FIVE": 5}
+
+
+def without_account(full: str) -> str:
+    """accounts/1/locations/2/reviews/3 without its account: another manager of the same location sees another one."""
+    return full[full.index("locations/") :]
+
+
+def to_review(data: dict[str, Any]) -> dict[str, Any]:
+    """One row for the reviews table. The text is copied as it is: it is data, and never an instruction."""
+    name, reviewer = without_account(data["name"]), data.get("reviewer") or {}
+    reply = data.get("reviewReply") or {}
+    return {
+        "review_id": f"G-{hashlib.sha256(name.encode()).hexdigest()[:16]}",
+        "listing_id": listing_id(name.split("/reviews/")[0]),
+        "rating": STARS[data["starRating"]],
+        "text": data.get("comment", ""),  # a rating without words has no comment
+        "author": "" if reviewer.get("isAnonymous") else reviewer.get("displayName", ""),
+        "posted_at": moment(data["createTime"]),
+        # Customers do not see a reply that Google has refused, so the review still needs one.
+        "replied": bool(reply) and reply.get("reviewReplyState") != "REJECTED",
+        "google_name": name,
+        "changed_at": moment(data["updateTime"]),
+        "reply_text": reply.get("comment"),
+        "reply_state": reply.get("reviewReplyState"),
+        "reply_changed_at": moment(reply["updateTime"]) if reply.get("updateTime") else None,
+    }
 
 
 def changed_by_google(diff_mask: str) -> list[str]:

@@ -170,7 +170,7 @@ function Publishing({
         </p>
       ) : (
         <p className="mt-1 max-w-prose">
-          Off. Approved replies and posts stay simulated until the client has agreed that we publish in its name.
+          Off. Nothing can be published until somebody notes that the client agreed to let us publish in its name.
         </p>
       )}
       {isAdmin && (

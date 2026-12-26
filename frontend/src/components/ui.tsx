@@ -39,6 +39,9 @@ export const LaneTag = ({ lane }: { lane: string }) => (
 const STATUS_TONES: Record<string, Tone> = {
   ESCALATED: "alarm",
   APPROVED: "leaf",
+  PUBLISHING: "pulp",
+  PUBLISHED: "leaf",
+  PUBLISH_FAILED: "alarm",
   PUBLISHED_SIMULATED: "leaf",
   CLARIFICATION: "pulp",
   succeeded: "leaf",

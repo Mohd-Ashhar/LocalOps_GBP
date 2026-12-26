@@ -152,7 +152,10 @@ class WorkItemStatus(StrEnum):
     ESCALATED = "ESCALATED"
     APPROVED = "APPROVED"
     REJECTED = "REJECTED"
-    PUBLISHED_SIMULATED = "PUBLISHED_SIMULATED"
+    PUBLISHING = "PUBLISHING"  # on its way to Google, or waiting for Google to show it
+    PUBLISHED = "PUBLISHED"  # Google shows it
+    PUBLISH_FAILED = "PUBLISH_FAILED"
+    PUBLISHED_SIMULATED = "PUBLISHED_SIMULATED"  # the request was only recorded
     SUPERSEDED = "SUPERSEDED"  # a later run no longer proposes it, and nobody had acted on it
 
 
@@ -205,6 +208,20 @@ class Mapping(StrEnum):
     PROPOSED = "proposed"
     CONFIRMED = "confirmed"
     IGNORED = "ignored"
+
+
+class PublishState(StrEnum):
+    """Where a request to Google stands. Only what Google itself shows can make it LIVE."""
+
+    SIMULATED = "simulated"  # recorded, and never sent
+    WAITING = "waiting"  # nothing has been sent yet
+    SENDING = "sending"  # a request may have reached Google
+    SENT = "sent"  # Google has it, and is checking it
+    LIVE = "live"  # Google shows it
+    REFUSED = "refused"  # Google's own check turned it down
+    FAILED = "failed"  # it is not on Google
+    UNCLEAR = "unclear"  # it may be on Google, so a person has to look
+    WITHDRAWN = "withdrawn"  # a person stopped it in time
 
 
 class RunStatus(StrEnum):

@@ -109,11 +109,15 @@ def overview(session: Db, access: Access) -> Overview:
                 ai_cost_usd=float(costs.get(key) or 0),
             )
         )
-    escalated_first = case((WorkItem.status == WorkItemStatus.ESCALATED, 0), else_=1)
+    not_published = WorkItem.status == WorkItemStatus.PUBLISH_FAILED
+    first = case((or_(not_published, WorkItem.status == WorkItemStatus.ESCALATED), 0), else_=1)
     attention = session.execute(
         with_details()
-        .where(WorkItem.client_id.in_(ids), is_open, WorkItem.priority <= 2)
-        .order_by(escalated_first, WorkItem.priority, WorkItem.location_id, WorkItem.subject_key)
+        .where(
+            WorkItem.client_id.in_(ids),
+            or_(and_(is_open, WorkItem.priority <= 2), not_published),
+        )
+        .order_by(first, WorkItem.priority, WorkItem.location_id, WorkItem.subject_key)
         .limit(12)
     )
     statuses = per_client(
@@ -125,6 +129,7 @@ def overview(session: Db, access: Access) -> Overview:
             WorkItem.client_id,
             WorkItem.title,
             WorkItemEvent.action,
+            WorkItemEvent.to_status,
             User.name.label("user"),
             WorkItemEvent.reason,
             WorkItemEvent.created_at,
@@ -143,7 +148,9 @@ def overview(session: Db, access: Access) -> Overview:
             select(WorkItem.type, func.count()).where(WorkItem.client_id.in_(ids), is_open).group_by(WorkItem.type)
         ),
         approved=statuses.get(WorkItemStatus.APPROVED, 0),
-        published=statuses.get(WorkItemStatus.PUBLISHED_SIMULATED, 0),
+        publishing=statuses.get(WorkItemStatus.PUBLISHING, 0),
+        published=statuses.get(WorkItemStatus.PUBLISHED, 0) + statuses.get(WorkItemStatus.PUBLISHED_SIMULATED, 0),
+        not_published=statuses.get(WorkItemStatus.PUBLISH_FAILED, 0),
     )
 
 

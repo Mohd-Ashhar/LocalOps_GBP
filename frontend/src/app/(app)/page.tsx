@@ -6,7 +6,7 @@ import Link from "next/link";
 import { Meter, Section, TableBox } from "@/components/parts";
 import { CheckWarning, Empty, Failed, LaneTag, Loading, StatusTag } from "@/components/ui";
 import { api, query, type Schemas } from "@/lib/api";
-import { count, DID, plain, showCost, showDate, showTime, TYPES } from "@/lib/format";
+import { count, didWhat, showCost, showDate, showTime, TYPES } from "@/lib/format";
 import { useFilters } from "@/lib/session";
 
 export default function TodayPage() {
@@ -38,6 +38,8 @@ export default function TodayPage() {
           sum("not_checked") && `${sum("not_checked")} waiting for a check.`,
           sum("open_fixes") && `${count(sum("open_fixes"), "listing fault")} open, ${sum("serious_fixes")} serious.`,
           !client && data.approved && `${data.approved} approved and ready to publish.`,
+          !client && data.publishing && `${data.publishing} on the way to Google.`,
+          !client && data.not_published && `${data.not_published} could not be published.`,
         ]
           .filter(Boolean)
           .join(" ")}
@@ -82,7 +84,7 @@ export default function TodayPage() {
                 <Link href={`/approvals${query({ client, item: item.id })}`} className="block px-5 py-4 hover:bg-rind-soft">
                   <span className="flex flex-wrap items-center gap-2">
                     <span className="font-semibold">{item.title}</span>
-                    <LaneTag lane={item.lane} />
+                    {item.status === "PUBLISH_FAILED" ? <StatusTag status={item.status} /> : <LaneTag lane={item.lane} />}
                     <CheckWarning of={item} />
                   </span>
                   <span className="mt-1 line-clamp-2 text-quiet">
@@ -175,7 +177,7 @@ export default function TodayPage() {
                 <Link href={`/approvals${query({ client, item: one.item_id })}`} className="font-semibold underline-offset-3 hover:underline">
                   {one.title}
                 </Link>
-                : {one.user} {DID[one.action] ?? plain(one.action)}{" "}
+                : {one.user} {didWhat(one)}{" "}
                 <time dateTime={one.created_at} className="text-quiet">
                   {showTime(one.created_at)}
                 </time>

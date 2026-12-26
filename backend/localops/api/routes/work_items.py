@@ -1,5 +1,5 @@
 import uuid
-from datetime import date
+from datetime import date, datetime
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Query, Request
@@ -22,8 +22,9 @@ from localops.api.schemas import (
     ItemSummary,
     PayloadIn,
     ProblemOut,
+    PublishIn,
+    PublishingOut,
     RequestPreview,
-    VersionIn,
     VersionOut,
 )
 from localops.approvals.actions import (
@@ -40,11 +41,26 @@ from localops.approvals.actions import (
 from localops.approvals.checks import POSTS, check_with_code, rules_changed
 from localops.approvals.publisher import build_request
 from localops.approvals.queue import current_version
+from localops.approvals.target import find_target
 from localops.content.copy import buttons_for
 from localops.db.models import ClientRow, LocationRow, PublishJob, User, WorkItem, WorkItemEvent, WorkItemVersion
-from localops.domain.enums import OPEN_STATUSES, CheckState, OfferKind, Role, WorkItemStatus, WorkItemType
+from localops.domain.enums import (
+    OPEN_STATUSES,
+    CheckState,
+    OfferKind,
+    PublishState,
+    Role,
+    WorkItemStatus,
+    WorkItemType,
+)
 
 router = APIRouter(tags=["approvals"])
+SENT_OFF = {
+    WorkItemStatus.PUBLISHING,
+    WorkItemStatus.PUBLISHED,
+    WorkItemStatus.PUBLISH_FAILED,
+    WorkItemStatus.PUBLISHED_SIMULATED,
+}
 
 
 def with_details() -> Select[Any]:
@@ -152,7 +168,10 @@ def _detail(session: Session, access: Scope, item: WorkItem) -> ItemDetail:
     events = session.scalars(
         select(WorkItemEvent).where(WorkItemEvent.work_item_id == item.id).order_by(WorkItemEvent.id.desc())
     )
-    job = session.scalars(select(PublishJob).where(PublishJob.work_item_id == item.id)).one_or_none()
+    job = session.scalars(
+        select(PublishJob).where(PublishJob.work_item_id == item.id).order_by(PublishJob.created_at.desc()).limit(1)
+    ).one_or_none()
+    target, sent_off = find_target(session, item), job is not None and item.status in SENT_OFF
     place = session.get_one(LocationRow, item.location_id)
     confirm = item.context.get("needs_confirmation")
     if item.context.get("confirm_with_client"):
@@ -196,10 +215,24 @@ def _detail(session: Session, access: Scope, item: WorkItem) -> ItemDetail:
             )
             for e in events
         ],
-        # Once published, show what was recorded, not what would be built today.
-        request=RequestPreview(**(job.request if job else build_request(item, version))),
-        published_at=job.created_at if job else None,
+        # Once a person has published it, show what was recorded, not what would be built today.
+        request=RequestPreview(**(job.request if sent_off else build_request(item, version, target))),
+        publishing=PublishingOut(
+            mode=job.mode if sent_off else target.mode,
+            blocked=target.problem,
+            current_reply=target.reply,
+            state=job.status if job else None,
+            problem=job.problem if job else None,
+            next_try_at=job.next_try_at if job else None,
+        ),
+        published_at=_published_at(job),
     )
+
+
+def _published_at(job: PublishJob | None) -> datetime | None:
+    if job and job.status == PublishState.SIMULATED:
+        return job.created_at
+    return job.finished_at if job and job.status == PublishState.LIVE else None
 
 
 @router.get("/work-items/{item_id}")
@@ -243,11 +276,10 @@ def bulk_approve(session: Db, access: Editor, body: BulkIn, request: Request) ->
 
 
 @router.post("/work-items/{item_id}/publish")
-def publish_item(session: Db, access: Editor, item_id: uuid.UUID, body: VersionIn, request: Request) -> ItemDetail:
-    """Records the Google request as simulated. Nothing leaves this system."""
+def publish_item(session: Db, access: Editor, item_id: uuid.UUID, body: PublishIn, request: Request) -> ItemDetail:
+    """Hands the approved text to the publisher. If the client's data was imported, it only records the request."""
     item = _get(session, access, item_id, lock=True)
-    job = publish(session, item, access.user, body.version_no)
-    record(session, request, "publish_simulated", access.user, item.client_id, work_item=str(item.id))
-    session.flush()
-    assert job.status == "simulated"
+    job = publish(session, item, access.user, body.version_no, body.replace)
+    what = {"work_item": str(item.id), "version": job.version_no, "mode": job.mode, "replace": body.replace}
+    record(session, request, "publish_requested", access.user, item.client_id, **what)
     return _detail(session, access, item)

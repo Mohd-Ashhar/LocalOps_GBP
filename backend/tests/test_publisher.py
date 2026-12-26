@@ -5,24 +5,27 @@ import pytest
 
 import localops
 from localops.approvals.publisher import build_request
+from localops.approvals.target import Target
 from localops.db.models import WorkItem, WorkItemVersion
 from localops.domain.enums import IssueType
 from localops.listings.normalize import describe_hours, read_hours, read_special_hours
+from mock_google.world import check_post
 from tests.factories import HOURS, location
 
+HERE = Target(website="https://tealbakery.example/riverside")
 OFFICIAL = location().model_dump(include={"name", "address", "phone", "website", "hours", "categories"})
 
 
 def fix(issue, value):
     item = WorkItem(type="listing_fix", context={"issue_type": issue, "official": OFFICIAL}, lane="high")
-    return build_request(item, WorkItemVersion(payload={"correct_value": value, "suggested_fix": "Do this"}))
+    return build_request(item, WorkItemVersion(payload={"correct_value": value, "suggested_fix": "Do this"}), HERE)
 
 
 def post(kind, cta="Shop"):
     offer = {"kind": kind, "title": "Rye week", "start_date": "2026-12-28", "end_date": "2027-01-10"}
     item = WorkItem(type="post", context={"offer": offer}, lane="ready")
     payload = {"text": "Hello", "cta": cta, "post_date": "2026-12-28"}
-    return build_request(item, WorkItemVersion(payload=payload))["body"]
+    return build_request(item, WorkItemVersion(payload=payload), HERE)["body"]
 
 
 def test_every_issue_type_has_a_next_step():
@@ -64,7 +67,29 @@ def test_promotions_keep_their_button():
     assert body["topicType"] == "STANDARD"  # Google ignores the button on OFFER posts
     assert body["callToAction"]["actionType"] == "SHOP"
     assert "url" not in post("general", "Call now")["callToAction"]
-    assert post("event")["event"]["schedule"]["endDate"] == {"year": 2027, "month": 1, "day": 10}
+
+
+@pytest.mark.parametrize("kind", ["promotion", "product", "event", "hours_notice", "general"])
+@pytest.mark.parametrize("cta", ["Shop", "Call now", "Order online", "Learn more", "Book"])
+def test_every_post_keeps_to_the_rules_in_googles_reference(kind, cta):
+    check_post(post(kind, cta))
+
+
+def test_an_event_covers_whole_days_because_an_offer_has_no_times():
+    assert post("event")["event"]["schedule"] == {
+        "startDate": {"year": 2026, "month": 12, "day": 28},
+        "startTime": {"hours": 0, "minutes": 0},
+        "endDate": {"year": 2027, "month": 1, "day": 10},
+        "endTime": {"hours": 23, "minutes": 59},
+    }
+
+
+def test_the_request_names_the_real_place_once_it_is_known():
+    here = Target("https://x.example", "live", "accounts/1", "locations/2", "locations/2/reviews/3")
+    reply = WorkItem(type="review_reply", context={}, lane="auto_approve")
+    request = build_request(reply, WorkItemVersion(payload={"text": "Thanks"}), here)
+    assert request["url"] == "https://mybusiness.googleapis.com/v4/accounts/1/locations/2/reviews/3/reply"
+    assert not any("{accountId}" in note for note in request["notes"])
 
 
 @pytest.mark.parametrize("hours", [HOURS, HOURS | {"sun": "closed"}, HOURS | {"wed": "10:00-12:00"}])
@@ -86,3 +111,10 @@ def test_only_one_module_can_reach_google():
     )
     users = {str(path.relative_to(root)) for path in root.rglob("*.py") if network.search(path.read_text())}
     assert users == {"google/client.py"}
+
+
+def test_only_the_publisher_changes_anything_on_google():
+    root = Path(localops.__file__).parent
+    changing = re.compile(r"\.(?:reply|create_post)\(")
+    users = {str(path.relative_to(root)) for path in root.rglob("*.py") if changing.search(path.read_text())}
+    assert users == {"google/publish.py"}

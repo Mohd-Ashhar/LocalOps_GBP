@@ -19,7 +19,7 @@ test("approve a reply, then publish it as a separate, simulated step", async ({ 
 
   // Approval alone sends nothing. The exact request is shown before anyone publishes.
   await expect(page.getByText("PUT", { exact: true })).toBeVisible();
-  await expect(page.getByText("no connection to Google")).toBeVisible();
+  await expect(page.getByText("will not be sent to Google")).toBeVisible();
   await page.getByRole("button", { name: "Publish (simulated)" }).click();
   await expect(page.getByText("nothing was sent")).toBeVisible();
   await expect(page.getByRole("button", { name: "Publish (simulated)" })).toBeHidden();

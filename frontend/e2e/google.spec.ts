@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { signIn } from "./helpers";
+import { run, signIn } from "./helpers";
 
 // Google is a mock server here. Its page says so, and it knows only invented shops.
 const section = (page: Page) => page.getByRole("region", { name: "Google Business Profile" });
@@ -54,4 +54,31 @@ test("only an admin sees the buttons that change the connection", async ({ page 
   await page.goto("/clients?client=T1");
   await expect(section(page).getByText("An admin can connect it.")).toBeVisible();
   await expect(section(page).getByRole("button")).toHaveCount(0);
+});
+
+test("publish an approved reply, and call it published only when Google shows it", async ({ page }) => {
+  await signIn(page, "admin");
+  await run(page, ["Reviews"], { client: "Copper Kettle", by: "Test admin" });
+
+  await page.goto("/approvals?client=DEMO&type=replies");
+  await page.getByRole("region", { name: "Queue" }).getByRole("button", { name: "5-star review: Aundh" }).first().click();
+  const item = page.getByRole("article");
+  await item.getByRole("button", { name: "Approve", exact: true }).click();
+  await expect(item.getByText("An admin has to record first that the client agreed")).toBeVisible();
+  await expect(item.getByRole("button", { name: "Publish to the mock" })).toBeDisabled();
+  const address = page.url();
+
+  await openClient(page);
+  await section(page).getByRole("button", { name: "Switch publishing on" }).click();
+  await page.getByRole("dialog").getByRole("textbox").fill("Agreed by the owner of this invented shop");
+  await page.getByRole("dialog").getByRole("button", { name: "Switch on" }).click();
+  await expect(section(page).getByText("On. Test admin noted")).toBeVisible();
+
+  await page.goto(address);
+  await item.getByRole("button", { name: "Publish to the mock" }).click();
+  await expect(item.getByText("Mock: a test server, not Google")).toBeVisible();
+  await expect(item.getByText("Customers see it on Google since")).toBeVisible({ timeout: 15_000 });
+  await expect(item.getByText("Published", { exact: true })).toBeVisible();
+  await item.getByText(/^History/).click();
+  await expect(item.getByText("found it live on Google")).toBeVisible();
 });

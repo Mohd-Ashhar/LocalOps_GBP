@@ -1,18 +1,20 @@
 """Copies what Google shows into LocalOps. The client's own records are never changed by it."""
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from sqlalchemy import select, update
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
-from localops.db.models import GoogleLocation, ListingRow
+from localops.db.models import GoogleLocation, ListingRow, ReviewRow
 from localops.domain.enums import Mapping, MatchOutcome
 from localops.domain.models import Location
 from localops.google.client import Google
-from localops.google.translate import changed_by_google, to_listing
+from localops.google.translate import changed_by_google, listing_id, to_listing, to_review
 from localops.ingest.snapshot import content_hash
 from localops.listings.match import match_listing
+from localops.settings import load_config
 
 Found = dict[str, tuple[list[str], dict[str, Any]]]  # location: (its accounts, what Google says)
 
@@ -98,3 +100,55 @@ def save_listing(session: Session, row: GoogleLocation, values: dict[str, Any], 
         )
     )
     row.details, row.synced_at, row.problem = details, now, None
+
+
+# --- Its reviews ----------------------------------------------------------------------------------
+
+
+def read_reviews(api: Google, row: GoogleLocation) -> tuple[list[dict[str, Any]], bool]:
+    """Reviews that are new or were changed, newest first. Once a week it reads all of them, because only a full
+    list shows which ones were deleted, and which ones someone answered outside LocalOps."""
+    age = timedelta(days=load_config("google")["read_all_reviews_every_days"])
+    last_full = row.reviews_complete_at
+    everything = last_full is None or datetime.now(UTC) - last_full > age
+    found = []
+    for data in api.reviews(f"{row.account}/{row.name}"):
+        review = to_review(data)
+        if not everything and row.reviews_until and review["changed_at"] < row.reviews_until:
+            break
+        found.append(review)
+    return found, everything
+
+
+def keep_reviews(session: Session, reviews: list[dict[str, Any]]) -> None:
+    fresh = {"synced_at": datetime.now(UTC), "gone_at": None, "cleared_at": None}
+    rows = [review | {"content_hash": content_hash(review)} | fresh for review in reviews]
+    statement = insert(ReviewRow).values(rows)
+    session.execute(
+        statement.on_conflict_do_update(
+            index_elements=["review_id"],
+            set_={column: statement.excluded[column] for column in rows[0] if column != "review_id"},
+        )
+    )
+
+
+def save_reviews(
+    session: Session, row: GoogleLocation, found: list[dict[str, Any]], everything: bool
+) -> dict[str, int]:
+    """Reading the same review twice changes nothing: its ID comes from Google's own name for it."""
+    now = datetime.now(UTC)
+    # A review can move to another page while we read. Then it comes twice, and the first one is the newest.
+    unique = {review["review_id"]: review for review in reversed(found)}
+    if unique:
+        keep_reviews(session, list(unique.values()))
+        row.reviews_until = max(review["changed_at"] for review in unique.values())
+    gone = 0
+    if everything:
+        row.reviews_complete_at = now
+        missing = (
+            ReviewRow.listing_id == listing_id(row.name),
+            ReviewRow.gone_at.is_(None),
+            ReviewRow.review_id.not_in(unique),
+        )
+        gone = session.execute(update(ReviewRow).where(*missing).values(gone_at=now)).rowcount
+    return {"reviews": len(unique), "gone": gone, "all": everything}

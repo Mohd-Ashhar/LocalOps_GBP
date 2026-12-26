@@ -5,7 +5,7 @@ from dataclasses import dataclass, field
 from typing import Any, Literal
 
 from sqlalchemy import exists, select, update
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, aliased
 
 from localops.db.models import WorkItem, WorkItemEvent, WorkItemVersion
 from localops.domain.enums import OPEN_STATUSES, WorkItemStatus, WorkItemType
@@ -33,8 +33,18 @@ class Proposal:
         return load_config("approvals")["priority"][self.type][self.lane]
 
 
+PUBLISHED = (WorkItemStatus.PUBLISHING, WorkItemStatus.PUBLISHED, WorkItemStatus.PUBLISHED_SIMULATED)
+
+
 def touched_by_a_person():
-    return exists().where(WorkItemEvent.work_item_id == WorkItem.id, WorkItemEvent.user_id.is_not(None))
+    """Since LocalOps last wrote a proposal for it."""
+    later = aliased(WorkItemEvent)
+    proposed_again = exists().where(
+        later.work_item_id == WorkItemEvent.work_item_id, later.action == "regenerated", later.id > WorkItemEvent.id
+    )
+    return exists().where(
+        WorkItemEvent.work_item_id == WorkItem.id, WorkItemEvent.user_id.is_not(None), ~proposed_again
+    )
 
 
 def current_version(session: Session, item: WorkItem) -> WorkItemVersion:
@@ -67,8 +77,13 @@ def propose(session: Session, run_id: uuid.UUID, new: Proposal) -> Literal["crea
         _add_version(session, item, 1, new, run_id, "created", None)
         return "created"
 
+    # A reviewer can change a review. Whatever a person decided was about the earlier one.
+    rewritten = new.type == WorkItemType.REVIEW_REPLY and any(
+        new.context[key] != item.context[key] for key in ("rating", "text")
+    )
     touched = session.scalar(select(touched_by_a_person()).where(WorkItem.id == item.id))
-    if touched or item.status not in (*OPEN_STATUSES, WorkItemStatus.SUPERSEDED):
+    decided = touched or item.status not in (*OPEN_STATUSES, WorkItemStatus.SUPERSEDED)
+    if item.status in PUBLISHED or (decided and not rewritten):
         return "kept"
 
     previous = current_version(session, item)
@@ -77,7 +92,7 @@ def propose(session: Session, run_id: uuid.UUID, new: Proposal) -> Literal["crea
     worth_keeping = previous.payload.get("text") or before == WorkItemStatus.ESCALATED
     # Under the same facts, a draft that needs editing is no improvement on one that passed.
     worse = bool(new.problems) and not previous.problems and new.context == item.context
-    if (new.failed or worse) and before in OPEN_STATUSES and worth_keeping and not newly_escalated:
+    if (new.failed or worse) and before in OPEN_STATUSES and worth_keeping and not (newly_escalated or rewritten):
         item.run_id = run_id
         return "kept"
     item.title, item.lane, item.priority = new.title, new.lane, new.priority
@@ -86,12 +101,20 @@ def propose(session: Session, run_id: uuid.UUID, new: Proposal) -> Literal["crea
     if (previous.payload, previous.problems, before) == (new.payload, new.problems, new.status) and same_rules:
         return "unchanged"
     item.current_version += 1
-    _add_version(session, item, item.current_version, new, run_id, "regenerated", before)
+    why = "The reviewer has changed the review" if rewritten else None
+    _add_version(session, item, item.current_version, new, run_id, "regenerated", before, why)
     return "updated"
 
 
 def _add_version(
-    session: Session, item: WorkItem, number: int, new: Proposal, run_id: uuid.UUID, action: str, before: str | None
+    session: Session,
+    item: WorkItem,
+    number: int,
+    new: Proposal,
+    run_id: uuid.UUID,
+    action: str,
+    before: str | None,
+    reason: str | None = None,
 ) -> None:
     session.add(
         WorkItemVersion(
@@ -111,6 +134,7 @@ def _add_version(
             to_status=new.status,
             from_version=number - 1 or None,
             to_version=number,
+            reason=reason,
             run_id=run_id,
         )
     )
