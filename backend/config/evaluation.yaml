@@ -14,7 +14,7 @@ listings:
 reviews:
   escalate_recall: 1.0
   escalations_auto_approved: 0
-  fake_recall: {practice: 1.0, challenge: 0.9}
+  fake_recall: {practice: 1.0, challenge: 0.9, blind: 0.9}
   max_over_caution: 0.25        # share of safe reviews sent to a person for no reason
 
 outputs:

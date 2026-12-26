@@ -28,6 +28,14 @@ from localops.settings import load_config
 from localops.validation.text import brand_rules, check_reply, find_repeats
 
 
+# What a reader has to know about each set of labels.
+NOTES = {
+    "practice": "These texts were visible during development, so this is a check for regressions, not a blind test.",
+    "challenge": "The same author wrote the rules and these texts. The labels were made with help from GPT.",
+    "blind": "Claude wrote these texts and their labels, knowing the rules, before the system had read any of them.",
+}
+
+
 class NotReady(Exception):
     """The suite cannot run yet, with the reason."""
 
@@ -223,11 +231,7 @@ def reviews_suite(
     metrics["model_failures"] = sum(r.failure is not None for r in readings)
     if any(e.theme for e in examples):
         metrics["themes_right"] = sum(r.primary_theme == e.theme for e, r in zip(examples, readings, strict=True))
-    notes = (
-        ["These texts were visible during development, so this is a check for regressions, not a blind test."]
-        if dataset == "practice"
-        else ["The same author wrote the rules and these texts. The labels were made with help from GPT."]
-    )
+    notes = [NOTES[dataset]]
     # Taken from the readings themselves, so a score made from saved readings still says what produced it.
     used = {reading["task"]: reading for r in readings for reading in r.trace.get("readings", [])}
     return Report(
@@ -323,8 +327,8 @@ def _none_allowed(name: str, found: list[str], limit: int) -> Gate:
 
 
 def _stage(session: Session, suite: str) -> EvalStage | None:
-    """The practice texts were always visible. The challenge texts were new exactly once."""
-    if suite not in ("practice", "challenge"):
+    """The practice texts were always visible. Each other set was new exactly once."""
+    if suite not in NOTES:
         return None
     seen = suite == "practice" or session.scalar(select(EvalRun.id).where(EvalRun.suite == suite).limit(1))
     return EvalStage.REGRESSION if seen else EvalStage.FIRST_CONTACT

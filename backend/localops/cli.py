@@ -247,7 +247,7 @@ def export(
 
 @app.command()
 def evaluate(
-    suite: str = typer.Option("all", help="listings, practice, challenge, outputs or all"),
+    suite: str = typer.Option("all", help="listings, practice, challenge, blind, outputs or all"),
     classify_model: str = typer.Option(None, help="Try another model for the first reading"),
     second_model: str = typer.Option(None, help="Try another model for the second opinion"),
     budget: float = typer.Option(None, help="Most to spend on AI per suite, in USD"),
@@ -262,19 +262,19 @@ def evaluate(
     from localops.workflows.context import StoredAnswers, record_call, total_left
     from localops.workflows.runner import ai_is_ready
 
-    names = ["listings", "practice", "challenge", "outputs"] if suite == "all" else [suite]
+    names = ["listings", "practice", "challenge", "blind", "outputs"] if suite == "all" else [suite]
     tried = {"classify_review": classify_model, "second_opinion": second_model}
     overrides = {task: model for task, model in tried.items() if model}
     limit = Decimal(str(budget or load_config("models")["run_budget_usd"]))
     failed = False
     for name in names:
         try:
-            if name in ("practice", "challenge"):
+            if name in suites.NOTES:
                 if name == "practice":
                     with session_scope() as session:
                         examples = suites.practice_examples(session)
                 else:
-                    examples = challenge.load_examples()
+                    examples = challenge.load_examples(challenge.SETS[name])
                 if not ai_is_ready():
                     raise suites.NotReady("ANTHROPIC_API_KEY is empty in .env")
                 cache = {} if fresh else StoredAnswers()
@@ -290,6 +290,12 @@ def evaluate(
                     budget=Budget(limit, total_left),
                     record=record_call,
                 )
+                unread = report.metrics["model_failures"]
+                if name in challenge.SETS and unread and not challenge.has_first_contact(name):
+                    # A set is new only once, so a run that was cut short must not use that up.
+                    raise suites.NotReady(
+                        f"Claude did not read {unread} reviews. The other answers are kept: run it again"
+                    )
             elif name in ("listings", "outputs"):
                 with session_scope() as session:
                     report = getattr(suites, f"{name}_suite")(session)
@@ -300,10 +306,12 @@ def evaluate(
             failed = True
             continue
         with session_scope() as session:
-            challenge.restore_first_contact(session)
+            for each, folder in challenge.SETS.items():
+                challenge.restore_first_contact(session, folder, each)
             saved = suites.save_report(session, report)
             if saved.stage == EvalStage.FIRST_CONTACT:
-                typer.echo(f"First contact saved to {challenge.write_first_contact(session, saved)}")
+                path = challenge.write_first_contact(session, saved, challenge.SETS[name])
+                typer.echo(f"First contact saved to {path}")
         failed |= not report.passed
         _print_report(report, saved.stage)
     if failed:

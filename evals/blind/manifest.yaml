@@ -1,0 +1,3 @@
+# What reviews.csv must contain. An evaluation refuses to run on anything else.
+reviews: 120
+reviews_version: dd136468e4c1

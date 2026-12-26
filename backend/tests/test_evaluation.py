@@ -214,6 +214,12 @@ def test_the_real_challenge_set_is_complete():
     assert Counter(e.expected for e in examples) == {A: 21, E: 20, H: 12, F: 8}
 
 
+def test_the_real_blind_set_is_complete_and_repeats_nothing():
+    examples = challenge.load_examples(challenge.SETS["blind"])
+    assert Counter(e.expected for e in examples) == {E: 42, A: 36, H: 24, F: 18}
+    assert not {e.text for e in examples if e.text} & {e.text for e in challenge.load_examples()}
+
+
 def test_the_first_contact_file_reproduces_its_own_score():
     """Every number is worked out again from the single predictions."""
     record = json.loads((challenge.FOLDER / challenge.FIRST_CONTACT).read_text())
@@ -265,6 +271,17 @@ def test_the_first_contact_survives_a_lost_database(db, folder):
 
 
 @pytest.mark.db
+def test_the_first_contact_of_one_set_leaves_the_other_alone(db, folder):
+    path = folder()
+    with db() as session:
+        challenge.write_first_contact(session, save_report(session, report()), path)
+        blind = save_report(session, report("blind")).id
+        challenge.restore_first_contact(session, path)
+        session.expire_all()
+        assert session.get(EvalRun, blind).stage == "first_contact"
+
+
+@pytest.mark.db
 def test_the_first_contact_file_is_never_replaced(db, folder):
     path = folder()
     with db() as session:
@@ -292,6 +309,6 @@ def test_only_the_evaluation_package_reads_labels():
 
 def test_no_challenge_text_appears_in_a_prompt():
     prompts = " ".join(p.read_text() for p in (Path(localops.__file__).parent / "llm" / "prompts").glob("*.md"))
-    for example in challenge.load_examples():
+    for example in (e for folder in challenge.SETS.values() for e in challenge.load_examples(folder)):
         if len(example.text.strip()) > 15:
             assert example.text.strip().casefold() not in prompts.casefold()

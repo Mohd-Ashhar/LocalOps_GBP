@@ -1,4 +1,4 @@
-"""The challenge set: reviews the classifier had never seen, and the record of its first contact with them.
+"""Reviews the classifier had never seen, and the record of its first contact with them. There are two such sets.
 
 A set of texts can surprise a classifier only once. That first score is kept in a file under version
 control, so it survives a lost database and no later run can take its place.
@@ -22,6 +22,7 @@ from localops.evaluation.suites import Example, NotReady, version_of
 from localops.settings import ROOT
 
 FOLDER = ROOT / "evals" / "challenge"
+SETS = {"challenge": FOLDER, "blind": ROOT / "evals" / "blind"}
 REVIEWS, LABELS, MANIFEST, FIRST_CONTACT = "reviews.csv", "labels_to_fill.csv", "manifest.yaml", "first_contact.json"
 
 NO_TEXT = "(no text, rating only)"  # what the person labelling saw for a review without words
@@ -35,7 +36,7 @@ def load_examples(folder: Path = FOLDER) -> list[Example]:
     reviews, labels = _read(folder / REVIEWS), _read(folder / LABELS)
     if wrong := _what_is_wrong(reviews, labels, folder):
         shown = "; ".join(wrong[:5]) + (f"; and {len(wrong) - 5} more" if len(wrong) > 5 else "")
-        raise NotReady(f"The challenge set is not complete: {shown}")
+        raise NotReady(f"The {folder.name} set is not complete: {shown}")
     unlabelled = [row["challenge_id"] for row in labels if not row["decision"].strip()]
     if unlabelled:
         done = len(labels) - len(unlabelled)
@@ -100,6 +101,10 @@ def content_version(reviews: list[dict[str, str]]) -> str:
 # --- First contact --------------------------------------------------------------------------------
 
 
+def has_first_contact(suite: str) -> bool:
+    return (SETS[suite] / FIRST_CONTACT).exists()
+
+
 def write_first_contact(session: Session, run: EvalRun, folder: Path = FOLDER) -> Path:
     """Saves the run and every single prediction, so the score can be worked out again from the file."""
     results = session.scalars(select(EvalResult).where(EvalResult.eval_run_id == run.id).order_by(EvalResult.item_id))
@@ -130,13 +135,14 @@ def _without_the_review(detail: dict[str, Any]) -> dict[str, Any]:
     return {key: detail.get(key) for key in ("reason", "decided_by", "theme")}
 
 
-def restore_first_contact(session: Session, folder: Path = FOLDER) -> None:
+def restore_first_contact(session: Session, folder: Path = FOLDER, suite: str = "challenge") -> None:
     """Makes the database agree with the file. Does nothing if there is no file yet."""
     path = folder / FIRST_CONTACT
     if not path.exists():
         return
     record = json.loads(path.read_text(encoding="utf-8"))
-    others = (EvalRun.stage == EvalStage.FIRST_CONTACT) & (EvalRun.id != record["run_id"])
+    first = (EvalRun.suite == suite) & (EvalRun.stage == EvalStage.FIRST_CONTACT)
+    others = first & (EvalRun.id != record["run_id"])
     session.execute(update(EvalRun).where(others).values(stage=EvalStage.REGRESSION))
     if run := session.get(EvalRun, record["run_id"]):
         run.stage, run.metrics = EvalStage.FIRST_CONTACT, record["metrics"]
@@ -145,7 +151,7 @@ def restore_first_contact(session: Session, folder: Path = FOLDER) -> None:
         EvalRun(
             id=record["run_id"],
             created_at=datetime.fromisoformat(record["recorded_at"]),
-            suite="challenge",
+            suite=suite,
             stage=EvalStage.FIRST_CONTACT,
             cost_usd=Money(record["cost_usd"]),
             **{

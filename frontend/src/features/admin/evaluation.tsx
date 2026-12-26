@@ -20,6 +20,7 @@ const SUITES: Record<string, string> = {
   listings: "Listing audit against the 17 labelled listings",
   practice: "Review decisions on the labelled reviews",
   challenge: "Review decisions on the challenge set",
+  blind: "Review decisions on the blind set, written to be unlike the examples",
   outputs: "Checks on the finished files",
 };
 const DECISIONS = ["escalate_now", "flag_fake", "needs_human", "auto_approve"];
