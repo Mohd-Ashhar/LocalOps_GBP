@@ -1,20 +1,29 @@
 """Connecting a client to Google Business Profile. Only an admin may change anything here."""
 
+import uuid
 from datetime import UTC, datetime
 from urllib.parse import urlencode
 
 from fastapi import APIRouter, Request
 from fastapi.responses import RedirectResponse
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from localops.api.access import Access, Admin, Db
 from localops.api.accounts import SESSION_COOKIE, digest, who_is
 from localops.api.audit import record
-from localops.api.errors import ApiError
-from localops.api.schemas import GoogleAddress, GoogleEnded, GoogleOut, PublishingIn
-from localops.db.models import GoogleConnection, User
+from localops.api.errors import ApiError, not_found
+from localops.api.schemas import (
+    GoogleAddress,
+    GoogleEnded,
+    GoogleLocationOut,
+    GoogleOut,
+    MappingIn,
+    PublishingIn,
+)
+from localops.db.models import ClientRow, GoogleConnection, GoogleLocation, LocationRow, User
 from localops.db.session import session_scope
-from localops.domain.enums import Role
+from localops.domain.enums import DataSource, Mapping, Role
 from localops.google import oauth
 from localops.google.client import GoogleError
 from localops.settings import get_settings
@@ -23,16 +32,24 @@ router = APIRouter(tags=["google"])
 
 
 def _connection(session: Session, client_id: str) -> GoogleOut:
-    row, mode = session.get(GoogleConnection, client_id), get_settings().google_mode
+    row = session.get(GoogleConnection, client_id)
+    here = {
+        "mode": get_settings().google_mode,
+        "ready": oauth.is_configured(),
+        "data_source": session.get_one(ClientRow, client_id).data_source,
+    }
     if row is None:
-        return GoogleOut(mode=mode, ready=oauth.is_configured())
+        return GoogleOut(**here)
 
     def name(user_id) -> str | None:
         return session.get_one(User, user_id).name if user_id else None
 
+    places = session.scalars(
+        select(GoogleLocation).where(GoogleLocation.client_id == client_id).order_by(GoogleLocation.title)
+    )
     return GoogleOut(
-        mode=mode,
-        ready=oauth.is_configured(),
+        **here,
+        locations=[GoogleLocationOut.model_validate(place) for place in places],
         connected_to=row.mode,
         state=row.state,
         problem=row.problem,
@@ -117,3 +134,38 @@ def allow_publishing(session: Db, access: Admin, request: Request, client_id: st
     record(session, request, "publishing_allowed" if body.agreed else "publishing_stopped", access.user, client_id)
     session.flush()
     return _connection(session, client_id)
+
+
+@router.put("/clients/{client_id}/google/locations/{google_id}")
+def decide_mapping(
+    session: Db, access: Admin, request: Request, client_id: str, google_id: uuid.UUID, body: MappingIn
+) -> GoogleOut:
+    """Says which official location a Google profile belongs to. Its content is read by the next sync."""
+    access.require(client_id, "This client")
+    row = session.get(GoogleLocation, google_id, with_for_update=True)
+    if row is None or row.client_id != client_id:
+        raise not_found("This Google location")
+    if body.mapping == Mapping.CONFIRMED:
+        _refuse_wrong_mapping(session, row, body.location_id)
+        # From now on this client's listings and reviews come from Google and no longer from the import.
+        session.get_one(ClientRow, client_id).data_source = DataSource.GOOGLE
+        row.location_id = body.location_id
+    row.mapping = body.mapping
+    row.decided_by, row.decided_at = access.user.id, datetime.now(UTC)
+    chosen = {"google_location": row.name, "mapping": body.mapping, "location": row.location_id}
+    record(session, request, "google_location_decided", access.user, client_id, **chosen)
+    session.flush()
+    return _connection(session, client_id)
+
+
+def _refuse_wrong_mapping(session: Session, row: GoogleLocation, location_id: str | None) -> None:
+    official = session.get(LocationRow, location_id) if location_id else None
+    if official is None or official.client_id != row.client_id:
+        raise ApiError(422, "unknown_location", "Choose one of this client's locations")
+    taken = select(GoogleLocation.client_id).where(
+        GoogleLocation.name == row.name,
+        GoogleLocation.mapping == Mapping.CONFIRMED,
+        GoogleLocation.client_id != row.client_id,
+    )
+    if session.scalar(taken):
+        raise ApiError(409, "google_location_taken", "This Google profile already belongs to another client")

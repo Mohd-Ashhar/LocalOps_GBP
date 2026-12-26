@@ -73,13 +73,14 @@ def test_every_route_refuses_the_wrong_client(world):
     other_item = item_id(world, "r-other")
     other_run = admin.get("/api/v1/runs?client_id=T2").json()[0]["id"]
     ids = {"item_id": other_item, "run_id": other_run, "client_id": "T2", "filename": "listing_audit.csv"}
-    ids["review_id"] = "r-other"
+    ids |= {"review_id": "r-other", "google_id": uuid.uuid4()}
     bodies = {
         "/work-items/{item_id}/actions": {"action": "approve", "version_no": 1},
         "/work-items/{item_id}/check": {"payload": {"text": "Hi"}},
         "/work-items/{item_id}/publish": {"version_no": 1},
         "/runs": {"client_id": "T2", "as_of": "2026-12-24", "parts": ["listings"]},
         "/clients/{client_id}/google/publishing": {"agreed": True, "note": "x"},
+        "/clients/{client_id}/google/locations/{google_id}": {"mapping": "ignored"},
     }
     # These only ever concern the person who is signed in.
     own = {"/auth/login", "/auth/logout", "/auth/logout-all", "/auth/password", "/me"}

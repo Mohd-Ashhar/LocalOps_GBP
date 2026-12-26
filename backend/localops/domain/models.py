@@ -60,6 +60,7 @@ class Listing(Record):
     photo_count: int
     last_photo_date: date | None
     verified: bool
+    open_status: str | None = None  # OPEN, CLOSED_TEMPORARILY or CLOSED_PERMANENTLY. Imported data does not say
 
 
 class Review(Record):
@@ -80,6 +81,14 @@ class Offer(Record):
     details: str
     start_date: date
     end_date: date
+
+
+class FromGoogle(BaseModel):
+    """What is known about the listings of a client that is connected to Google."""
+
+    confirmed: dict[str, str] = {}  # listing: official location, as an admin decided
+    undecided: bool = False  # a Google profile still waits for that decision
+    changed: dict[str, list[str]] = {}  # listing: the fields that Google itself changed
 
 
 class ListingMatch(BaseModel):

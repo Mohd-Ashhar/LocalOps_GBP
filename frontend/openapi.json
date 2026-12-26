@@ -413,6 +413,69 @@
     }
    }
   },
+  "/api/v1/clients/{client_id}/google/locations/{google_id}": {
+   "put": {
+    "tags": [
+     "google"
+    ],
+    "summary": "Decide Mapping",
+    "description": "Says which official location a Google profile belongs to. Its content is read by the next sync.",
+    "operationId": "decide_mapping_api_v1_clients__client_id__google_locations__google_id__put",
+    "parameters": [
+     {
+      "name": "client_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Client Id"
+      }
+     },
+     {
+      "name": "google_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Google Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/MappingIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/GoogleOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/listings": {
    "get": {
     "tags": [
@@ -2295,6 +2358,15 @@
     "title": "Cta",
     "description": "Labels map to Google's local post call-to-action types in the publisher."
    },
+   "DataSource": {
+    "type": "string",
+    "enum": [
+     "import",
+     "google"
+    ],
+    "title": "DataSource",
+    "description": "Where a client's listings and reviews come from. Never both, or each would look like a copy of the other."
+   },
    "DecidedDraft": {
     "properties": {
      "item_id": {
@@ -2991,6 +3063,96 @@
     ],
     "title": "GoogleEnded"
    },
+   "GoogleLocationOut": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Id"
+     },
+     "title": {
+      "type": "string",
+      "title": "Title"
+     },
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "mapping": {
+      "$ref": "#/components/schemas/Mapping"
+     },
+     "location_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Location Id"
+     },
+     "match": {
+      "additionalProperties": true,
+      "type": "object",
+      "title": "Match"
+     },
+     "first_seen_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "First Seen At"
+     },
+     "gone_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Gone At"
+     },
+     "synced_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Synced At"
+     },
+     "problem": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Problem"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "title",
+     "name",
+     "mapping",
+     "location_id",
+     "match",
+     "first_seen_at",
+     "gone_at",
+     "synced_at",
+     "problem"
+    ],
+    "title": "GoogleLocationOut"
+   },
    "GoogleOut": {
     "properties": {
      "mode": {
@@ -3103,12 +3265,24 @@
        }
       ],
       "title": "Publishing Note"
+     },
+     "data_source": {
+      "$ref": "#/components/schemas/DataSource"
+     },
+     "locations": {
+      "items": {
+       "$ref": "#/components/schemas/GoogleLocationOut"
+      },
+      "type": "array",
+      "title": "Locations",
+      "default": []
      }
     },
     "type": "object",
     "required": [
      "mode",
-     "ready"
+     "ready",
+     "data_source"
     ],
     "title": "GoogleOut",
     "description": "The connection of one client. It never holds a token."
@@ -3609,6 +3783,40 @@
     ],
     "title": "LocationOut"
    },
+   "Mapping": {
+    "type": "string",
+    "enum": [
+     "proposed",
+     "confirmed",
+     "ignored"
+    ],
+    "title": "Mapping",
+    "description": "Which official location a Google location belongs to. Code proposes it, and an admin decides."
+   },
+   "MappingIn": {
+    "properties": {
+     "mapping": {
+      "$ref": "#/components/schemas/Mapping"
+     },
+     "location_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 100
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Location Id"
+     }
+    },
+    "type": "object",
+    "required": [
+     "mapping"
+    ],
+    "title": "MappingIn"
+   },
    "Me": {
     "properties": {
      "name": {
@@ -3774,12 +3982,13 @@
    "Part": {
     "type": "string",
     "enum": [
+     "google",
      "listings",
      "reviews",
      "content"
     ],
     "title": "Part",
-    "description": "What a run can be asked to do. Only the listing audit works without AI."
+    "description": "What a run can be asked to do. The listing audit and the sync with Google work without AI."
    },
    "PayloadIn": {
     "properties": {

@@ -188,6 +188,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/clients/{client_id}/google/locations/{google_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Decide Mapping
+         * @description Says which official location a Google profile belongs to. Its content is read by the next sync.
+         */
+        put: operations["decide_mapping_api_v1_clients__client_id__google_locations__google_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/listings": {
         parameters: {
             query?: never;
@@ -796,6 +816,12 @@ export interface components {
          * @enum {string}
          */
         Cta: "Learn more" | "Book" | "Shop" | "Order online" | "Call now";
+        /**
+         * DataSource
+         * @description Where a client's listings and reviews come from. Never both, or each would look like a copy of the other.
+         * @enum {string}
+         */
+        DataSource: "import" | "google";
         /** DecidedDraft */
         DecidedDraft: {
             /**
@@ -1051,6 +1077,36 @@ export interface components {
             /** Confirmed By Google */
             confirmed_by_google: boolean;
         };
+        /** GoogleLocationOut */
+        GoogleLocationOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Title */
+            title: string;
+            /** Name */
+            name: string;
+            mapping: components["schemas"]["Mapping"];
+            /** Location Id */
+            location_id: string | null;
+            /** Match */
+            match: {
+                [key: string]: unknown;
+            };
+            /**
+             * First Seen At
+             * Format: date-time
+             */
+            first_seen_at: string;
+            /** Gone At */
+            gone_at: string | null;
+            /** Synced At */
+            synced_at: string | null;
+            /** Problem */
+            problem: string | null;
+        };
         /**
          * GoogleOut
          * @description The connection of one client. It never holds a token.
@@ -1083,6 +1139,12 @@ export interface components {
             publishing_agreed_at?: string | null;
             /** Publishing Note */
             publishing_note?: string | null;
+            data_source: components["schemas"]["DataSource"];
+            /**
+             * Locations
+             * @default []
+             */
+            locations: components["schemas"]["GoogleLocationOut"][];
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -1257,6 +1319,18 @@ export interface components {
                 [key: string]: unknown;
             } | null;
         };
+        /**
+         * Mapping
+         * @description Which official location a Google location belongs to. Code proposes it, and an admin decides.
+         * @enum {string}
+         */
+        Mapping: "proposed" | "confirmed" | "ignored";
+        /** MappingIn */
+        MappingIn: {
+            mapping: components["schemas"]["Mapping"];
+            /** Location Id */
+            location_id?: string | null;
+        };
         /** Me */
         Me: {
             /** Name */
@@ -1320,10 +1394,10 @@ export interface components {
         };
         /**
          * Part
-         * @description What a run can be asked to do. Only the listing audit works without AI.
+         * @description What a run can be asked to do. The listing audit and the sync with Google work without AI.
          * @enum {string}
          */
-        Part: "listings" | "reviews" | "content";
+        Part: "google" | "listings" | "reviews" | "content";
         /** PayloadIn */
         PayloadIn: {
             /** Payload */
@@ -2170,6 +2244,42 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["PublishingIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoogleOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    decide_mapping_api_v1_clients__client_id__google_locations__google_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client_id: string;
+                google_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MappingIn"];
             };
         };
         responses: {

@@ -75,7 +75,7 @@ def _get_run(session: Session, access: Scope, run_id: uuid.UUID, lock: bool = Fa
 
 
 def _need_ai(parts: list[str]) -> None:
-    if set(parts) != {Part.LISTINGS.value} and not ai_is_ready():
+    if any(Part(part).needs_ai for part in parts) and not ai_is_ready():
         raise ApiError(
             409, "ai_not_configured", "Reviews and content need a Claude API key. The listing audit runs without one"
         )

@@ -58,6 +58,11 @@ def is_valid_hours(value: str) -> bool:
     return value == "closed" or bool(TIME_RANGE.match(value))
 
 
+def is_readable_hours(value: str) -> bool:
+    """Google also has days with a break: '09:00-13:00 and 17:00-22:00'."""
+    return all(is_valid_hours(part) for part in value.split(" and "))
+
+
 def describe_hours(hours: dict[str, str], days: list[str] | None = None) -> str:
     """'mon-fri 08:00-22:00, sat-sun 09:00-23:00', limited to the given days."""
     selected = [day for day in DAYS if days is None or day in days]

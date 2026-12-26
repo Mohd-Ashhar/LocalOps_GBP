@@ -117,8 +117,9 @@ class RunContext:
         self.specs: dict[str, OfferSpec] = {o.offer_id: parse_offer(o) for o in self.snapshot.offers}
         self.special_hours = expected_special_hours(list(self.specs.values()))
         # Matching looks at every client's locations, so a listing cannot be claimed by the wrong one.
+        google = self.snapshot.google
         self.matches = match_all(
-            self.snapshot.listings, self.snapshot.locations, self.special_hours, self.snapshot.confirmed
+            self.snapshot.listings, self.snapshot.locations, self.special_hours, google.confirmed if google else None
         )
         self.locations: dict[str, Location] = {
             loc.location_id: loc for loc in self.snapshot.locations if loc.client_id == self.client.client_id

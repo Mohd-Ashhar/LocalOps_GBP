@@ -16,12 +16,15 @@ from sqlalchemy import func, or_, select, update
 from sqlalchemy.orm import Session
 
 from localops import logs
-from localops.db.models import LlmCall, WorkflowRun, WorkflowStep
+from localops.db.models import GoogleConnection, GoogleLocation, LlmCall, WorkflowRun, WorkflowStep
 from localops.db.session import session_scope
-from localops.domain.enums import Part, RunStatus, StepStatus
+from localops.domain.enums import ConnectionState, Mapping, Part, RunStatus, StepStatus
+from localops.google.client import EXPLAINED, GoogleError, Trouble
 from localops.llm.gateway import LlmFailure, Transport, explain
 from localops.settings import get_settings, load_config
 from localops.workflows.context import RunContext, load_context
+from localops.workflows.google_steps import HANDLERS as GOOGLE_HANDLERS
+from localops.workflows.google_steps import STOPS_THE_RUN
 from localops.workflows.steps import FATAL, HANDLERS, RetryLater, add_steps, first_steps
 
 LEASE = timedelta(minutes=2)
@@ -66,6 +69,8 @@ def create_run(
     parts = [part.value for part in Part if part in parts]
     if not parts:
         raise RunRefused("Choose at least one part to run: listings, reviews or content")
+    if Part.GOOGLE in parts:
+        _refuse_without_google(session, client_id, parts)
     _refuse_if_busy(session, client_id)
     budget = budget_usd or Decimal(str(load_config("models")["run_budget_usd"]))
     run = WorkflowRun(client_id=client_id, as_of=as_of, parts=parts, requested_by=requested_by, budget_usd=budget)
@@ -73,6 +78,15 @@ def create_run(
     session.flush()
     logs.once_saved(session, "run_requested", run_id=run.id, client_id=client_id, parts=parts)
     return run
+
+
+def _refuse_without_google(session: Session, client_id: str, parts: list[str]) -> None:
+    if len(parts) > 1:
+        # A run loads its data once, at the start, so the other parts would not see what this one reads.
+        raise RunRefused("Read from Google first, then start the other parts")
+    row = session.get(GoogleConnection, client_id)
+    if row is None or row.mode != get_settings().google_mode or row.state != ConnectionState.CONNECTED:
+        raise RunRefused("Connect this client to Google first")
 
 
 def _refuse_if_busy(session: Session, client_id: str) -> None:
@@ -253,7 +267,7 @@ def _run_step(ctx: RunContext, mine: Claim, step_id: int, retry_delay: Callable[
     step_is = {"step_id": step_id, "kind": kind, "attempt": attempts}
     logs.event("step_started", **step_is)
     try:
-        save = HANDLERS[kind](ctx, subject, last_try)
+        save = (HANDLERS | GOOGLE_HANDLERS)[kind](ctx, subject, last_try)
         with _as_owner(mine) as (session, _):
             result = save(session)
             # The step may have saved something to work with although Claude did not answer.
@@ -267,6 +281,9 @@ def _run_step(ctx: RunContext, mine: Claim, step_id: int, retry_delay: Callable[
         raise
     except LlmFailure as failure:
         error, again, stop = failure.kind, False, failure.kind in FATAL
+    except GoogleError as refused:
+        error, stop = refused.trouble.value, refused.trouble in STOPS_THE_RUN
+        again = refused.trouble is Trouble.BUSY and not last_try
     except RetryLater as later:
         error, again, stop = str(later), not last_try, False
     except Exception as problem:
@@ -282,7 +299,11 @@ def _run_step(ctx: RunContext, mine: Claim, step_id: int, retry_delay: Callable[
         else:
             step.status, step.finished_at = StepStatus.FAILED, now()
         _report_step(session, step, started, step_is)
-    return f"AI access failed ({error}). Check ANTHROPIC_API_KEY, then resume the run" if stop else None
+    if not stop:
+        return None
+    if error in EXPLAINED:
+        return f"{EXPLAINED[Trouble(error)]}. Then resume the run"
+    return f"AI access failed ({error}). Check ANTHROPIC_API_KEY, then resume the run"
 
 
 def _report_step(session: Session, step: WorkflowStep, started: float, step_is: dict[str, Any]) -> None:
@@ -318,7 +339,19 @@ def _end(mine: Claim, error: str | None) -> RunStatus:
         logs.once_saved(
             session, "run_ended", level, client_id=run.client_id, status=status, ms=took, cost_usd=float(spent or 0)
         )
+        if Part.GOOGLE in run.parts and status in (RunStatus.SUCCEEDED, RunStatus.PARTIAL):
+            _audit_what_was_read(session, run)
         return status
+
+
+def _audit_what_was_read(session: Session, run: WorkflowRun) -> None:
+    """Compares the new listings with the client's records at once. This uses no AI, so it costs nothing."""
+    read = select(GoogleLocation.id).where(
+        GoogleLocation.client_id == run.client_id, GoogleLocation.mapping == Mapping.CONFIRMED
+    )
+    if session.scalar(read.limit(1)):
+        session.flush()  # this run has to be over before the next one may start
+        create_run(session, run.client_id, run.as_of, [Part.LISTINGS], run.requested_by)
 
 
 def _what_failed(session: Session, run_id: uuid.UUID) -> str | None:
@@ -336,6 +369,8 @@ def _what_failed(session: Session, run_id: uuid.UUID) -> str | None:
 
 
 def _cause(error: str) -> str:
+    if error in EXPLAINED:
+        return EXPLAINED[Trouble(error)]
     if error == CRASHED:
         return "the worker stopped every time it tried"
     # Failures of the AI have a name in lower case. Anything else is the type of a Python error.

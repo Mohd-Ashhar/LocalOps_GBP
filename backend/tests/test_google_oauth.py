@@ -32,12 +32,6 @@ def people(db, claude, google):
     return db
 
 
-@pytest.fixture
-def connected(people, google):
-    assert connect(sign_in("admin"), google) == f"{PAGE}connected"
-    return people
-
-
 def saved(db, client_id="T1") -> GoogleConnection:
     with db() as session:
         return session.get(GoogleConnection, client_id)

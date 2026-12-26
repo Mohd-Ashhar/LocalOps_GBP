@@ -14,6 +14,7 @@ class IssueType(StrEnum):
     MISSING_LISTING = "missing_listing"
     DUPLICATE_LISTING = "duplicate_listing"
     CLOSED_STILL_LISTED = "closed_still_listed"
+    SHOWN_AS_CLOSED = "shown_as_closed"
     UNCERTAIN_MATCH = "uncertain_match"
     NAME = "name_mismatch"
     ADDRESS = "address_mismatch"
@@ -174,11 +175,16 @@ class Role(StrEnum):
 
 
 class Part(StrEnum):
-    """What a run can be asked to do. Only the listing audit works without AI."""
+    """What a run can be asked to do. The listing audit and the sync with Google work without AI."""
 
+    GOOGLE = "google"  # reads from Google. It runs alone, and the listing audit follows it
     LISTINGS = "listings"
     REVIEWS = "reviews"
     CONTENT = "content"
+
+    @property
+    def needs_ai(self) -> bool:
+        return self in (Part.REVIEWS, Part.CONTENT)
 
 
 class DataSource(StrEnum):

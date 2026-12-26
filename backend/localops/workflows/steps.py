@@ -93,6 +93,8 @@ class NewStep:
 
 def first_steps(ctx: RunContext) -> list[NewStep]:
     steps = []
+    if Part.GOOGLE in ctx.parts:
+        steps.append(NewStep("google_locations", "google_locations", 1))
     if Part.LISTINGS in ctx.parts:
         steps.append(NewStep("audit", "audit", 1))
     if Part.REVIEWS in ctx.parts:
@@ -138,7 +140,7 @@ def _save_advisories(session: Session, ctx: RunContext, advisories: list[Advisor
 def audit_step(ctx: RunContext, subject: dict[str, Any], last_try: bool) -> Save:
     client_id = ctx.client.client_id
     data = ctx.snapshot
-    result = audit(data.listings, data.locations, data.reviews, ctx.special_hours, ctx.as_of, data.confirmed)
+    result = audit(data.listings, data.locations, data.reviews, ctx.special_hours, ctx.as_of, data.google)
     findings = [f for f in result.findings if f.client_id == client_id]
     unplaced = [m.listing_id for m in result.matches if m.location_id is None]
 

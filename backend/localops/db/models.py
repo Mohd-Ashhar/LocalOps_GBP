@@ -193,6 +193,7 @@ class ListingRow(SnapshotMixin, FromGoogleMixin, Base):
     photo_count: Mapped[int]
     last_photo_date: Mapped[date | None] = mapped_column(Date)
     verified: Mapped[bool]
+    open_status: Mapped[str | None]
     google_location_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("google_locations.id"), unique=True)
 
 

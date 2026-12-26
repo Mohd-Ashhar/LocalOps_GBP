@@ -21,6 +21,7 @@ severity:
   missing_listing: high
   duplicate_listing: high
   closed_still_listed: high
+  shown_as_closed: high       # the location is open, and Google tells customers that it is not
   uncertain_match: high
   address_mismatch: high
   phone_mismatch: high

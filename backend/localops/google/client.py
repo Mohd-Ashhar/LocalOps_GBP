@@ -16,7 +16,7 @@ from datetime import UTC, date, datetime
 from email.utils import parsedate_to_datetime
 from enum import StrEnum
 from time import monotonic, sleep
-from typing import Any
+from typing import Any, Self
 
 import httpx
 
@@ -251,6 +251,12 @@ class Google:
         note: Callable[[Call], None] | None = None,
     ) -> None:
         self._token, self._http, self._note = token, http or new_http(), note
+
+    def __enter__(self) -> Self:
+        return self
+
+    def __exit__(self, *_: object) -> None:
+        self._http.close()
 
     def _call(
         self,

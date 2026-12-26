@@ -7,7 +7,7 @@ from localops.domain.models import DAYS, FieldComparison, Listing, Location
 from localops.domain.wording import DAY_NAMES, full_date
 from localops.listings.normalize import (
     describe_hours,
-    is_valid_hours,
+    is_readable_hours,
     parse_address,
     phone_digits,
     website_key,
@@ -91,7 +91,7 @@ def compare_website(listing: Listing, location: Location) -> FieldComparison:
 
 def compare_hours(listing: Listing, location: Location) -> FieldComparison:
     wrong = [day for day in DAYS if listing.hours.get(day) != location.hours.get(day)]
-    invalid = [day for day in wrong if day in listing.hours and not is_valid_hours(listing.hours[day])]
+    invalid = [day for day in wrong if day in listing.hours and not is_readable_hours(listing.hours[day])]
     problem = None
     if wrong:
         problem = f"differs on {', '.join(DAY_NAMES[day] for day in wrong)}"

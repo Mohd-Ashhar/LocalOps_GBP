@@ -22,7 +22,7 @@ from localops.db.models import (
     ReviewRow,
 )
 from localops.domain.enums import DataSource, Mapping
-from localops.domain.models import Client, Listing, Location, Offer, Review
+from localops.domain.models import Client, FromGoogle, Listing, Location, Offer, Review
 
 # Parents before children, so foreign keys hold.
 TABLES = {
@@ -69,6 +69,8 @@ def save_snapshot(session: Session, data: dict[str, list[dict[str, Any]]], is_lo
         read[name] = len(rows)
         changed[name] = _upsert(session, table, rows) if rows else 0
     session.execute(update(ClientRow).where(ClientRow.client_id.in_(ours)).values(is_local=is_local))
+    if is_local:  # there is nowhere else its listings could come from
+        session.execute(update(ClientRow).where(ClientRow.client_id.in_(ours)).values(data_source=DataSource.GOOGLE))
     _mark_withdrawn(session, ours, [row["offer_id"] for row in data["offers"]])
     run.rows_read, run.rows_changed = read, changed
     run.finished_at = datetime.now(UTC)
@@ -121,8 +123,10 @@ class Snapshot:
         live = client is not None and client.data_source == DataSource.GOOGLE
         chosen = ClientRow.client_id == client_id if live else ~ClientRow.is_local
         ours = select(ClientRow.client_id).where(chosen)
-        self.confirmed: dict[str, str] = self._confirmed(session, client_id) if live else {}
-        listed = ListingRow.listing_id.in_(self.confirmed) if live else ListingRow.google_location_id.is_(None)
+        self.google: FromGoogle | None = self._from_google(session, client_id) if live else None
+        listed = ListingRow.google_location_id.is_(None)
+        if self.google:
+            listed = ListingRow.listing_id.in_(self.google.confirmed)
         usable = select(ListingRow.listing_id).where(listed)
 
         def load(name: str, order: str, *where: Any) -> list[Any]:
@@ -139,16 +143,25 @@ class Snapshot:
         self.offers: list[Offer] = load("offers", "offer_id", *current)
 
     @staticmethod
-    def _confirmed(session: Session, client_id: str) -> dict[str, str]:
+    def _from_google(session: Session, client_id: str) -> FromGoogle:
         """Which official location each Google listing belongs to, as an admin decided."""
-        rows = session.execute(
-            select(ListingRow.listing_id, GoogleLocation.location_id)
-            .join(GoogleLocation, GoogleLocation.id == ListingRow.google_location_id)
-            .where(
-                GoogleLocation.client_id == client_id,
-                GoogleLocation.mapping == Mapping.CONFIRMED,
-                ListingRow.gone_at.is_(None),
-                ListingRow.cleared_at.is_(None),
-            )
+        profiles = session.scalars(
+            select(GoogleLocation).where(GoogleLocation.client_id == client_id, GoogleLocation.gone_at.is_(None))
+        ).all()
+        listed = dict(
+            session.execute(
+                select(ListingRow.google_location_id, ListingRow.listing_id).where(
+                    ListingRow.google_location_id.in_([profile.id for profile in profiles]),
+                    ListingRow.gone_at.is_(None),
+                    ListingRow.cleared_at.is_(None),
+                )
+            ).all()
         )
-        return dict(rows.all())
+        confirmed = [p for p in profiles if p.mapping == Mapping.CONFIRMED]
+        read = {listed[p.id]: p for p in confirmed if p.id in listed}
+        return FromGoogle(
+            confirmed={key: profile.location_id for key, profile in read.items()},
+            # Before the first sync nothing is known, so nothing may be called missing.
+            undecided=not profiles or len(read) < len([p for p in profiles if p.mapping != Mapping.IGNORED]),
+            changed={key: (profile.details or {}).get("changed_by_google", []) for key, profile in read.items()},
+        )

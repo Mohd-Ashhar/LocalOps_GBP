@@ -10,8 +10,10 @@ from localops.domain.enums import (
     CheckState,
     ConnectionState,
     Cta,
+    DataSource,
     Decision,
     EvalStage,
+    Mapping,
     Part,
     RiskLevel,
     Role,
@@ -55,6 +57,19 @@ class Me(Out):
     clients: list[ClientRef]
 
 
+class GoogleLocationOut(Out):
+    id: uuid.UUID
+    title: str
+    name: str
+    mapping: Mapping
+    location_id: str | None
+    match: dict[str, Any]
+    first_seen_at: datetime
+    gone_at: datetime | None
+    synced_at: datetime | None
+    problem: str | None
+
+
 class GoogleOut(Out):
     """The connection of one client. It never holds a token."""
 
@@ -69,6 +84,13 @@ class GoogleOut(Out):
     publishing_agreed_by: str | None = None
     publishing_agreed_at: datetime | None = None
     publishing_note: str | None = None
+    data_source: DataSource
+    locations: list[GoogleLocationOut] = []
+
+
+class MappingIn(BaseModel):
+    mapping: Mapping
+    location_id: PlainText | None = Field(default=None, max_length=100)
 
 
 class GoogleAddress(Out):

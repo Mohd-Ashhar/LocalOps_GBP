@@ -105,6 +105,20 @@ def google(google_is_mocked, monkeypatch):
     return google
 
 
+@pytest.fixture
+def connected(db, claude, google):
+    """The example world, with client T1 connected to the mock Google. Nothing has been read from it yet."""
+    from tests.google_world import connect
+    from tests.people import add_people, sign_in
+    from tests.world import load_world
+
+    load_world(db)
+    with db() as session:
+        add_people(session)
+    assert connect(sign_in("admin"), google).endswith("=connected")
+    return db
+
+
 @pytest.fixture(scope="session")
 def finished_world(database):
     """Every row of the example world. It is built once, because copying it back is much faster."""

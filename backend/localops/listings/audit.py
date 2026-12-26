@@ -9,6 +9,7 @@ from localops.domain.models import (
     Advisory,
     FieldComparison,
     Finding,
+    FromGoogle,
     Listing,
     ListingMatch,
     ListingScore,
@@ -46,8 +47,9 @@ def audit(
     reviews: list[Review],
     special_hours: dict[str, dict[date, str]],
     as_of: date,
-    confirmed: dict[str, str] | None = None,
+    google: FromGoogle | None = None,
 ) -> AuditResult:
+    confirmed = google.confirmed if google else None
     result = AuditResult(matches=match_all(listings, locations, special_hours, confirmed))
     by_id = {listing.listing_id: listing for listing in listings}
     reviews_by_listing: dict[str, list[Review]] = defaultdict(list)
@@ -62,15 +64,19 @@ def audit(
         expected = special_hours.get(location.location_id, {})
         matches = placed.get(location.location_id, [])
         if not matches:
-            if location.is_open:
-                result.findings.append(_missing_listing(location))
+            if location.is_open and google and google.undecided:
+                result.advisories.append(_not_linked_yet(location))
+            elif location.is_open:
+                result.findings.append(_missing_listing(location, live=google is not None))
             continue
         for match in matches:
             listing = by_id[match.listing_id]
             comparison = compare_all(listing, location, expected if location.is_open else {})
             result.scores.append(score_listing(listing, location, comparison, as_of))
             context = _Context(listing, location, match, comparison, reviews_by_listing[listing.listing_id])
-            result.findings.extend(_findings_for(context, as_of))
+            found = _findings_for(context, as_of)
+            changed = google.changed.get(match.listing_id, []) if google else []
+            result.findings.extend(_ask_first(f) if f.field in changed else f for f in found)
             if not location.is_open and context.reviews:
                 result.advisories.append(_closed_but_active(context))
     return result
@@ -102,12 +108,17 @@ def _findings_for(ctx: _Context, as_of: date) -> list[Finding]:
     if ctx.match.outcome is MatchOutcome.DUPLICATE_CANDIDATE:
         return [_duplicate(ctx, as_of)]
     if not ctx.location.is_open:
-        return [_closed(ctx)]
+        return [] if ctx.listing.open_status == "CLOSED_PERMANENTLY" else [_closed(ctx)]
     return _field_findings(ctx, as_of)
 
 
-def _missing_listing(location: Location) -> Finding:
+def _missing_listing(location: Location, live: bool) -> Finding:
     issue = IssueType.MISSING_LISTING
+    fix = f"Create a Google listing for {location.name}, {location.address}, {location.phone}, then verify it."
+    method = "No listing matched this open location on name, address, phone or website"
+    if live:
+        fix = f"Look for it on Google Maps first: another Google account may manage it. If it is not there: {fix}"
+        method = "No profile in the connected Google account belongs to this open location"
     return Finding(
         client_id=location.client_id,
         location_id=location.location_id,
@@ -117,11 +128,32 @@ def _missing_listing(location: Location) -> Finding:
         severity=load_config("scoring")["severity"][issue],
         current_value="no listing found",
         correct_value=f"create and verify listing for {location.location_id}: {location.name}",
-        suggested_fix=(
-            f"Create a Google listing for {location.name}, {location.address}, {location.phone}, then verify it."
-        ),
-        method="No listing matched this open location on name, address, phone or website",
+        suggested_fix=fix,
+        method=method,
         evidence={"official_name": location.name, "official_address": location.address},
+        confirm_with_client=live,
+    )
+
+
+def _not_linked_yet(location: Location) -> Advisory:
+    return Advisory(
+        client_id=location.client_id,
+        location_id=location.location_id,
+        topic="Google profile not linked",
+        observation=f"No Google profile is linked to {location.name}, and some profiles still wait for a decision.",
+        question="Does one of the waiting profiles belong to this location?",
+    )
+
+
+def _ask_first(finding: Finding) -> Finding:
+    """Google's own changes may be right, and its policy does not let us undo them without asking."""
+    note = "Google changed this itself. Ask the client which value is right before changing it back."
+    return finding.model_copy(
+        update={
+            "suggested_fix": f"{note} {finding.suggested_fix}",
+            "evidence": finding.evidence | {"changed_by_google": True},
+            "confirm_with_client": True,
+        }
     )
 
 
@@ -184,8 +216,22 @@ def _closed(ctx: _Context) -> Finding:
     )
 
 
+def _shown_as_closed(ctx: _Context) -> Finding:
+    shown = ctx.listing.open_status.replace("_", " ").lower()
+    return ctx.finding(
+        IssueType.SHOWN_AS_CLOSED,
+        field="status",
+        current_value=shown,
+        correct_value="open",
+        suggested_fix="Confirm with the client that this location is open, then mark it as open on Google.",
+        method=f"The client record says this location is open, and Google shows it as {shown}",
+        evidence={"official_status": ctx.location.status, "google_status": ctx.listing.open_status},
+        confirm_with_client=True,
+    )
+
+
 def _field_findings(ctx: _Context, as_of: date) -> list[Finding]:
-    found = []
+    found = [_shown_as_closed(ctx)] if (ctx.listing.open_status or "").startswith("CLOSED") else []
     for item in ctx.comparison:
         if not item.is_problem:
             continue

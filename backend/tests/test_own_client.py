@@ -8,6 +8,7 @@ from typer.testing import CliRunner
 from localops.cli import app
 from localops.db.models import ClientRow, OfferRow
 from localops.domain.enums import IssueType, MatchOutcome
+from localops.domain.models import FromGoogle
 from localops.ingest.own_client import read_client_file
 from localops.ingest.snapshot import Snapshot, save_snapshot
 from localops.listings.audit import audit
@@ -141,7 +142,7 @@ def test_what_a_person_confirmed_wins_over_the_details():
     (match,) = match_all([odd], places, confirmed={odd.listing_id: "T1-01"})
     assert (match.outcome, match.location_id, match.agreeing) == (MatchOutcome.MATCHED, "T1-01", ["address"])
     assert match.reason == "Confirmed by a person. 1 of 4 details agree"
-    found = audit([odd], places, [], {}, AS_OF, {odd.listing_id: "T1-01"}).findings
+    found = audit([odd], places, [], {}, AS_OF, FromGoogle(confirmed={odd.listing_id: "T1-01"})).findings
     assert {f.issue_type for f in found if f.location_id == "T1-01"} == {
         IssueType.NAME,
         IssueType.PHONE,

@@ -52,6 +52,7 @@ class Fault:
     status: int | None  # None: no answer at all
     times: int
     after: bool = False
+    skip: int = 0  # this many requests go well first
     method: str | None = None
     code: str = "UNAVAILABLE"
     details: list[dict] = field(default_factory=list)
@@ -124,6 +125,8 @@ class MockGoogle:
         fault = next(
             (f for f in self.faults if f.times > 0 and f.path in path and f.method in (None, request.method)), None
         )
+        if fault and fault.skip:
+            fault.skip, fault = fault.skip - 1, None
         if fault:
             fault.times -= 1
             if not fault.after:

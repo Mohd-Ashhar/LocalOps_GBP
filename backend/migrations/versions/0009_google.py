@@ -11,6 +11,16 @@ from sqlalchemy.dialects import postgresql
 revision = "0009"
 down_revision = "0008"
 
+ISSUES = [
+    *("missing_listing", "duplicate_listing", "closed_still_listed", "shown_as_closed", "uncertain_match"),
+    *("name_mismatch", "address_mismatch", "phone_mismatch", "website_mismatch", "hours_mismatch"),
+    *("category_mismatch", "missing_holiday_hours", "holiday_hours_mismatch", "unverified", "stale_photos"),
+]
+
+
+def _one_of(issues: list[str]) -> str:
+    return f"issue_type IN ({', '.join(repr(issue) for issue in issues)})"
+
 
 def upgrade() -> None:
     op.create_table(
@@ -121,6 +131,9 @@ def upgrade() -> None:
     op.add_column("clients", sa.Column("data_source", sa.Text(), server_default=sa.text("'import'"), nullable=False))
     op.create_check_constraint(op.f("ck_clients_data_source_valid"), "clients", "data_source IN ('import', 'google')")
     op.add_column("clients", sa.Column("is_local", sa.Boolean(), server_default=sa.text("false"), nullable=False))
+    op.add_column("listings", sa.Column("open_status", sa.Text(), nullable=True))
+    op.drop_constraint(op.f("ck_audit_findings_issue_type_valid"), "audit_findings", type_="check")
+    op.create_check_constraint(op.f("ck_audit_findings_issue_type_valid"), "audit_findings", _one_of(ISSUES))
     op.add_column("listings", sa.Column("google_location_id", sa.Uuid(), nullable=True))
     op.add_column("listings", sa.Column("synced_at", sa.DateTime(timezone=True), nullable=True))
     op.add_column("listings", sa.Column("gone_at", sa.DateTime(timezone=True), nullable=True))
@@ -156,6 +169,14 @@ def downgrade() -> None:
     op.drop_column("listings", "gone_at")
     op.drop_column("listings", "synced_at")
     op.drop_column("listings", "google_location_id")
+    op.drop_column("listings", "open_status")
+    op.drop_constraint(op.f("ck_audit_findings_issue_type_valid"), "audit_findings", type_="check")
+    op.create_check_constraint(
+        op.f("ck_audit_findings_issue_type_valid"),
+        "audit_findings",
+        _one_of([issue for issue in ISSUES if issue != "shown_as_closed"]),
+        postgresql_not_valid=True,  # old findings stay as they are
+    )
     op.drop_column("clients", "is_local")
     op.drop_column("clients", "data_source")
     op.drop_table("google_sign_ins")

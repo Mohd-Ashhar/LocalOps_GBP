@@ -88,18 +88,19 @@ def add_client(file: Path = typer.Argument(..., exists=True, dir_okay=False, hel
 def run(
     client: str = typer.Option("all", help="A client ID, or 'all'"),
     as_of: datetime = typer.Option(..., formats=["%Y-%m-%d"], help="The date to treat as today"),
-    parts: str = typer.Option(ALL_PARTS, help="Comma-separated: listings, reviews, content"),
+    parts: str = typer.Option(ALL_PARTS, help="Comma-separated: listings, reviews, content. Or google alone"),
     budget: float = typer.Option(None, help="Most to spend on AI per client, in USD"),
 ):
     """Audit listings, triage reviews and plan posts. Everything lands in the approval queue."""
     from localops.db.models import LlmCall
+    from localops.domain.enums import Part
     from localops.llm.gateway import AnthropicTransport
     from localops.workflows.runner import RunRefused, ai_is_ready, claim, create_run, execute
 
     chosen = [part.strip() for part in parts.split(",") if part.strip()]
-    if unknown := set(chosen) - set(ALL_PARTS.split(",")):
-        raise _stop(f"Unknown part: {', '.join(sorted(unknown))}. Choose from {ALL_PARTS}")
-    needs_ai = set(chosen) != {"listings"}
+    if unknown := set(chosen) - set(Part):
+        raise _stop(f"Unknown part: {', '.join(sorted(unknown))}. Choose from {ALL_PARTS}, or google alone")
+    needs_ai = any(Part(part).needs_ai for part in chosen)
     if needs_ai and not ai_is_ready():
         raise _stop(NO_KEY)
     transport = AnthropicTransport() if needs_ai else None
@@ -135,7 +136,7 @@ def _print_run(session, run_id) -> None:
 
     steps = session.scalars(select(WorkflowStep).filter_by(run_id=run_id).order_by(WorkflowStep.id)).all()
     for step in steps:
-        if step.kind in ("audit", "plan_replies", "plan_posts", "finish") and step.result:
+        if step.kind in ("google_locations", "audit", "plan_replies", "plan_posts", "finish") and step.result:
             typer.echo(f"  {step.kind.replace('_', ' ')}: {step.result}")
         if step.status == "failed":
             typer.secho(f"  failed: {step.step_key} ({step.error})", fg=typer.colors.RED)

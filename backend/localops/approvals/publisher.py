@@ -168,6 +168,8 @@ def _listing_fix(item: WorkItem, payload: dict[str, Any]) -> dict[str, Any]:
             return _patch("specialHours", {"specialHours": special}, "Existing special hours must be sent again too.")
         case IssueType.CLOSED_STILL_LISTED:
             return _patch("openInfo.status", {"openInfo": {"status": "CLOSED_PERMANENTLY"}})
+        case IssueType.SHOWN_AS_CLOSED:
+            return _patch("openInfo.status", {"openInfo": {"status": "OPEN"}})
         case IssueType.MISSING_LISTING:
             body = {
                 "title": official["name"],
