@@ -47,7 +47,8 @@ def find_target(session: Session, item: WorkItem) -> Target:
         return target
     review = session.get(ReviewRow, item.subject_key) if item.type == WorkItemType.REVIEW_REPLY else None
     if item.type == WorkItemType.REVIEW_REPLY:
-        from_google = review is not None and review.google_name is not None
+        # An imported review is never deleted, so one that is missing here came from Google.
+        from_google = review is None or review.google_name is not None
     else:
         from_google = session.get_one(ClientRow, item.client_id).data_source == DataSource.GOOGLE
     if not from_google:
@@ -58,10 +59,14 @@ def find_target(session: Session, item: WorkItem) -> Target:
     if problem := _why_not(connection):
         return replace(target, problem=problem)
     places = _profiles(session, item, review)
-    if len(places) != 1:
+    if not places:
         few = "This location has no confirmed Google profile. An admin has to confirm it first"
+        return replace(target, problem=few)
+    if review is None and item.type == WorkItemType.REVIEW_REPLY:
+        return replace(target, problem="Our copy of this review was deleted. Read from Google again first")
+    if len(places) > 1:
         many = "Two Google profiles belong to this location. An admin has to set one of them to ignored first"
-        return replace(target, problem=many if places else few)
+        return replace(target, problem=many)
     place, verified = places[0]
     target = replace(target, account=place.account, location=place.name)
     if not verified:
@@ -69,11 +74,7 @@ def find_target(session: Session, item: WorkItem) -> Target:
     if review is None:
         return target
     target = replace(target, review=review.google_name, reply=review.reply_text if review.replied else None)
-    if review.gone_at:
-        return replace(target, problem="This review is no longer on Google")
-    if review.cleared_at:
-        return replace(target, problem="Our copy of this review was too old to keep. Read from Google again first")
-    return target
+    return replace(target, problem="This review is no longer on Google" if review.gone_at else None)
 
 
 def _why_not(connection: GoogleConnection | None) -> str | None:

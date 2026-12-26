@@ -1,12 +1,13 @@
 """Copies what Google shows into LocalOps. The client's own records are never changed by it."""
 
-from datetime import UTC, datetime, timedelta
+from datetime import timedelta
 from typing import Any
 
 from sqlalchemy import select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
+from localops import clock
 from localops.db.models import GoogleLocation, ListingRow, ReviewRow
 from localops.domain.enums import Mapping, MatchOutcome
 from localops.domain.models import Location
@@ -34,7 +35,7 @@ def find_locations(api: Google) -> Found:
 
 def save_locations(session: Session, client_id: str, found: Found, official: list[Location]) -> dict[str, int]:
     """Notes what is new and what is gone. Until an admin has said whose a location is, only its name is kept."""
-    now = datetime.now(UTC)
+    now = clock.now()
     rows = {
         row.name: row
         for row in session.scalars(
@@ -88,7 +89,7 @@ def read_listing(api: Google, account: str, name: str) -> tuple[dict[str, Any], 
 
 
 def save_listing(session: Session, row: GoogleLocation, values: dict[str, Any], details: dict[str, Any]) -> None:
-    now = datetime.now(UTC)
+    now = clock.now()
     session.merge(
         ListingRow(
             **values,
@@ -110,7 +111,7 @@ def read_reviews(api: Google, row: GoogleLocation) -> tuple[list[dict[str, Any]]
     list shows which ones were deleted, and which ones someone answered outside LocalOps."""
     age = timedelta(days=load_config("google")["read_all_reviews_every_days"])
     last_full = row.reviews_complete_at
-    everything = last_full is None or datetime.now(UTC) - last_full > age
+    everything = last_full is None or clock.now() - last_full > age
     found = []
     for data in api.reviews(f"{row.account}/{row.name}"):
         review = to_review(data)
@@ -121,7 +122,7 @@ def read_reviews(api: Google, row: GoogleLocation) -> tuple[list[dict[str, Any]]
 
 
 def keep_reviews(session: Session, reviews: list[dict[str, Any]]) -> None:
-    fresh = {"synced_at": datetime.now(UTC), "gone_at": None, "cleared_at": None}
+    fresh = {"synced_at": clock.now(), "gone_at": None}
     rows = [review | {"content_hash": content_hash(review)} | fresh for review in reviews]
     statement = insert(ReviewRow).values(rows)
     session.execute(
@@ -136,7 +137,7 @@ def save_reviews(
     session: Session, row: GoogleLocation, found: list[dict[str, Any]], everything: bool
 ) -> dict[str, int]:
     """Reading the same review twice changes nothing: its ID comes from Google's own name for it."""
-    now = datetime.now(UTC)
+    now = clock.now()
     # A review can move to another page while we read. Then it comes twice, and the first one is the newest.
     unique = {review["review_id"]: review for review in reversed(found)}
     if unique:

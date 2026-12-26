@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 
 import { Section, TableBox } from "@/components/parts";
+import { Performance } from "@/components/performance";
 import { Button, Failed, ReasonDialog, Tag } from "@/components/ui";
 import { api, query, type Run, type Schemas } from "@/lib/api";
 import { area, count, plain, showDate, showTime } from "@/lib/format";
@@ -43,7 +44,9 @@ export function GoogleSection({ client }: { client: Client }) {
   // The audit follows the reading, so the page is complete when both have ended.
   const reading = runs.data?.some((run) => ACTIVE.includes(run.status)) ?? false;
   useEffect(() => {
-    if (!reading) void queries.invalidateQueries({ queryKey: ["google", client.client_id] });
+    if (reading) return;
+    void queries.invalidateQueries({ queryKey: ["google", client.client_id] });
+    void queries.invalidateQueries({ queryKey: ["performance", client.client_id] });
   }, [reading, queries, client.client_id]);
   const save = (changed: Google) => queries.setQueryData(["google", client.client_id], changed);
   const connect = useMutation({
@@ -63,50 +66,53 @@ export function GoogleSection({ client }: { client: Client }) {
   const connected = google.state === "connected" && google.connected_to === google.mode;
 
   return (
-    <Section
-      title="Google Business Profile"
-      aside={google.mode === "mock" ? <Tag tone="pulp">Mock: a test server, not Google</Tag> : undefined}
-    >
-      {outcome && OUTCOMES[outcome] && (
-        <p role="status" className={`mb-3 ${outcome === "connected" ? "text-leaf" : "text-alarm"}`}>
-          {OUTCOMES[outcome]}
-        </p>
-      )}
-      <div className="panel">
-        {!google.ready && <p>Google is not set up on this server yet. The deployment guide says how.</p>}
-        {google.ready && !google.state && (
-          <p className="max-w-prose">
-            Not connected. {isAdmin ? "You will sign in at Google with an account that manages this client's profiles." : "An admin can connect it."}
+    <>
+      <Section
+        title="Google Business Profile"
+        aside={google.mode === "mock" ? <Tag tone="pulp">Mock: a test server, not Google</Tag> : undefined}
+      >
+        {outcome && OUTCOMES[outcome] && (
+          <p role="status" className={`mb-3 ${outcome === "connected" ? "text-leaf" : "text-alarm"}`}>
+            {OUTCOMES[outcome]}
           </p>
         )}
-        {google.state === "needs_reconnect" && <p className="max-w-prose text-alarm">{google.problem}.</p>}
-        {google.state === "connected" && (
-          <p>
-            Connected by {google.connected_by} on {showDate(google.connected_at!)}
-            {!connected && ", to another server than the one in use now. Disconnect it first"}.
-          </p>
-        )}
-        {latest?.status === "failed" && !reading && <p className="mt-2 max-w-prose text-alarm">{latest.error}.</p>}
-        <div className="mt-3 flex flex-wrap items-center gap-2">
-          {connected && me.role !== "viewer" && (
-            <Button look="main" disabled={reading || read.isPending} onClick={() => read.mutate()}>
-              {reading ? "Reading from Google" : "Read from Google"}
-            </Button>
+        <div className="panel">
+          {!google.ready && <p>Google is not set up on this server yet. The deployment guide says how.</p>}
+          {google.ready && !google.state && (
+            <p className="max-w-prose">
+              Not connected. {isAdmin ? "You will sign in at Google with an account that manages this client's profiles." : "An admin can connect it."}
+            </p>
           )}
-          {isAdmin && google.ready && !connected && (
-            <Button look="main" disabled={connect.isPending} onClick={() => connect.mutate()}>
-              {google.state ? "Connect again" : "Connect to Google"}
-            </Button>
+          {google.state === "needs_reconnect" && <p className="max-w-prose text-alarm">{google.problem}.</p>}
+          {google.state === "connected" && (
+            <p>
+              Connected by {google.connected_by} on {showDate(google.connected_at!)}
+              {!connected && ", to another server than the one in use now. Disconnect it first"}.
+            </p>
           )}
-          {isAdmin && google.state && <Disconnect url={url} client={client} />}
+          {latest?.status === "failed" && !reading && <p className="mt-2 max-w-prose text-alarm">{latest.error}.</p>}
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            {connected && me.role !== "viewer" && (
+              <Button look="main" disabled={reading || read.isPending} onClick={() => read.mutate()}>
+                {reading ? "Reading from Google" : "Read from Google"}
+              </Button>
+            )}
+            {isAdmin && google.ready && !connected && (
+              <Button look="main" disabled={connect.isPending} onClick={() => connect.mutate()}>
+                {google.state ? "Connect again" : "Connect to Google"}
+              </Button>
+            )}
+            {isAdmin && google.state && <Disconnect url={url} client={client} />}
+          </div>
+          {(connect.error ?? read.error) && <Failed error={(connect.error ?? read.error)!} />}
         </div>
-        {(connect.error ?? read.error) && <Failed error={(connect.error ?? read.error)!} />}
-      </div>
-      {connected && <Publishing google={google} url={url} isAdmin={isAdmin} save={save} />}
-      {google.locations.length > 0 && (
-        <Profiles google={google} client={client} url={url} isAdmin={isAdmin} save={save} />
-      )}
-    </Section>
+        {connected && <Publishing google={google} url={url} isAdmin={isAdmin} save={save} />}
+        {google.locations.length > 0 && (
+          <Profiles google={google} client={client} url={url} isAdmin={isAdmin} save={save} />
+        )}
+      </Section>
+      {connected && <Performance client={client.client_id} />}
+    </>
   );
 }
 
@@ -235,7 +241,7 @@ function Profiles({
             {google.locations.map((profile) => (
               <tr key={profile.id}>
                 <td>
-                  <span className="font-semibold">{profile.title || "No name"}</span>
+                  <span className="font-semibold">{profile.title || "Name not read lately"}</span>
                   <span className="block text-quiet">{profile.name.replace("locations/", "")}</span>
                   {profile.gone_at && <Tag tone="alarm">No longer in the account</Tag>}
                 </td>

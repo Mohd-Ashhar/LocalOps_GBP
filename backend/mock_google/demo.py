@@ -115,9 +115,12 @@ def _add_metrics(place: Place, now: datetime, busy: int) -> None:
         "BUSINESS_DIRECTION_REQUESTS": 0.3,
         "BUSINESS_CONVERSATIONS": 0.0,
     }.items():
-        # Weekends are busier. The rest is a plain pattern, so the figures are the same every time.
+        # Weekends are busier, and so are the last four weeks. The rest is a plain pattern.
         place.metrics[name] = {
-            day.isoformat(): round(share * (busy + (15 if day.weekday() > 4 else 0) + day.toordinal() % 7))
+            day.isoformat(): round(
+                share
+                * (busy + (15 if day.weekday() > 4 else 0) + (6 if day in days[:28] else 0) + day.toordinal() % 7)
+            )
             for day in days
         }
 

@@ -18,15 +18,18 @@ from localops.api.schemas import (
     GoogleEnded,
     GoogleLocationOut,
     GoogleOut,
+    LocationFigures,
     MappingIn,
+    PerformanceOut,
     PublishingIn,
 )
 from localops.db.models import ClientRow, GoogleConnection, GoogleLocation, LocationRow, User
 from localops.db.session import session_scope
 from localops.domain.enums import DataSource, Mapping, Role
-from localops.google import oauth
+from localops.google import expiry, figures, oauth
 from localops.google.client import GoogleError
 from localops.settings import get_settings
+from localops.workflows.runner import stop_runs
 
 router = APIRouter(tags=["google"])
 
@@ -66,6 +69,22 @@ def _connection(session: Session, client_id: str) -> GoogleOut:
 def read_connection(session: Db, access: Access, client_id: str) -> GoogleOut:
     access.require(client_id, "This client")
     return _connection(session, client_id)
+
+
+@router.get("/performance")
+def read_performance(session: Db, access: Access, client_id: str) -> PerformanceOut:
+    """How the client's profiles did on Google in the last four weeks that Google has reported."""
+    access.require(client_id, "This client")
+    found = figures.performance(session, client_id)
+    places = select(LocationRow.location_id, LocationRow.name).where(LocationRow.client_id == client_id)
+    names = {key: name for key, name in session.execute(places)}
+    return PerformanceOut(
+        days=figures.DAYS,
+        until=found.until,
+        locations=[
+            LocationFigures(location_id=key, name=names[key], figures=row) for key, row in found.locations.items()
+        ],
+    )
 
 
 @router.post("/clients/{client_id}/google")
@@ -114,6 +133,7 @@ def finish(request: Request, state: str = "", code: str = "", error: str = "") -
 @router.delete("/clients/{client_id}/google")
 def disconnect(session: Db, access: Admin, request: Request, client_id: str) -> GoogleEnded:
     access.require(client_id, "This client")
+    stop_runs(session, client_id)  # none can start or save anything until this request has ended
     confirmed = oauth.disconnect(client_id)
     record(session, request, "google_disconnected", access.user, client_id, confirmed_by_google=confirmed)
     return GoogleEnded(confirmed_by_google=confirmed)
@@ -145,6 +165,10 @@ def decide_mapping(
     row = session.get(GoogleLocation, google_id, with_for_update=True)
     if row is None or row.client_id != client_id:
         raise not_found("This Google location")
+    if row.mapping == Mapping.CONFIRMED and (row.mapping, row.location_id) != (body.mapping, body.location_id):
+        # What was read about it, and decided from it, was about the wrong location.
+        stop_runs(session, client_id)
+        expiry.forget_places(session, [row])
     if body.mapping == Mapping.CONFIRMED:
         _refuse_wrong_mapping(session, row, body.location_id)
         # From now on this client's listings and reviews come from Google and no longer from the import.

@@ -86,6 +86,8 @@ export const DID: Record<string, string> = {
   created: "proposed this",
   regenerated: "proposed a new version",
   superseded: "closed this",
+  cleared: "closed this",
+  shown_again: "opened this again",
   edit: "edited it",
   recheck: "asked for the AI check again",
   accept_unchecked: "accepted the text without the AI check",

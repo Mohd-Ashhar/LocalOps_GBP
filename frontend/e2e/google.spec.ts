@@ -42,6 +42,13 @@ test("connect a client, say whose each profile is, and audit what customers see"
   await readFromGoogle(page);
   await expect(row(page, "Copper Kettle – Aundh")).not.toContainText("Only its name");
 
+  // The mock says that there were no messages, and says nothing about bookings.
+  const figures = page.getByRole("region", { name: "Performance on Google" });
+  const aundh = figures.getByRole("row", { name: /^Aundh/ });
+  await expect(aundh.getByRole("cell").nth(5)).toHaveText("0Before: 0");
+  await expect(aundh.getByRole("cell").nth(6)).toHaveText("Not available");
+  await expect(figures.getByRole("row", { name: /^Camp/ }).getByRole("cell", { name: "Not available" })).toHaveCount(6);
+
   await page.goto("/listings?client=DEMO");
   const list = page.getByRole("list", { name: "Listings" });
   await list.getByRole("button", { name: "Phone mismatch" }).click();

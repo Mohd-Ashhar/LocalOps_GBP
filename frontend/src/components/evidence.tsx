@@ -19,6 +19,7 @@ type PostContext = {
 };
 
 export function Evidence({ detail }: { detail: ItemDetail }) {
+  if (typeof detail.context.cleared_at === "string") return <Cleared on={detail.context.cleared_at} />;
   if (detail.item.type === "listing_fix") return <FixEvidence of={detail.context as FixContext} />;
   if (detail.item.type !== "review_reply") return <PostEvidence of={detail.context as PostContext} />;
   const review = detail.context as Decided;
@@ -32,6 +33,15 @@ export function Evidence({ detail }: { detail: ItemDetail }) {
         </div>
       </details>
     </>
+  );
+}
+
+function Cleared({ on }: { on: string }) {
+  return (
+    <p className="max-w-prose">
+      Our copy of what Google showed was deleted on {showDate(on)}. Google lets us keep it for 30 days, unless it is read
+      again. The texts, the decisions and the history of this item are still here.
+    </p>
   );
 }
 

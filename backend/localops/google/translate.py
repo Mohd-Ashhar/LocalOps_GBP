@@ -77,6 +77,20 @@ def to_review(data: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def to_figures(answer: dict[str, Any]) -> list[dict[str, Any]]:
+    """Google leaves the number out when it is zero, and leaves the whole day out when it has no figure."""
+    return [
+        {
+            "metric": series["dailyMetric"],
+            "day": date(**{part: entry["date"][part] for part in ("year", "month", "day")}),
+            "value": int(entry.get("value", 0)),
+        }
+        for one in answer.get("multiDailyMetricTimeSeries", [])
+        for series in one.get("dailyMetricTimeSeries", [])
+        for entry in (series.get("timeSeries") or {}).get("datedValues", [])
+    ]
+
+
 def changed_by_google(diff_mask: str) -> list[str]:
     """'phoneNumbers.primaryPhone,title' becomes ['name', 'phone']."""
     parts = {part.strip().split(".")[0] for part in diff_mask.split(",")}

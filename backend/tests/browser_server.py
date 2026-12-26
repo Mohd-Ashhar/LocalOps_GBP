@@ -135,8 +135,9 @@ def main() -> None:
         add_people(session)
         interrupt_an_edit(session)
     add_evaluations(session_scope)
+    # Nobody wants to wait a minute here. The threads read this, so it is set before they start.
+    load_config("google")["publishing"]["see_result_after_minutes"] = [0.02]
     threading.Thread(target=work_forever, args=(model, 0.2), daemon=True).start()
-    load_config("google")["publishing"]["see_result_after_minutes"] = [0.02]  # nobody wants to wait a minute here
     threading.Thread(target=publish.work_forever, args=(0.2,), daemon=True).start()
     google = uvicorn.Server(uvicorn.Config(google_app(demo_world()), port=GOOGLE_PORT, log_level="warning"))
     threading.Thread(target=google.run, daemon=True).start()

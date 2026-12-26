@@ -23,7 +23,7 @@ from localops import clock, logs
 from localops.approvals.actions import Refused, check_ready, lock_item, was_approved
 from localops.approvals.checks import POSTS
 from localops.approvals.publisher import REVIEWS_AND_POSTS, build_request
-from localops.approvals.queue import current_version
+from localops.approvals.queue import current_version, what_it_said
 from localops.approvals.target import digest, find_target
 from localops.db.models import AuditEvent, PublishAttempt, PublishJob, WorkItem, WorkItemEvent, WorkItemVersion
 from localops.db.session import session_scope
@@ -217,7 +217,7 @@ def _find_reply(api: Google, order: Order, before_sending: bool = False) -> Foun
     seen = to_review(data)
     with session_scope() as session:
         keep_reviews(session, [seen])  # so that the person sees what is on Google now
-    if before_sending and (seen["text"], seen["rating"]) != (order.context["text"], order.context["rating"]):
+    if before_sending and what_it_said(seen) != what_it_said(order.context):
         raise Stop("The reviewer has changed this review. Read from Google again, then decide about the new one")
     reply = seen["reply_text"]
     if reply and _same(reply, order.text):

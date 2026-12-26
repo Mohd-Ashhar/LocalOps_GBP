@@ -119,6 +119,8 @@ def allowed_actions(item: WorkItem, user: User, check: Readiness) -> list[str]:
         actions -= {"accept_unchecked"}
     if not check.unsent:
         actions -= {"withdraw"}
+    if "cleared_at" in item.context:
+        actions -= {"reopen"}  # nobody can judge what they cannot see
     return [name for name in RULES if name in actions] + (["publish"] if item.status in MAY_PUBLISH else [])
 
 
@@ -329,6 +331,8 @@ def _check_allowed(session: Session, item: WorkItem, user: User, action: str) ->
         raise Refused(
             "wrong_status", f"The check of this text is {check.state.replace('_', ' ')}, so there is no need"
         )
+    if action == "reopen" and "cleared_at" in item.context:
+        raise Refused("wrong_status", "Our copy of what Google showed was deleted. Read from Google again first")
     if action == "withdraw" and item.status == S.PUBLISHING:
         raise Refused("wrong_status", TOO_LATE)
     status = item.status.replace("_", " ").lower()

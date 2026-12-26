@@ -3,7 +3,7 @@
 import logging
 import uuid
 from collections.abc import Iterator, MutableMapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
 from typing import Any
@@ -24,7 +24,13 @@ from localops.settings import load_config
 
 
 class StoredAnswers(MutableMapping[str, dict[str, Any]]):
-    """The model's earlier answers, kept in the database and shared by all runs."""
+    """The model's earlier answers, kept in the database and shared by all runs.
+
+    An answer about a review from Google quotes it, so it is marked and later deleted: see google/expiry.py.
+    """
+
+    def __init__(self, google_client_id: str | None = None) -> None:
+        self.google_client_id = google_client_id
 
     def __getitem__(self, key: str) -> dict[str, Any]:
         with session_scope() as session:
@@ -35,7 +41,8 @@ class StoredAnswers(MutableMapping[str, dict[str, Any]]):
 
     def __setitem__(self, key: str, value: dict[str, Any]) -> None:
         with session_scope() as session:
-            session.execute(insert(AnalysisCache).values(key=key, payload=value).on_conflict_do_nothing())
+            row = {"key": key, "payload": value, "google_client_id": self.google_client_id}
+            session.execute(insert(AnalysisCache).values(row).on_conflict_do_nothing())
 
     def __delitem__(self, key: str) -> None:
         with session_scope() as session:
@@ -111,9 +118,11 @@ class RunContext:
     parts: list[str]
     snapshot: Snapshot
     gateway: Gateway | None
-    answers: MutableMapping[str, dict[str, Any]] = field(default_factory=StoredAnswers)
+    answers: MutableMapping[str, dict[str, Any]] | None = None
 
     def __post_init__(self) -> None:
+        if self.answers is None:
+            self.answers = StoredAnswers(self.client.client_id if self.snapshot.google else None)
         self.specs: dict[str, OfferSpec] = {o.offer_id: parse_offer(o) for o in self.snapshot.offers}
         self.special_hours = expected_special_hours(list(self.specs.values()))
         # Matching looks at every client's locations, so a listing cannot be claimed by the wrong one.

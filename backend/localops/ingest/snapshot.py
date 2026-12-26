@@ -137,8 +137,8 @@ class Snapshot:
         self.clients: dict[str, Client] = {c.client_id: c for c in load("clients", "client_id", chosen)}
         self.locations: list[Location] = load("locations", "location_id", LocationRow.client_id.in_(ours))
         self.listings: list[Listing] = load("listings", "listing_id", listed)
-        still_there = (ReviewRow.gone_at.is_(None), ReviewRow.cleared_at.is_(None))
-        self.reviews: list[Review] = load("reviews", "review_id", ReviewRow.listing_id.in_(usable), *still_there)
+        still_there = (ReviewRow.listing_id.in_(usable), ReviewRow.gone_at.is_(None))
+        self.reviews: list[Review] = load("reviews", "review_id", *still_there)
         current = (OfferRow.client_id.in_(ours), OfferRow.withdrawn_at.is_(None))
         self.offers: list[Offer] = load("offers", "offer_id", *current)
 

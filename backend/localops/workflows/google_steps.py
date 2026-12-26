@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from localops.db.models import GoogleLocation
 from localops.db.session import session_scope
 from localops.domain.enums import Mapping
-from localops.google import sync
+from localops.google import figures, sync
 from localops.google.client import EXPLAINED, Google, GoogleError, Trouble
 from localops.google.oauth import google_for
 from localops.workflows.context import RunContext
@@ -41,7 +41,7 @@ def locations_step(ctx: RunContext, subject: dict[str, Any], last_try: bool) -> 
         counts = sync.save_locations(session, client_id, found, list(ctx.locations.values()))
         rows = session.scalars(_confirmed(client_id).order_by(GoogleLocation.name)).all()
         # A review belongs to a listing, so the listings come first.
-        kinds = {"google_listing": 2, "google_reviews": 3}
+        kinds = {"google_listing": 2, "google_reviews": 3, "google_figures": 3}
         for kind, stage in kinds.items():
             add_steps(session, ctx, [NewStep(f"{kind}:{row.name}", kind, stage, {"id": str(row.id)}) for row in rows])
         return counts | {"confirmed": len(rows)}
@@ -100,8 +100,13 @@ def reviews_step(ctx: RunContext, subject: dict[str, Any], last_try: bool) -> Sa
     return _for_one_location(ctx, subject, last_try, sync.read_reviews, keep)
 
 
+def figures_step(ctx: RunContext, subject: dict[str, Any], last_try: bool) -> Save:
+    return _for_one_location(ctx, subject, last_try, figures.read_figures, figures.save_figures)
+
+
 HANDLERS: dict[str, Callable[[RunContext, dict[str, Any], bool], Save]] = {
     "google_locations": locations_step,
     "google_listing": listing_step,
     "google_reviews": reviews_step,
+    "google_figures": figures_step,
 }

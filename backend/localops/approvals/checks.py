@@ -95,7 +95,7 @@ def rules_changed(client: ClientRow, version: WorkItemVersion) -> bool:
 def is_outdated(session: Session, item: WorkItem, version: WorkItemVersion) -> bool:
     """`rules_changed`, or the offer or the location behind the text changed. Listing fixes and texts from before
     this was recorded have nothing to compare, so only the rules in code are applied to them again."""
-    if not version.checked_with:
+    if not version.checked_with or "cleared_at" in item.context:
         return False
     facts = facts_version(_question(session, item, version.payload["text"]))
     client = session.get_one(ClientRow, item.client_id)

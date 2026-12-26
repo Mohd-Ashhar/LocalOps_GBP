@@ -149,13 +149,11 @@ def upgrade() -> None:
     op.add_column("reviews", sa.Column("reply_changed_at", sa.DateTime(timezone=True), nullable=True))
     op.add_column("reviews", sa.Column("synced_at", sa.DateTime(timezone=True), nullable=True))
     op.add_column("reviews", sa.Column("gone_at", sa.DateTime(timezone=True), nullable=True))
-    op.add_column("reviews", sa.Column("cleared_at", sa.DateTime(timezone=True), nullable=True))
     op.create_unique_constraint(op.f("uq_reviews_google_name"), "reviews", ["google_name"])
 
 
 def downgrade() -> None:
     op.drop_constraint(op.f("uq_reviews_google_name"), "reviews", type_="unique")
-    op.drop_column("reviews", "cleared_at")
     op.drop_column("reviews", "gone_at")
     op.drop_column("reviews", "synced_at")
     op.drop_column("reviews", "reply_changed_at")

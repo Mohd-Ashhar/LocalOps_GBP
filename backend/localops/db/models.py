@@ -172,7 +172,6 @@ class FromGoogleMixin:
 
     synced_at: Mapped[datetime | None]  # when Google last confirmed this content. Empty for imported rows
     gone_at: Mapped[datetime | None]  # no longer on Google
-    cleared_at: Mapped[datetime | None]  # the content was deleted here, and only the IDs are left
 
 
 class ListingRow(SnapshotMixin, FromGoogleMixin, Base):
@@ -195,6 +194,7 @@ class ListingRow(SnapshotMixin, FromGoogleMixin, Base):
     last_photo_date: Mapped[date | None] = mapped_column(Date)
     verified: Mapped[bool]
     open_status: Mapped[str | None]
+    cleared_at: Mapped[datetime | None]  # the content was deleted here, and only the IDs are left
     google_location_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("google_locations.id"), unique=True)
 
 
@@ -304,6 +304,20 @@ class GoogleLocation(Base):
     problem: Mapped[str | None]  # why the last sync of this location failed
     reviews_until: Mapped[datetime | None]  # the newest change that was read
     reviews_complete_at: Mapped[datetime | None]  # the last time every review was read
+
+
+class GoogleMetric(Base):
+    """One figure from Google for one profile and day. No row means that Google gave none, which is not a zero."""
+
+    __tablename__ = "google_metrics"
+
+    google_location_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("google_locations.id", ondelete="CASCADE"), primary_key=True
+    )
+    day: Mapped[date] = mapped_column(Date, primary_key=True)
+    metric: Mapped[str] = mapped_column(primary_key=True)
+    value: Mapped[int] = mapped_column(BigInteger)
+    synced_at: Mapped[datetime] = created()
 
 
 class GoogleCall(Base):
@@ -417,6 +431,8 @@ class AnalysisCache(Base):
 
     key: Mapped[str] = mapped_column(primary_key=True)
     payload: Mapped[dict[str, Any]]
+    # The client whose review from Google this quotes. Then it has to go after 30 days, like the review.
+    google_client_id: Mapped[str | None] = mapped_column(ForeignKey("clients.client_id"))
     created_at: Mapped[datetime] = created()
 
 

@@ -1,5 +1,6 @@
 """Puts proposals in front of a human. A new run never overwrites something a person has touched."""
 
+import json
 import uuid
 from dataclasses import dataclass, field
 from typing import Any, Literal
@@ -7,6 +8,7 @@ from typing import Any, Literal
 from sqlalchemy import exists, select, update
 from sqlalchemy.orm import Session, aliased
 
+from localops.approvals.target import digest
 from localops.db.models import WorkItem, WorkItemEvent, WorkItemVersion
 from localops.domain.enums import OPEN_STATUSES, WorkItemStatus, WorkItemType
 from localops.settings import load_config
@@ -33,6 +35,21 @@ class Proposal:
         return load_config("approvals")["priority"][self.type][self.lane]
 
 
+# What an item may always keep about its subject: our decision, the client's own data, and IDs. The rest is a copy of
+# what Google shows, which google/expiry.py takes out when it is too old.
+OURS = {
+    *("review_id", "listing_id", "client_id", "location_id", "decision", "risk_level", "theme", "decided_by"),
+    *("model", "prompt_version", "issue_type", "field", "severity", "correct_value", "official"),
+    *("confirm_with_client", "needs_confirmation"),
+}
+
+
+def what_it_said(review: dict[str, Any]) -> str:
+    """A digest of a review, which can still be compared after the review itself was deleted here."""
+    return review.get("digest") or digest(json.dumps([review["rating"], review["text"]]))
+
+
+CLEARED = "cleared"  # the event when LocalOps closes an item because nobody can see what it is about any more
 PUBLISHED = (WorkItemStatus.PUBLISHING, WorkItemStatus.PUBLISHED, WorkItemStatus.PUBLISHED_SIMULATED)
 
 
@@ -78,10 +95,10 @@ def propose(session: Session, run_id: uuid.UUID, new: Proposal) -> Literal["crea
         return "created"
 
     # A reviewer can change a review. Whatever a person decided was about the earlier one.
-    rewritten = new.type == WorkItemType.REVIEW_REPLY and any(
-        new.context[key] != item.context[key] for key in ("rating", "text")
-    )
+    rewritten = new.type == WorkItemType.REVIEW_REPLY and what_it_said(new.context) != what_it_said(item.context)
     touched = session.scalar(select(touched_by_a_person()).where(WorkItem.id == item.id))
+    if "cleared_at" in item.context and not rewritten:
+        _show_again(session, item, new, run_id, touched)
     decided = touched or item.status not in (*OPEN_STATUSES, WorkItemStatus.SUPERSEDED)
     if item.status in PUBLISHED or (decided and not rewritten):
         return "kept"
@@ -96,6 +113,7 @@ def propose(session: Session, run_id: uuid.UUID, new: Proposal) -> Literal["crea
         item.run_id = run_id
         return "kept"
     item.title, item.lane, item.priority = new.title, new.lane, new.priority
+    item.location_id = new.location_id
     item.context, item.run_id, item.status = new.context, run_id, new.status
     same_rules = (previous.checked_with or {}).get("rules") == (new.checked_with or {}).get("rules")
     if (previous.payload, previous.problems, before) == (new.payload, new.problems, new.status) and same_rules:
@@ -104,6 +122,36 @@ def propose(session: Session, run_id: uuid.UUID, new: Proposal) -> Literal["crea
     why = "The reviewer has changed the review" if rewritten else None
     _add_version(session, item, item.current_version, new, run_id, "regenerated", before, why)
     return "updated"
+
+
+def _show_again(session: Session, item: WorkItem, new: Proposal, run_id: uuid.UUID, touched: bool) -> None:
+    """Google's content was deleted here, and now it has been read again. A decision and a person's own words stay as
+    they were, so an item that was only closed because of the deletion opens again with the same version."""
+    item.title = new.title
+    item.context = new.context | {key: value for key, value in item.context.items() if key in OURS}
+    closed = session.scalars(
+        select(WorkItemEvent).where(WorkItemEvent.work_item_id == item.id).order_by(WorkItemEvent.id.desc()).limit(1)
+    ).one()
+    if touched and closed.action == CLEARED:
+        item.status, item.location_id, item.run_id = closed.from_status, new.location_id, run_id
+        add_event(session, item, "shown_again", closed.to_status, "It was read from Google again")
+
+
+def add_event(session: Session, item: WorkItem, action: str, before: str, reason: str) -> None:
+    """Something that LocalOps did to the item itself, and not to its words."""
+    session.add(
+        WorkItemEvent(
+            work_item_id=item.id,
+            action=action,
+            from_status=before,
+            to_status=item.status,
+            from_version=item.current_version,
+            to_version=item.current_version,
+            reason=reason,
+            run_id=item.run_id,
+        )
+    )
+    session.flush()
 
 
 def _add_version(

@@ -57,7 +57,7 @@ def _run_out(session: Session, run: WorkflowRun) -> RunOut:
     return RunOut(
         **{column: getattr(run, column) for column in columns},
         seconds=(run.finished_at - run.started_at).total_seconds() if run.started_at and run.finished_at else None,
-        requested_by=user.name if user else "Command line",
+        requested_by=user.name if user else "No person",
         steps_done=steps.get(StepStatus.SUCCEEDED, 0),
         steps_failed=steps.get(StepStatus.FAILED, 0),
         steps_total=sum(steps.values()),

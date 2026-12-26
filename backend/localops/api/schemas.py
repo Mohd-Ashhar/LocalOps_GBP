@@ -89,6 +89,24 @@ class GoogleOut(Out):
     locations: list[GoogleLocationOut] = []
 
 
+class FigureOut(Out):
+    value: int | None  # empty when Google has no figure, which is not the same as 0
+    days: int  # of the period, the days that Google has a figure for
+    before: int | None  # the same number of days before. Empty unless both periods are complete
+
+
+class LocationFigures(Out):
+    location_id: str
+    name: str
+    figures: dict[str, FigureOut]
+
+
+class PerformanceOut(Out):
+    days: int
+    until: date | None
+    locations: list[LocationFigures]
+
+
 class MappingIn(BaseModel):
     mapping: Mapping
     location_id: PlainText | None = Field(default=None, max_length=100)

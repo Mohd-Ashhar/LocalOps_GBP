@@ -168,6 +168,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/performance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Performance
+         * @description How the client's profiles did on Google in the last four weeks that Google has reported.
+         */
+        get: operations["read_performance_api_v1_performance_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/clients/{client_id}/google/publishing": {
         parameters: {
             query?: never;
@@ -1043,6 +1063,15 @@ export interface components {
              */
             official_plain: string;
         };
+        /** FigureOut */
+        FigureOut: {
+            /** Value */
+            value: number | null;
+            /** Days */
+            days: number;
+            /** Before */
+            before: number | null;
+        };
         /** FindingOut */
         FindingOut: {
             /** Work Item Id */
@@ -1293,6 +1322,17 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        /** LocationFigures */
+        LocationFigures: {
+            /** Location Id */
+            location_id: string;
+            /** Name */
+            name: string;
+            /** Figures */
+            figures: {
+                [key: string]: components["schemas"]["FigureOut"];
+            };
+        };
         /** LocationOut */
         LocationOut: {
             /** Location Id */
@@ -1409,6 +1449,15 @@ export interface components {
             payload: {
                 [key: string]: unknown;
             };
+        };
+        /** PerformanceOut */
+        PerformanceOut: {
+            /** Days */
+            days: number;
+            /** Until */
+            until: string | null;
+            /** Locations */
+            locations: components["schemas"]["LocationFigures"][];
         };
         /** ProblemOut */
         ProblemOut: {
@@ -2257,6 +2306,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GoogleEnded"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_performance_api_v1_performance_get: {
+        parameters: {
+            query: {
+                client_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PerformanceOut"];
                 };
             };
             /** @description Validation Error */

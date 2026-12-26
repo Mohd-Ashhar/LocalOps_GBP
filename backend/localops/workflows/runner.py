@@ -12,13 +12,14 @@ from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import func, or_, select, update
+from sqlalchemy import any_, func, or_, select, update
 from sqlalchemy.orm import Session
 
-from localops import logs
+from localops import clock, logs
 from localops.db.models import GoogleConnection, GoogleLocation, LlmCall, WorkflowRun, WorkflowStep
 from localops.db.session import session_scope
 from localops.domain.enums import ConnectionState, Mapping, Part, RunStatus, StepStatus
+from localops.google import expiry
 from localops.google.client import EXPLAINED, GoogleError, Trouble
 from localops.llm.gateway import LlmFailure, Transport, explain
 from localops.settings import get_settings, load_config
@@ -29,6 +30,7 @@ from localops.workflows.steps import FATAL, HANDLERS, RetryLater, add_steps, fir
 
 LEASE = timedelta(minutes=2)
 MAX_ATTEMPTS = 3
+TIDY_EVERY = timedelta(hours=1)
 ACTIVE = (RunStatus.QUEUED, RunStatus.RUNNING)
 CRASHED = "crashed"  # the worker itself stopped, so there is no error to name
 
@@ -89,9 +91,13 @@ def _refuse_without_google(session: Session, client_id: str, parts: list[str]) -
         raise RunRefused("Connect this client to Google first")
 
 
-def _refuse_if_busy(session: Session, client_id: str) -> None:
-    # Holding this lock stops two people from starting the same client at the same moment.
+def _lock_client(session: Session, client_id: str) -> None:
+    """Until this transaction ends, nobody else can start a run for this client."""
     session.execute(select(func.pg_advisory_xact_lock(func.hashtext(f"run:{client_id}"))))
+
+
+def _refuse_if_busy(session: Session, client_id: str) -> None:
+    _lock_client(session, client_id)
     busy = select(WorkflowRun.id).where(WorkflowRun.client_id == client_id, WorkflowRun.status.in_(ACTIVE))
     if session.scalar(busy.limit(1)):
         raise RunRefused(f"A run for {client_id} is already in progress")
@@ -133,6 +139,16 @@ def request_cancel(session: Session, run: WorkflowRun) -> None:
     run.cancel_requested = True
     logs.once_saved(session, "run_cancel_requested", run_id=run.id, client_id=run.client_id)
     if run.status == RunStatus.QUEUED:
+        _close(session, run, RunStatus.CANCELLED)
+
+
+def stop_runs(session: Session, client_id: str) -> None:
+    """Ends every run of this client at once, for when its Google data goes away. Their workers save nothing more."""
+    _lock_client(session, client_id)
+    active = select(WorkflowRun).where(WorkflowRun.client_id == client_id, WorkflowRun.status.in_(ACTIVE))
+    # This lock stops the workers. It is the weaker kind, so rows that only refer to a run can still be written.
+    for run in session.scalars(active.with_for_update(key_share=True)).all():
+        run.error = "Stopped, because an admin changed what this client uses from Google"
         _close(session, run, RunStatus.CANCELLED)
 
 
@@ -386,10 +402,42 @@ def _close(session: Session, run: WorkflowRun, status: RunStatus) -> None:
     run.status, run.finished_at, run.lease_until, run.lease_owner = status, now(), None, None
 
 
+def tidy_up() -> None:
+    """What the worker does by itself once an hour, whether or not Google is switched on."""
+    try:
+        with session_scope() as session:
+            expiry.clear_old(session)
+        with session_scope() as session:
+            read_again(session)
+    except Exception as error:  # the runs must go on, and an hour later there is another chance
+        logs.unexpected("tidy_up_failed", error)
+
+
+def read_again(session: Session) -> list[str]:
+    """Reads every client from Google again whose last reading is a day old. The first reading is up to a person."""
+    limit = clock.now() - timedelta(hours=load_config("google")["read_every_hours"])
+    last = select(func.max(WorkflowRun.created_at)).where(
+        WorkflowRun.client_id == GoogleConnection.client_id, Part.GOOGLE.value == any_(WorkflowRun.parts)
+    )
+    due = select(GoogleConnection.client_id).where(last.scalar_subquery() < limit)
+    started = []
+    for client_id in session.scalars(due.order_by(GoogleConnection.client_id)).all():
+        try:
+            create_run(session, client_id, clock.today(), [Part.GOOGLE])
+            started.append(client_id)
+        except RunRefused:  # it is busy, or the connection has to be renewed first
+            continue
+    return started
+
+
 def work_forever(transport: Transport | None, idle_seconds: float = 2.0) -> None:
     """The worker process: wait for a run, do it, repeat."""
     logs.event("worker_ready")
+    tidy_at = time.monotonic()
     while True:
+        if time.monotonic() >= tidy_at:
+            tidy_up()
+            tidy_at = time.monotonic() + TIDY_EVERY.total_seconds()
         with session_scope() as session:
             mine = claim_next(session)
         if mine is None:

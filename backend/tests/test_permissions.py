@@ -54,14 +54,14 @@ def expected(role: Role, status: WorkItemStatus, check: str) -> set[str]:
 @pytest.mark.parametrize("role", Role)
 def test_every_role_has_exactly_these_actions(role, status):
     for name, check in CHECKS.items():
-        actions = allowed_actions(WorkItem(status=status), User(role=role), check)
+        actions = allowed_actions(WorkItem(status=status, context={}), User(role=role), check)
         assert set(actions) == expected(role, status, name), name
 
 
 def test_only_something_that_was_not_sent_yet_can_be_withdrawn():
     waiting = Readiness(C.PASSED, outdated=False, accepted=False, unsent=True)
     for role, may in ((Role.ADMIN, ["withdraw"]), (Role.CSM, ["withdraw"]), (Role.VIEWER, [])):
-        assert allowed_actions(WorkItem(status=S.PUBLISHING), User(role=role), waiting) == may
+        assert allowed_actions(WorkItem(status=S.PUBLISHING, context={}), User(role=role), waiting) == may
 
 
 @pytest.mark.parametrize(("name", "ready"), [(name, name in ("passed", "accepted")) for name in CHECKS])

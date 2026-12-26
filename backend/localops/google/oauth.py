@@ -20,7 +20,7 @@ from localops import logs
 from localops.db.models import GoogleCall, GoogleConnection, GoogleSignIn
 from localops.db.session import session_scope
 from localops.domain.enums import ConnectionState
-from localops.google import client, vault
+from localops.google import client, expiry, vault
 from localops.google.client import EXPLAINED, SCOPE, Call, Google, GoogleError, Trouble
 from localops.settings import get_settings, load_config
 
@@ -198,13 +198,14 @@ def access_token(client_id: str, refused: str | None = None) -> str:
 
 
 def disconnect(client_id: str) -> bool:
-    """Deletes the tokens here in any case. Returns whether Google has confirmed that the permission has ended."""
+    """Deletes the tokens and what was read with them. Returns whether Google confirmed the end of the permission."""
     with session_scope() as session:
         row = session.get(GoogleConnection, client_id, with_for_update=True)
         if row is None:
             return True
         mode, sealed = row.mode, row.tokens
         session.delete(row)
+        expiry.forget_client(session, client_id)
         logs.once_saved(session, "google_disconnected", client_id=client_id)
     if mode != get_settings().google_mode:
         return False

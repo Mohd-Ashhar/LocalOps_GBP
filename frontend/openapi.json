@@ -360,6 +360,49 @@
     }
    }
   },
+  "/api/v1/performance": {
+   "get": {
+    "tags": [
+     "google"
+    ],
+    "summary": "Read Performance",
+    "description": "How the client's profiles did on Google in the last four weeks that Google has reported.",
+    "operationId": "read_performance_api_v1_performance_get",
+    "parameters": [
+     {
+      "name": "client_id",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Client Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PerformanceOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/clients/{client_id}/google/publishing": {
    "put": {
     "tags": [
@@ -2972,6 +3015,43 @@
     "title": "FieldComparison",
     "description": "One listing field against the official record, with the reason for the verdict."
    },
+   "FigureOut": {
+    "properties": {
+     "value": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Value"
+     },
+     "days": {
+      "type": "integer",
+      "title": "Days"
+     },
+     "before": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Before"
+     }
+    },
+    "type": "object",
+    "required": [
+     "value",
+     "days",
+     "before"
+    ],
+    "title": "FigureOut"
+   },
    "FindingOut": {
     "properties": {
      "work_item_id": {
@@ -3716,6 +3796,32 @@
     ],
     "title": "ListingsPage"
    },
+   "LocationFigures": {
+    "properties": {
+     "location_id": {
+      "type": "string",
+      "title": "Location Id"
+     },
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "figures": {
+      "additionalProperties": {
+       "$ref": "#/components/schemas/FigureOut"
+      },
+      "type": "object",
+      "title": "Figures"
+     }
+    },
+    "type": "object",
+    "required": [
+     "location_id",
+     "name",
+     "figures"
+    ],
+    "title": "LocationFigures"
+   },
    "LocationOut": {
     "properties": {
      "location_id": {
@@ -4018,6 +4124,40 @@
      "payload"
     ],
     "title": "PayloadIn"
+   },
+   "PerformanceOut": {
+    "properties": {
+     "days": {
+      "type": "integer",
+      "title": "Days"
+     },
+     "until": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Until"
+     },
+     "locations": {
+      "items": {
+       "$ref": "#/components/schemas/LocationFigures"
+      },
+      "type": "array",
+      "title": "Locations"
+     }
+    },
+    "type": "object",
+    "required": [
+     "days",
+     "until",
+     "locations"
+    ],
+    "title": "PerformanceOut"
    },
    "ProblemOut": {
     "properties": {

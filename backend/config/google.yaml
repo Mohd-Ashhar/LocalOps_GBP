@@ -3,7 +3,10 @@ requests_per_second: 5          # Google allows 300 a minute for each API
 timeout_seconds: 30
 read_attempts: 4                # for answers that say "try again": 429, 5xx and lost connections
 longest_wait_seconds: 60
+read_every_hours: 24            # the worker reads every connected client again. This uses no AI
 read_all_reviews_every_days: 7  # in between, only new and changed reviews are read
+read_figures_for_days: 63       # two periods of 28 days, and a week because the newest figures come late
+keep_days: 30                   # Google's policy: what was read is deleted here unless it was read again
 
 sign_in_minutes: 10             # how long a person has to finish signing in at Google
 
