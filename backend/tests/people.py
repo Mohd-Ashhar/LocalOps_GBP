@@ -2,16 +2,17 @@
 
 from contextlib import contextmanager
 
+from argon2 import PasswordHasher
 from fastapi.testclient import TestClient
 from sqlalchemy import select, text
 
-from localops.api.accounts import hasher
 from localops.api.app import app
 from localops.db.models import User, UserClient, WorkItem
 
 PASSWORD = "correct horse battery"
 ORIGIN = {"Origin": "http://localhost:3000"}
-_HASH = hasher.hash(PASSWORD)
+# A weak hash, because tests sign in hundreds of times. The browser tests use the real one, which takes 64 MB each.
+_HASH = PasswordHasher(time_cost=1, memory_cost=64, parallelism=1).hash(PASSWORD)
 
 
 def add_people(session, clients: tuple[str, ...] = ("T1",)) -> None:

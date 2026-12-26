@@ -46,14 +46,25 @@ def database():
 
 
 def _empty_the_database() -> None:
+    """Deletes the rows of the tables that have any. TRUNCATE would write new files for every table and index."""
     from sqlalchemy import text
 
     from localops.db.models import Base
     from localops.db.session import get_engine
 
-    names = ", ".join(str(table) for table in Base.metadata.sorted_tables)
+    tables = " UNION ALL ".join(
+        f"SELECT '{table}' WHERE EXISTS (SELECT FROM {table})" for table in Base.metadata.sorted_tables
+    )
     with get_engine().begin() as connection:
-        connection.execute(text(f"TRUNCATE {names} RESTART IDENTITY CASCADE"))
+        connection.execute(text("SET LOCAL session_replication_role = replica"))  # in any order, and history as well
+        for table in connection.scalars(text(tables)).all():
+            connection.execute(text(f"DELETE FROM {table}"))
+        connection.execute(
+            text(
+                """SELECT setval(format('%I.%I', schemaname, sequencename)::regclass, start_value, false)
+                FROM pg_sequences WHERE last_value IS NOT NULL"""
+            )
+        )
 
 
 @pytest.fixture
