@@ -1,12 +1,22 @@
 # How a Google listing is matched to an official location.
 # Four signals are compared: name, address, phone, website. Listing IDs are never used.
 matched_min_signals: 3        # agree on at least this many with one location
-rival_max_signals: 1          # and no other location agrees on more than this many
+rival_max_signals: 1          # and no other location agrees on more, with something the best one does not have
 ambiguous_min_signals: 2      # fewer than this is UNMATCHED
 
-# Spellings that mean the same word.
+# Spellings that mean the same word. Accents, capitals, punctuation, "&" and "J.P." for "JP" are handled in code.
 spelling_variants:
   harbour: harbor
+  centre: center
+  theatre: theater
+  colour: color
+  jewellery: jewelry
+  jewellers: jewelers
+  first: 1st
+  second: 2nd
+  third: 3rd
+  fourth: 4th
+  fifth: 5th
 abbreviations:
   rd: road
   st: street
@@ -16,3 +26,23 @@ abbreviations:
   nr: near
   blr: bengaluru
   bangalore: bengaluru
+  mysore: mysuru
+  bombay: mumbai
+  madras: chennai
+  calcutta: kolkata
+  gurgaon: gurugram
+  ft: feet
+  foot: feet
+  ln: lane
+  mkt: market
+  bldg: building
+  blk: block
+  extn: extension
+  hwy: highway
+  jn: junction
+  sq: square
+  cir: circle
+  saint: street               # "St. Mark's Road" and "Saint Mark's Road". "St" already means "street" above
+# Left out before two addresses are compared, at the end of the address only.
+not_part_of_an_address: [india, bharat, karnataka, tamil nadu, kerala, telangana, andhra pradesh, maharashtra,
+  gujarat, rajasthan, uttar pradesh, madhya pradesh, west bengal, haryana, punjab, bihar, odisha, assam, goa]

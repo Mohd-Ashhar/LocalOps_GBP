@@ -138,8 +138,10 @@ def add_steps(session: Session, ctx: RunContext, steps: list[NewStep]) -> None:
         session.execute(insert(WorkflowStep).values(rows).on_conflict_do_nothing())
 
 
-def _save_advisories(session: Session, ctx: RunContext, advisories: list[Advisory]) -> None:
-    session.add_all(AdvisoryRow(run_id=ctx.run_id, **a.model_dump()) for a in advisories)
+def _save_advisories(session: Session, ctx: RunContext, part: Part, advisories: list[Advisory]) -> None:
+    """Takes the place of what an earlier try of the same step has asked."""
+    session.execute(delete(AdvisoryRow).where(AdvisoryRow.run_id == ctx.run_id, AdvisoryRow.part == part))
+    session.add_all(AdvisoryRow(run_id=ctx.run_id, part=part, **a.model_dump()) for a in advisories)
 
 
 # --- Listings -------------------------------------------------------------------------------------
@@ -163,8 +165,9 @@ def audit_step(ctx: RunContext, subject: dict[str, Any], last_try: bool) -> Save
         for score in result.scores:
             if score.client_id == client_id:
                 session.add(ListingScoreRow(run_id=ctx.run_id, **score.model_dump()))
-        _save_advisories(session, ctx, [a for a in result.advisories if a.client_id == client_id])
-        # A listing that fits no location has no client, so it is reported here instead of being dropped.
+        questions = [a for a in result.advisories if a.client_id == client_id]
+        _save_advisories(session, ctx, Part.LISTINGS, questions)
+        # A listing that fits no location is also a finding, for the client it most resembles.
         return {"findings": len(findings), "listings_without_a_location": unplaced}
 
     return save
@@ -177,7 +180,9 @@ def _fix_proposal(ctx: RunContext, finding: Finding) -> Proposal:
         subject_key=finding.key,
         client_id=finding.client_id,
         location_id=finding.location_id,
-        title=f"{issue}: {ctx.locations[finding.location_id].area}",
+        title="Listing that fits no location"
+        if finding.evidence.get("fits_no_location")
+        else f"{issue}: {ctx.locations[finding.location_id].area}",
         lane=finding.severity,
         payload={"correct_value": finding.correct_value, "suggested_fix": finding.suggested_fix},
         context=finding.model_dump(mode="json")
@@ -443,8 +448,6 @@ def plan_posts_step(ctx: RunContext, subject: dict[str, Any], last_try: bool) ->
         # A step that failed before has already saved a plan. This one takes its place.
         for table in (OfferSpecRow, PostExclusion, PlannedPost):
             session.execute(delete(table).where(table.run_id == ctx.run_id))
-        ours = AdvisoryRow.listing_id.is_(None)  # questions about a listing come from the audit
-        session.execute(delete(AdvisoryRow).where(AdvisoryRow.run_id == ctx.run_id, ours))
         for spec in specs:
             session.add(
                 OfferSpecRow(
@@ -457,7 +460,7 @@ def plan_posts_step(ctx: RunContext, subject: dict[str, Any], last_try: bool) ->
             )
         session.add_all(PostExclusion(run_id=ctx.run_id, **e.model_dump()) for e in plan.exclusions)
         session.add_all(PlannedPost(run_id=ctx.run_id, **s.model_dump()) for s in plan.slots)
-        _save_advisories(session, ctx, plan.advisories + questions)
+        _save_advisories(session, ctx, Part.CONTENT, plan.advisories + questions)
         steps = [
             # Weeks are written in order, so each week can avoid repeating the ones before it.
             NewStep(

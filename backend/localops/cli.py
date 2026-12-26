@@ -58,6 +58,7 @@ def ingest(
     """Copy the read-only source data into the application database."""
     from localops.ingest import source
     from localops.ingest.snapshot import save_labels, save_snapshot
+    from localops.settings import load_config
 
     data = source.fetch(source.QUERIES)
     labels = source.fetch(source.LABEL_QUERIES) if with_labels else {}
@@ -67,6 +68,16 @@ def ingest(
             typer.echo(f"labels/{dataset}: {save_labels(session, dataset, rows)}")
         for table, count in run.rows_read.items():
             typer.echo(f"{table}: {count} read, {run.rows_changed[table]} new or changed")
+        for row in run.set_aside:
+            typer.secho(f"Set aside, please check the source: {row}", fg=typer.colors.YELLOW)
+        known = load_config("brands")
+        for client in data["clients"]:
+            if client["client_id"] not in known:
+                typer.secho(
+                    f"{client['client_id']} has no entry in brands.yaml, so the careful defaults apply. For a clinic,"
+                    " add one with `healthcare: true` before you run it",
+                    fg=typer.colors.YELLOW,
+                )
 
 
 @app.command("add-client")

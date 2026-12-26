@@ -4,7 +4,13 @@ import pytest
 
 from localops.domain.enums import IssueType, MatchOutcome
 from localops.listings.audit import audit
-from localops.listings.compare import compare_address, compare_name, compare_phone, compare_website
+from localops.listings.compare import (
+    compare_address,
+    compare_hours,
+    compare_name,
+    compare_phone,
+    compare_website,
+)
 from localops.listings.match import match_all, match_listing
 from localops.listings.normalize import describe_hours, phone_digits
 from tests.factories import AS_OF, HOURS, listing, location, other_location, review
@@ -36,6 +42,18 @@ def field_issues(one_listing, special=None):
         {"phone": "(080) 5550 0001"},
         {"website": "http://www.tealbakery.example/riverside/"},
         {"categories": ["Cafe", "Bakery"]},
+        {"name": "Teal Bakery (Riverside)"},
+        {"name": "Téal Bakery, Riverside"},
+        {"address": "No. 10, 90 Feet Road, Riverside, Bengaluru, Karnataka 560 901, India"},
+        {"address": "#10, 90 Ft. Rd, Riverside, Bangalore-560901"},
+        {"address": "Ground Floor, 10 90 Feet Road, Near City Mall, Riverside, Bengaluru 560901"},
+        {"phone": "0091 80 5550 0001"},
+        {"phone": "080-55500001 ext. 12"},
+        {"phone": "+91 80 5550 0001 / +91 98450 12345"},
+        {"website": "https://tealbakery.example/riverside?utm_source=google&utm_medium=gbp"},
+        {"website": "https://tealbakery.example/riverside/index.html"},
+        {"categories": ["CAFE ", "bakery"]},
+        {"hours": {"Mon-Sun": "9 AM – 6 PM"}},
     ],
 )
 def test_formatting_differences_are_not_issues(change):
@@ -56,7 +74,10 @@ def test_harbour_and_harbor_are_the_same_word():
 # --- Real differences must survive normalisation --------------------------------------------------
 
 
-@pytest.mark.parametrize("phone", ["+91 80 5550 0010", "+91 80 5550 001", "+91 80 5550 0002"])
+@pytest.mark.parametrize(
+    "phone",
+    ["+91 80 5550 0010", "+91 80 5550 001", "+91 80 5550 0002", "+91 98450 12345 / +91 80 5550 0001"],
+)
 def test_a_close_phone_number_is_still_wrong(phone):
     assert compare_phone(listing(phone=phone), location()).verdict == "different"
 
@@ -93,6 +114,16 @@ def test_each_part_of_an_address_is_checked(address, part):
     assert part in result.reason
 
 
+def test_the_floor_only_counts_when_both_name_one():
+    second = location(address=f"2nd Floor, {location().address}")
+    assert compare_address(listing(), second).verdict == "equivalent"
+    assert compare_address(listing(address=f"Third Floor, {location().address}"), second).verdict == "different"
+
+
+def test_a_split_pin_code_still_has_to_be_right():
+    assert compare_address(listing(address="10 90 Feet Road, Riverside, Bengaluru 560 902"), location()).is_problem
+
+
 def test_address_mismatch_asks_the_client_before_changing_anything():
     (finding,) = field_issues(listing(address="7 Mill Road, Hilltop, Bengaluru 560937"))
     assert finding.issue_type is IssueType.ADDRESS
@@ -105,6 +136,27 @@ def test_website_on_another_domain():
 
 
 # --- Hours ----------------------------------------------------------------------------------------
+
+
+def test_the_part_of_a_web_address_that_picks_the_branch_counts():
+    official = location(website="https://tealbakery.example/stores?store=riverside")
+    other = listing(website="https://tealbakery.example/stores?store=hilltop&utm_source=google")
+    assert compare_website(other, official).is_problem
+    right = listing(website="https://tealbakery.example/stores?utm_source=google&store=riverside")
+    assert not compare_website(right, official).is_problem
+
+
+def test_a_day_that_is_not_mentioned_is_a_closed_day():
+    six_days = {day: hours for day, hours in HOURS.items() if day != "sun"}
+    closed_sundays = location(hours=six_days | {"sun": "closed"})
+    assert not compare_hours(listing(hours=six_days), closed_sundays).is_problem
+    assert compare_hours(listing(hours=six_days), location()).is_problem
+
+
+def test_hours_nobody_can_read_are_an_issue_and_not_a_guess():
+    (finding,) = field_issues(listing(hours=HOURS | {"mon": "9-6"}))
+    assert finding.issue_type is IssueType.HOURS
+    assert "unreadable on Monday" in finding.method
 
 
 def test_hours_report_only_the_days_that_differ():
@@ -180,6 +232,33 @@ def test_a_listing_that_fits_two_locations_is_ambiguous():
     assert set(match.candidates) == {"T1-01", "T1-02"}
 
 
+def test_branches_may_share_a_name_and_a_website():
+    shared = {"name": "Teal Bakery", "website": "https://tealbakery.example"}
+    places = [location(**shared), other_location(**shared)]
+    first = listing(**shared)
+    second = listing(listing_id="b", **shared, address=places[1].address, phone=places[1].phone)
+    assert [f for f in issues([first, second], places)] == []
+    assert [m.location_id for m in match_all([first, second], places)] == ["T1-01", "T1-02"]
+    nothing_else = match_listing(listing(**shared, address="", phone=""), places)
+    assert nothing_else.outcome is MatchOutcome.AMBIGUOUS
+
+
+def test_a_listing_that_fits_no_location_is_reported_and_never_dropped():
+    branch = listing(
+        listing_id="b",
+        name="Teal Bakery – Seaside",
+        address="1 Sea Road, Seaside, Bengaluru 560999",
+        phone="+91 80 1111 1111",
+        website="https://tealbakery.example/seaside",
+    )
+    (finding,) = [f for f in issues([listing(), branch], reviews=[review(listing_id="b")]) if f.listing_id]
+    assert (finding.listing_id, finding.client_id) == ("b", "T1")
+    assert finding.issue_type is IssueType.UNCERTAIN_MATCH
+    assert finding.evidence["fits_no_location"]
+    assert finding.confirm_with_client
+    assert "1 reviews get no reply" in finding.suggested_fix
+
+
 def test_an_unrelated_listing_is_unmatched():
     stranger = listing(
         name="Blue Garage", address="1 A St, Far, Mysuru 570001", phone="0821 000 1111", website="https://g.example"
@@ -217,6 +296,30 @@ def test_closed_location_reports_only_the_closure():
     found = [f for f in issues([wrong], closed) if f.listing_id]
     assert [f.issue_type for f in found] == [IssueType.CLOSED_STILL_LISTED]
     assert found[0].confirm_with_client
+
+
+def test_a_place_that_is_closed_for_now_is_not_called_gone():
+    (finding,) = issues([listing()], [location(status="Temporarily closed")])
+    assert finding.issue_type is IssueType.CLOSED_STILL_LISTED
+    assert "temporarily closed" in finding.suggested_fix
+    assert "permanently" not in finding.suggested_fix + finding.correct_value
+
+
+def test_an_unknown_status_becomes_a_question_and_the_listing_is_still_checked():
+    result = audit([listing(phone="+91 80 5550 0099")], [location(status="relocated")], [], {}, AS_OF)
+    assert [f.issue_type for f in result.findings] == [IssueType.PHONE]
+    assert [a.topic for a in result.advisories] == ["unclear status"]
+
+
+@pytest.mark.parametrize("gap", ["phone", "website", "hours", "categories"])
+def test_what_the_client_record_does_not_say_is_asked_and_never_held_against_the_listing(gap):
+    empty = {"hours": {}, "categories": []}.get(gap, "")
+    result = audit([listing()], [location(**{gap: empty})], [], {}, AS_OF)
+    assert result.findings == []
+    assert result.scores[0].components[gap] is None
+    (question,) = result.advisories
+    assert question.topic == "incomplete client record"
+    assert gap in question.observation
 
 
 def test_a_closed_location_with_recent_reviews_raises_a_question():

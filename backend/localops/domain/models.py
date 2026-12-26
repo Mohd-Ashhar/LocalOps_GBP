@@ -1,9 +1,10 @@
 """Source records and engine results. Plain data, no database or network access."""
 
+import re
 from datetime import date, datetime
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import AfterValidator, BaseModel, BeforeValidator, ConfigDict, Field
 
 from localops.domain.enums import (
     IssueType,
@@ -11,8 +12,10 @@ from localops.domain.enums import (
     OfferKind,
     Severity,
 )
+from localops.domain.hours import CLOSED_FOR_NOW, tidy_dates, tidy_status, tidy_week
+from localops.domain.hours import DAYS as DAYS  # most code takes the days from here
 
-DAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
+Week = Annotated[dict[str, str], BeforeValidator(tidy_week)]
 
 
 class Record(BaseModel):
@@ -33,19 +36,35 @@ class Location(Record):
     name: str
     address: str
     phone: str
-    hours: dict[str, str]
+    hours: Week
     categories: list[str]
     website: str
-    status: str
+    status: Annotated[str, AfterValidator(tidy_status)]
 
     @property
     def is_open(self) -> bool:
+        """Only a clear yes counts, because this decides whether customers are invited."""
         return self.status == "open"
 
     @property
+    def is_closed(self) -> bool:
+        """For good or for now. A status we do not know is neither open nor closed."""
+        return self.status in ("closed", CLOSED_FOR_NOW)
+
+    @property
+    def status_words(self) -> str:
+        if self.is_open or self.is_closed:
+            return self.status.replace("_", " ")
+        return f"marked '{self.status}'" if self.status else "without a status"
+
+    @property
     def area(self) -> str:
-        """The neighbourhood part of an official name such as 'Harbor Coffee – Indiranagar'."""
-        return self.name.split("–")[-1].strip()
+        """The neighbourhood: the last part of a name such as 'Harbor Coffee – Indiranagar', or else the address."""
+        parts = re.split(r"\s+[–—|-]\s+|\s*,\s+|\s*\((?=[^()]+\)$)", self.name)
+        if len(parts) > 1:
+            return parts[-1].strip(" )")
+        lines = [line.strip() for line in self.address.split(",")]
+        return lines[-2] if len(lines) > 2 else self.name.strip()
 
 
 class Listing(Record):
@@ -53,8 +72,8 @@ class Listing(Record):
     name: str
     address: str
     phone: str
-    hours: dict[str, str]
-    holiday_hours: dict[str, str] | None
+    hours: Week
+    holiday_hours: Annotated[dict[str, str] | None, BeforeValidator(tidy_dates)]
     categories: list[str]
     website: str
     photo_count: int

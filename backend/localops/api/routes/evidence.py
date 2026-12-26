@@ -43,7 +43,7 @@ from localops.db.models import (
     WorkItem,
     WorkItemVersion,
 )
-from localops.domain.enums import Decision, Part, WorkItemStatus, WorkItemType
+from localops.domain.enums import Decision, MatchOutcome, Part, WorkItemStatus, WorkItemType
 from localops.domain.models import Offer
 from localops.exports import latest_runs
 from localops.settings import load_config
@@ -51,9 +51,9 @@ from localops.settings import load_config
 router = APIRouter(tags=["evidence"])
 
 
-def _advisories(session: Session, runs: list, topics_from_listings: bool) -> list[AdvisoryOut]:
-    rows = session.scalars(select(AdvisoryRow).where(AdvisoryRow.run_id.in_(runs)).order_by(AdvisoryRow.id))
-    return [AdvisoryOut.model_validate(row) for row in rows if (row.listing_id is not None) == topics_from_listings]
+def _advisories(session: Session, runs: list, part: Part) -> list[AdvisoryOut]:
+    asked = select(AdvisoryRow).where(AdvisoryRow.run_id.in_(runs), AdvisoryRow.part == part)
+    return [AdvisoryOut.model_validate(row) for row in session.scalars(asked.order_by(AdvisoryRow.id))]
 
 
 @router.get("/listings")
@@ -88,6 +88,7 @@ def listings(session: Db, access: Access, client_id: str | None = None) -> Listi
     )
     for place in places if runs else []:
         # The main listing comes first, then any duplicates. A location without one still gets a row.
+        shown = {match.listing_id for match in matches.get(place.location_id, [])}
         for match in sorted(matches.get(place.location_id, []), key=lambda m: not m.is_primary) or [None]:
             listing_id = match.listing_id if match else None
             score = scores.get(listing_id)
@@ -107,11 +108,29 @@ def listings(session: Db, access: Access, client_id: str | None = None) -> Listi
                     findings=[finding(f) for f in findings.get((place.location_id, listing_id), [])],
                 )
             )
+        for (location_id, listing_id), about in findings.items():
+            if location_id == place.location_id and listing_id and listing_id not in shown:
+                found.append(
+                    ListingOut(
+                        client_id=place.client_id,
+                        location_id=place.location_id,
+                        location_name=place.name,
+                        listing_id=listing_id,
+                        listing_name=names.get(listing_id),
+                        match=MatchOutcome.UNMATCHED,
+                        match_reason=about[0].method,
+                        score=None,
+                        capped_by=None,
+                        components={},
+                        comparison=[],
+                        findings=[finding(f) for f in about],
+                    )
+                )
     scoring = load_config("scoring")
     formula = {
         key: scoring[key] for key in ("graded", "pass_fail", "serious_fault_cap", "min_photos", "max_photo_age_days")
     }
-    return ListingsPage(listings=found, advisories=_advisories(session, runs, True), formula=formula)
+    return ListingsPage(listings=found, advisories=_advisories(session, runs, Part.LISTINGS), formula=formula)
 
 
 @router.get("/reviews")
@@ -267,5 +286,5 @@ def content(session: Db, access: Access, client_id: str | None = None) -> Conten
         posts=sorted(posts, key=lambda p: (p.post_date, p.location_id)),
         offers=offers,
         exclusions=[ExclusionOut.model_validate(row) for row in exclusions],
-        advisories=_advisories(session, runs, False),
+        advisories=_advisories(session, runs, Part.CONTENT),
     )

@@ -6,10 +6,10 @@ from datetime import date
 from localops.domain.models import DAYS, FieldComparison, Listing, Location
 from localops.domain.wording import DAY_NAMES, full_date
 from localops.listings.normalize import (
+    all_phones,
     describe_hours,
     is_readable_hours,
     parse_address,
-    phone_digits,
     website_key,
     words,
 )
@@ -18,6 +18,14 @@ from localops.listings.normalize import (
 def _result(
     field: str, listing: str, official: str, problem: str | None, equivalent: str, plain: tuple[str, str] = ("", "")
 ) -> FieldComparison:
+    if not official.strip():
+        return FieldComparison(
+            field=field,
+            verdict="not_applicable",
+            listing_value=listing,
+            official_value="",
+            reason="The client record does not say",
+        )
     if not listing.strip():
         return FieldComparison(
             field=field, verdict="missing", listing_value="", official_value=official, reason="Not set"
@@ -64,6 +72,8 @@ def compare_address(listing: Listing, location: Location) -> FieldComparison:
     shown, official = parse_address(listing.address), parse_address(location.address)
     parts = {"street": "street", "area": "area", "city": "city", "pin_code": "PIN code"}
     wrong = [label for part, label in parts.items() if getattr(shown, part) != getattr(official, part)]
+    if shown.floor and official.floor and shown.floor != official.floor:
+        wrong.append("floor")
     problem = f"different {', '.join(wrong)}" if wrong else None
     plain = (str(shown), str(official))
     return _result(
@@ -73,9 +83,12 @@ def compare_address(listing: Listing, location: Location) -> FieldComparison:
 
 def compare_phone(listing: Listing, location: Location) -> FieldComparison:
     """Exact digits only. A number that is 'close' reaches the wrong person."""
-    plain = (phone_digits(listing.phone), phone_digits(location.phone))
-    problem = None if plain[0] == plain[1] else "different number"
-    return _result("phone", listing.phone, location.phone, problem, "Same number, formatted differently", plain)
+    shown, official = all_phones(listing.phone), all_phones(location.phone)
+    problem = None if shown[0] in official else "different number"
+    same = "Same number, formatted differently"
+    if len(shown) > 1:
+        same = "The first number is the right one. The listing also shows a second number"
+    return _result("phone", listing.phone, location.phone, problem, same, (shown[0], official[0]))
 
 
 def compare_website(listing: Listing, location: Location) -> FieldComparison:
@@ -90,7 +103,8 @@ def compare_website(listing: Listing, location: Location) -> FieldComparison:
 
 
 def compare_hours(listing: Listing, location: Location) -> FieldComparison:
-    wrong = [day for day in DAYS if listing.hours.get(day) != location.hours.get(day)]
+    # A day that nobody mentions is a closed day, on Google too.
+    wrong = [day for day in DAYS if listing.hours.get(day, "closed") != location.hours.get(day, "closed")]
     invalid = [day for day in wrong if day in listing.hours and not is_readable_hours(listing.hours[day])]
     problem = None
     if wrong:
@@ -99,12 +113,13 @@ def compare_hours(listing: Listing, location: Location) -> FieldComparison:
             problem += f"; unreadable on {', '.join(DAY_NAMES[day] for day in invalid)}"
     days = wrong or None
     shown = describe_hours(listing.hours, days) if listing.hours else ""
-    return _result("hours", shown, describe_hours(location.hours, days), problem, "")
+    official = describe_hours(location.hours, days) if location.hours else ""
+    return _result("hours", shown, official, problem, "Same hours. A day that is not mentioned is closed")
 
 
 def compare_categories(listing: Listing, location: Location) -> FieldComparison:
-    shown = {c.casefold(): c for c in listing.categories}
-    official = {c.casefold(): c for c in location.categories}
+    shown = {tuple(words(c)): c for c in listing.categories}
+    official = {tuple(words(c)): c for c in location.categories}
     notes = []
     if missing := [c for key, c in official.items() if key not in shown]:
         notes.append(f"missing: {', '.join(missing)}")

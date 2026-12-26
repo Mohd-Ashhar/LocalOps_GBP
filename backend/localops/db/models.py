@@ -170,6 +170,7 @@ class IngestRun(Base):
     finished_at: Mapped[datetime | None]
     rows_read: Mapped[dict[str, Any]] = mapped_column(default=dict)
     rows_changed: Mapped[dict[str, Any]] = mapped_column(default=dict)
+    set_aside: Mapped[list[Any]] = mapped_column(JSONB, server_default="[]")  # rows nobody could use, and why
 
 
 class SnapshotMixin:
@@ -193,10 +194,7 @@ class ClientRow(SnapshotMixin, Base):
 
 class LocationRow(SnapshotMixin, Base):
     __tablename__ = "locations"
-    __table_args__ = (
-        UniqueConstraint("client_id", "location_id"),
-        CheckConstraint("status IN ('open', 'closed')", name="status_valid"),
-    )
+    __table_args__ = (UniqueConstraint("client_id", "location_id"),)
 
     location_id: Mapped[str] = mapped_column(primary_key=True)
     client_id: Mapped[str] = mapped_column(ForeignKey("clients.client_id"))
@@ -206,7 +204,7 @@ class LocationRow(SnapshotMixin, Base):
     hours: Mapped[dict[str, str]]
     categories: Mapped[list[str]]
     website: Mapped[str]
-    status: Mapped[str]
+    status: Mapped[str]  # open, closed or temporarily_closed. Any other word is the client's own, and is asked about
 
 
 class FromGoogleMixin:
@@ -551,6 +549,7 @@ class AdvisoryRow(Base):
     client_id: Mapped[str] = mapped_column(ForeignKey("clients.client_id"))
     location_id: Mapped[str | None]
     listing_id: Mapped[str | None] = mapped_column(ForeignKey("listings.listing_id"))
+    part: Mapped[str]  # which part of the run asked: the listing audit or the posts
     topic: Mapped[str]
     observation: Mapped[str]
     question: Mapped[str]

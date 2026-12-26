@@ -67,9 +67,11 @@ def test_questions_are_not_repeated_after_a_listings_only_run(db):
         full, listings_only = session.scalars(select(WorkflowRun.id).order_by(WorkflowRun.created_at))
         session.add_all(
             [
-                AdvisoryRow(run_id=full, listing_id="ggl-7f3a", observation="old", **shared),
-                AdvisoryRow(run_id=full, observation="content", **shared),
-                AdvisoryRow(run_id=listings_only, listing_id="ggl-7f3a", observation="new", **shared),
+                AdvisoryRow(run_id=full, part="listings", listing_id="ggl-7f3a", observation="old", **shared),
+                AdvisoryRow(run_id=full, part="content", observation="content", **shared),
+                AdvisoryRow(
+                    run_id=listings_only, part="listings", listing_id="ggl-7f3a", observation="new", **shared
+                ),
             ]
         )
         session.commit()

@@ -232,3 +232,29 @@ def test_a_second_active_run_is_closed_with_a_reason(upgraded):
         WORKING: ("running", False, "pending"),
         WAITING: ("cancelled", True, "cancelled"),
     }
+
+
+def test_old_questions_are_traced_to_the_part_that_asked(upgraded, config):
+    from alembic import command
+
+    command.downgrade(config, "0014")
+    ((run, client),) = upgraded.execute("SELECT id, client_id FROM workflow_runs LIMIT 1").fetchall()
+    for topic in ("Google profile not linked", "offer wording"):
+        upgraded.execute(
+            "INSERT INTO advisories (run_id, client_id, topic, observation, question) VALUES (%s, %s, %s, '', '')",
+            [run, client, topic],
+        )
+    command.upgrade(config, "head")
+    found = dict(upgraded.execute("SELECT topic, part FROM advisories").fetchall())
+    assert found == {"Google profile not linked": "listings", "offer wording": "content"}
+
+
+def test_an_unusual_status_counts_as_closed_after_going_back(upgraded, config):
+    from alembic import command
+
+    ((place,),) = upgraded.execute("SELECT location_id FROM locations LIMIT 1").fetchall()
+    upgraded.execute("UPDATE locations SET status = 'temporarily_closed' WHERE location_id = %s", [place])
+    command.downgrade(config, "0014")
+    ((status,),) = upgraded.execute("SELECT status FROM locations WHERE location_id = %s", [place]).fetchall()
+    assert status == "closed"
+    command.upgrade(config, "head")

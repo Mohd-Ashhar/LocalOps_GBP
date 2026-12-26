@@ -10,7 +10,8 @@ from typing import Any
 from localops.approvals.target import SIMULATED, Target
 from localops.db.models import WorkItem, WorkItemVersion
 from localops.domain.enums import Cta, Decision, IssueType, OfferKind, WorkItemType
-from localops.listings.normalize import parse_address, read_hours, read_special_hours
+from localops.domain.hours import CLOSED_FOR_NOW
+from localops.listings.normalize import is_readable_hours, parse_address, read_hours, read_special_hours
 
 REVIEWS_AND_POSTS = "https://mybusiness.googleapis.com/v4"
 LISTINGS = "https://mybusinessbusinessinformation.googleapis.com/v1"
@@ -127,11 +128,17 @@ def _address(value: str) -> dict[str, Any]:
     }
 
 
+def _ranges(value: str) -> list[tuple[str, str]]:
+    """'09:00-13:00 and 17:00-22:00' has two. A closed day, or hours nobody can read, has none."""
+    if value == "closed" or not is_readable_hours(value):
+        return []
+    return [tuple(part.split("-")) for part in value.split(" and ")]
+
+
 def _week(hours: dict[str, str]) -> dict[str, Any]:
     periods = []
     for day, value in hours.items():
-        if value != "closed":
-            opens, closes = value.split("-")
+        for opens, closes in _ranges(value):
             name = DAY_NAMES[day]
             periods.append({"openDay": name, "openTime": _time(opens), "closeDay": name, "closeTime": _time(closes)})
     return {"periods": periods}
@@ -142,8 +149,7 @@ def _special(hours: dict[date, str]) -> dict[str, Any]:
     for day, value in hours.items():
         if value == "closed":
             periods.append({"startDate": _date(day), "closed": True})
-        else:
-            opens, closes = value.split("-")
+        for opens, closes in _ranges(value):
             periods.append({"startDate": _date(day), "openTime": _time(opens), "closeTime": _time(closes)})
     return {"specialHourPeriods": periods}
 
@@ -172,7 +178,9 @@ def _listing_fix(item: WorkItem, payload: dict[str, Any]) -> dict[str, Any]:
             special = _special(read_special_hours(value) or {})
             return _patch("specialHours", {"specialHours": special}, "Existing special hours must be sent again too.")
         case IssueType.CLOSED_STILL_LISTED:
-            return _patch("openInfo.status", {"openInfo": {"status": "CLOSED_PERMANENTLY"}})
+            for_now = item.context["evidence"].get("official_status") == CLOSED_FOR_NOW
+            status = "CLOSED_TEMPORARILY" if for_now else "CLOSED_PERMANENTLY"
+            return _patch("openInfo.status", {"openInfo": {"status": status}})
         case IssueType.SHOWN_AS_CLOSED:
             return _patch("openInfo.status", {"openInfo": {"status": "OPEN"}})
         case IssueType.MISSING_LISTING:

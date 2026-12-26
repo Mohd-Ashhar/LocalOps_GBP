@@ -15,6 +15,7 @@ from localops.listings.compare import (
     compare_phone,
     compare_website,
 )
+from localops.listings.normalize import website_key, words
 from localops.settings import load_config
 
 SIGNALS = {
@@ -26,11 +27,11 @@ SIGNALS = {
 
 
 def signals_of(listing: Listing, location: Location) -> dict[str, bool]:
-    """Which identifying details agree. A business that keeps its address private has no address to compare."""
+    """Which identifying details agree. What the client record does not say cannot agree or disagree."""
     return {
         name: not compare(listing, location).is_problem
         for name, compare in SIGNALS.items()
-        if name != "address" or location.address
+        if getattr(location, name)
     }
 
 
@@ -45,7 +46,14 @@ def match_listing(listing: Listing, locations: list[Location]) -> ListingMatch:
         )
     best = ranked[0]
     agreeing = signals[best.location_id]
-    rivals = [loc.location_id for loc in ranked[1:] if len(signals[loc.location_id]) > rules["rival_max_signals"]]
+    # All branches may share one name or one website. Another branch is only a rival if it agrees on something
+    # that the best one does not, or if nothing tells the two apart.
+    rivals = [
+        loc.location_id
+        for loc in ranked[1:]
+        if len(signals[loc.location_id]) > rules["rival_max_signals"]
+        and not set(signals[loc.location_id]) < set(agreeing)
+    ]
     disagreeing = [name for name, agrees in compared[best.location_id].items() if not agrees]
     total = len(compared[best.location_id])
     base = {"listing_id": listing.listing_id, "agreeing": agreeing, "disagreeing": disagreeing}
@@ -78,6 +86,17 @@ def match_listing(listing: Listing, locations: list[Location]) -> ListingMatch:
         candidates=[best.location_id],
         reason=f"{len(agreeing)} of {total} signals agree and no other location comes close",
     )
+
+
+def nearest_location(listing: Listing, locations: list[Location]) -> Location:
+    """For a listing that fits no location: the client it most likely belongs to, by website, then by name."""
+    host, name = website_key(listing.website)[0], set(words(listing.name))
+
+    def likeness(location: Location) -> tuple[bool, int, int]:
+        same_site = bool(host) and host == website_key(location.website)[0]
+        return same_site, len(name & set(words(location.name))), sum(signals_of(listing, location).values())
+
+    return max(locations, key=likeness)  # the first one, when nothing tells them apart
 
 
 def as_confirmed(listing: Listing, location: Location) -> ListingMatch:

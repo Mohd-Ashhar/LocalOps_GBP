@@ -6,6 +6,7 @@ import time
 from datetime import UTC, datetime
 from typing import Any
 
+from pydantic import ValidationError
 from sqlalchemy import func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
@@ -39,42 +40,89 @@ def content_hash(row: dict[str, Any]) -> str:
     return hashlib.sha256(canonical.encode()).hexdigest()
 
 
-def check_offer_locations(data: dict[str, list[dict[str, Any]]]) -> None:
-    """The source declares no foreign keys, so array references are checked here."""
+# An empty field in the source becomes a finding or a question for the client. It is no reason to stop.
+BLANKS: dict[str, dict[str, Any]] = {
+    "clients": {"brand_voice": "", "never_say": [], "escalation_contact": ""},
+    "locations": {"address": "", "phone": "", "hours": {}, "categories": [], "website": "", "status": ""},
+    "listings": {"name": "", "address": "", "phone": "", "hours": {}, "categories": [], "website": ""}
+    | {"photo_count": 0, "verified": False},
+    "reviews": {"text": "", "author": "", "replied": False},
+    "offers": {"location_ids": [], "title": "", "details": ""},
+}
+
+
+def tidy(data: dict[str, list[dict[str, Any]]]) -> tuple[dict[str, list[dict[str, Any]]], list[str]]:
+    """Fills empty fields and writes hours in one way. Also returns the rows nobody could use, with the reason.
+
+    One bad review or offer is set aside, so the rest still gets done. A client, location or listing that cannot be
+    read stops the import, because everything else depends on it.
+    """
+    rows: dict[str, list[dict[str, Any]]] = {name: [] for name in TABLES}
+    listings = {row["listing_id"] for row in data["listings"]}
     owner = {row["location_id"]: row["client_id"] for row in data["locations"]}
-    for offer in data["offers"]:
-        for location_id in offer["location_ids"]:
-            if owner.get(location_id) != offer["client_id"]:
-                raise ValueError(f"Offer {offer['offer_id']} names {location_id}, which is not its client's")
+    set_aside = []
+    for name, (table, model) in TABLES.items():
+        key = table.__table__.primary_key.columns.keys()[0]
+        for raw in data[name]:
+            row = raw | {field: blank for field, blank in BLANKS[name].items() if raw.get(field) is None}
+            try:
+                clean = model.model_validate(row)
+                if name == "reviews" and row["listing_id"] not in listings:
+                    raise ValueError(f"it belongs to {row['listing_id']}, which is not in the listings")
+                if name == "offers":
+                    _check_offer(row, owner)
+            except ValueError as error:  # a ValidationError is one too
+                problem = _in_words(error)
+                if name not in ("reviews", "offers"):
+                    raise ValueError(f"{raw[key]} in {name}: {problem}") from None
+                set_aside.append(f"{raw[key]}: {problem}")
+                continue
+            read = {field: getattr(clean, field) for field in model.model_fields if field in row}
+            rows[name].append(row | read | {"content_hash": content_hash(raw)})
+    return rows, set_aside
+
+
+def _check_offer(row: dict[str, Any], owner: dict[str, str]) -> None:
+    """The source declares no foreign keys, so the locations of an offer are checked here."""
+    if row["end_date"] < row["start_date"]:
+        raise ValueError("it ends before it starts")
+    if strangers := [place for place in row["location_ids"] if owner.get(place) != row["client_id"]]:
+        raise ValueError(f"it names {', '.join(strangers)}, which is not its client's")
+
+
+def _in_words(error: ValueError) -> str:
+    """Names the field, and never repeats the value: it can be a customer's words."""
+    if isinstance(error, ValidationError):
+        return "; ".join(f"{'.'.join(map(str, e['loc']))}: {e['msg']}" for e in error.errors())
+    return str(error)
 
 
 def save_snapshot(session: Session, data: dict[str, list[dict[str, Any]]], is_local: bool = False) -> IngestRun:
     """`is_local` is for a client that was added by hand. Neither kind can overwrite the other."""
     started = time.monotonic()
-    check_offer_locations(data)
+    data, set_aside = tidy(data)
+    if is_local and set_aside:
+        raise ValueError("; ".join(set_aside))
     ours = [row["client_id"] for row in data["clients"]]
     taken = session.scalars(
         select(ClientRow.client_id).where(ClientRow.client_id.in_(ours), ClientRow.is_local != is_local)
     ).all()
     if taken:
         raise ValueError(f"Another client already has the ID {', '.join(taken)}")
-    run = IngestRun(rows_read={}, rows_changed={})
+    run = IngestRun(rows_read={}, rows_changed={}, set_aside=set_aside)
     session.add(run)
     read, changed = {}, {}
-    for name, (table, model) in TABLES.items():
-        rows = []
-        for raw in data[name]:
-            model.model_validate(raw)  # rejects bad types before anything is stored
-            rows.append({**raw, "content_hash": content_hash(raw)})
-        read[name] = len(rows)
-        changed[name] = _upsert(session, table, rows) if rows else 0
+    for name, (table, _) in TABLES.items():
+        read[name] = len(data[name])
+        changed[name] = _upsert(session, table, data[name]) if data[name] else 0
     session.execute(update(ClientRow).where(ClientRow.client_id.in_(ours)).values(is_local=is_local))
     if is_local:  # there is nowhere else its listings could come from
         session.execute(update(ClientRow).where(ClientRow.client_id.in_(ours)).values(data_source=DataSource.GOOGLE))
     _mark_withdrawn(session, ours, [row["offer_id"] for row in data["offers"]])
     run.rows_read, run.rows_changed = read, changed
     run.finished_at = datetime.now(UTC)
-    logs.once_saved(session, "ingested", rows_read=read, rows_changed=changed, ms=logs.since(started))
+    counts = {"rows_read": read, "rows_changed": changed, "rows_set_aside": len(set_aside)}
+    logs.once_saved(session, "ingested", **counts, ms=logs.since(started))
     return run
 
 

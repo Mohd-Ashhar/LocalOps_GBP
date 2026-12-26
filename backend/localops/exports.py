@@ -85,7 +85,7 @@ def build_exports(session: Session, client_ids: list[str]) -> dict[str, Rows]:
         rows = [
             a
             for a in _rows_of(session, AdvisoryRow, [*listing_runs, *content_runs], AdvisoryRow.id)
-            if a.run_id in (listing_runs if a.listing_id else content_runs)
+            if a.run_id in (listing_runs if a.part == Part.LISTINGS else content_runs)
         ]
         rows.sort(key=lambda a: (a.client_id, a.listing_id is None))
         files["audit_advisories.csv"] = [

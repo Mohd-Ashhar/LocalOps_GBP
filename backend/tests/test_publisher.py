@@ -16,8 +16,9 @@ HERE = Target(website="https://tealbakery.example/riverside")
 OFFICIAL = location().model_dump(include={"name", "address", "phone", "website", "hours", "categories"})
 
 
-def fix(issue, value):
-    item = WorkItem(type="listing_fix", context={"issue_type": issue, "official": OFFICIAL}, lane="high")
+def fix(issue, value, **evidence):
+    context = {"issue_type": issue, "official": OFFICIAL, "evidence": evidence}
+    item = WorkItem(type="listing_fix", context=context, lane="high")
     return build_request(item, WorkItemVersion(payload={"correct_value": value, "suggested_fix": "Do this"}), HERE)
 
 
@@ -50,6 +51,22 @@ def test_changed_days_are_merged_into_the_full_week():
         "closeTime": {"hours": 22, "minutes": 0},
     }
     assert periods[2]["openTime"] == {"hours": 9, "minutes": 0}
+
+
+def test_a_day_with_a_break_becomes_two_periods():
+    hours = fix(IssueType.HOURS, "mon 09:00-13:00 and 17:00-22:00")["body"]["regularHours"]["periods"]
+    monday = [(p["openTime"]["hours"], p["closeTime"]["hours"]) for p in hours if p["openDay"] == "MONDAY"]
+    assert monday == [(9, 13), (17, 22)]
+    special = fix(IssueType.HOLIDAY_HOURS, "2027-01-01 09:00-13:00 and 17:00-22:00")["body"]["specialHours"]
+    assert len(special["specialHourPeriods"]) == 2
+
+
+@pytest.mark.parametrize(
+    ("status", "sent"), [("closed", "CLOSED_PERMANENTLY"), ("temporarily_closed", "CLOSED_TEMPORARILY")]
+)
+def test_a_closure_is_sent_as_what_it_is(status, sent):
+    request = fix(IssueType.CLOSED_STILL_LISTED, "closed", official_status=status)
+    assert request["body"] == {"openInfo": {"status": sent}}
 
 
 def test_addresses_are_split_the_way_google_wants():
