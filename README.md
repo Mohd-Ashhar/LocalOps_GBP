@@ -27,7 +27,7 @@ uv run localops export --out outputs
 uv run localops evaluate --suite all
 ```
 
-A full run costs about $0.20. No call is made once total spending reaches `total_budget_usd` in [models.yaml](backend/config/models.yaml), which is $1.00 for testing, so raise it before regular use.
+A full run costs about $0.20. No call is made once total spending reaches `total_budget_usd` in [models.yaml](backend/config/models.yaml), which is $1.50 for testing, so raise it before regular use.
 
 `--as-of` is the date to treat as today. It is always explicit, so the same data gives the same audit on any day.
 
@@ -86,6 +86,7 @@ backend/config/   every threshold and rule, in YAML
 frontend/         the web app (Next.js)
 evals/challenge/  the challenge reviews and labelling guide
 evals/blind/      120 harder reviews, written later
+evals/alarming_words.json  14 reviews that try the one exception to a strong rule
 ```
 
 | Document | Read it for |

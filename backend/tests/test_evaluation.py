@@ -220,19 +220,23 @@ def test_the_real_blind_set_is_complete_and_repeats_nothing():
     assert not {e.text for e in examples if e.text} & {e.text for e in challenge.load_examples()}
 
 
-def test_the_first_contact_file_reproduces_its_own_score():
+@pytest.mark.parametrize(
+    ("suite", "right", "texts", "escalations", "passed"),
+    [("challenge", 59, 61, 20, False), ("blind", 119, 120, 42, True)],
+)
+def test_a_first_contact_file_reproduces_its_own_score(suite, right, texts, escalations, passed):
     """Every number is worked out again from the single predictions."""
-    record = json.loads((challenge.FOLDER / challenge.FIRST_CONTACT).read_text())
+    record = json.loads((challenge.SETS[suite] / challenge.FIRST_CONTACT).read_text())
     results = [Scored(r["id"], Decision(r["expected"]), Decision(r["actual"])) for r in record["results"]]
     metrics = classification_metrics(results)
-    assert (metrics["texts_right"], metrics["texts"]) == (59, 61)
-    assert metrics["classes"]["escalate_now"]["right"] == 20
+    assert (metrics["texts_right"], metrics["texts"]) == (right, texts)
+    assert metrics["classes"]["escalate_now"]["right"] == escalations
     assert {name: record["metrics"][name] for name in ("accuracy", "confusion")} == {
         name: metrics[name] for name in ("accuracy", "confusion")
     }
-    found = review_gates(metrics, load_config("evaluation")["reviews"], "challenge")
+    found = review_gates(metrics, load_config("evaluation")["reviews"], suite)
     assert [gate.as_dict() for gate in found] == record["gates"]
-    assert record["passed"] is False
+    assert record["passed"] is passed
 
 
 def report(suite="challenge", right=True):

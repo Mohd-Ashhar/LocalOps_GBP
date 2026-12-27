@@ -19,7 +19,7 @@ from localops.db.models import (
     WorkItemVersion,
 )
 from localops.domain.enums import WorkItemStatus as S
-from localops.settings import ROOT
+from localops.settings import ROOT, load_config
 from tests.people import act, item_id, rewriting_history, sign_in
 from tests.world import EDITED_SALE
 
@@ -371,7 +371,7 @@ def test_an_old_evaluation_shows_the_newer_figures_from_its_own_predictions(worl
 
 def test_settings_show_rules_but_no_secrets(world):
     answer = sign_in("admin").get("/api/v1/settings")
-    assert answer.json()["config"]["models"]["total_budget_usd"] == 1
+    assert answer.json()["config"]["models"]["total_budget_usd"] == load_config("models")["total_budget_usd"]
     assert "password" not in answer.text.casefold() and "api_key" not in answer.text.casefold()
 
 

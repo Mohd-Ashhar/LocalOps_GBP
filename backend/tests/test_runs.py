@@ -24,7 +24,7 @@ from localops.db.models import (
     WorkItemVersion,
 )
 from localops.domain.enums import RunStatus, StepStatus, WorkItemStatus, WorkItemType
-from localops.settings import get_settings
+from localops.settings import get_settings, load_config
 from localops.workflows.runner import (
     RunRefused,
     claim_next,
@@ -208,7 +208,7 @@ def test_the_total_limit_covers_all_earlier_spending(db):
                 provider="fake",
                 model="m",
                 prompt_version="p",
-                estimated_cost_usd=Decimal(1),
+                estimated_cost_usd=Decimal(load_config("models")["total_budget_usd"]),
                 latency_ms=1,
                 success=True,
             )

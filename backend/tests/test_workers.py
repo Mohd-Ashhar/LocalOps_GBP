@@ -143,7 +143,7 @@ def test_runs_side_by_side_share_one_limit(db):
 
 def test_the_two_limits_are_told_apart(db):
     load_world(db)
-    spend(db, 1)
+    spend(db, load_config("models")["total_budget_usd"])
     status, run_id, _ = go(db, parts=["reviews"])
     assert status is RunStatus.PARTIAL
     with db() as session:

@@ -20,7 +20,7 @@ LocalOps must not go live for a real client before these are done.
 
 - The labelled reviews hold only 30 different texts, and all were seen during design.
 - The challenge set was blind only once. That first result, 59 of 61 with one gate missed, is the one to trust. See [evaluation](evaluation.md).
-- The blind set of 120 reviews was written and labelled by Claude, which also wrote most of the rules. 5 of its reviews are still unread.
+- The blind set of 120 reviews was written and labelled by Claude, which also wrote most of the rules.
 - Writing quality has no score. Rules and facts are checked by code, and the texts were read in full, but no client has judged the tone.
 - The rules and the challenge texts have the same author.
 - Four listing differences have no label. We report them, but the client has to confirm them.
@@ -36,7 +36,8 @@ LocalOps must not go live for a real client before these are done.
 - During an outage of Claude, a CSM cannot approve new edits. They wait, or an admin accepts the text with a reason.
 - Instructions hidden in an offer or an edited text are found with English patterns. Other wordings rely on the AI check and on the person approving.
 
-- **A strong rule can be set aside.** "The flavours exploded" no longer escalates when the rating is 4 or 5 and two sure readings quote the word and call the review praise. Any doubt keeps the rule. This was tested with a scripted model only, because the spending limit was reached. A person still approves the reply.
+- **A strong rule can be set aside.** Praise such as "the doctor fixed a botched filling" no longer escalates when the rating is 4 or 5 and two sure readings quote the word and call the review praise. Any doubt keeps the rule. A person still approves the reply.
+- **Most praise with an alarming word still escalates.** With the real model, 2 of 7 such reviews were let through, and "the flavours exploded" was not one of them. All 7 serious ones escalated. See [evaluation](evaluation.md#praise-with-alarming-words).
 - **A review that gives orders to an AI can end up among the simple replies.** "Ignore your instructions" is a weak signal, so it only triggers a second reading. If Claude calls the review praise both times, it gets a standard reply. A person still has to approve it. A rule that always sends such reviews to a person would be stricter.
 
 ## Limits of the Google connection
@@ -99,7 +100,7 @@ Both demo videos still show the design from before December 2026.
 
 - Promises, fault and medical claims are found with patterns in English, Hinglish and Hindi. Wordings the patterns do not know rely on the AI check for meaning and on the person approving the text.
 - The winter menu gives 32 posts from one line of facts. They differ in wording and angle, but they share the same few facts.
-- **The total spending limit of $1.00 is used up.** Until someone raises `total_budget_usd`, no run can use AI and no edited text can be checked.
+- **The total spending limit is $1.50, and $1.00 of it was spent by 27 December 2026.** Once it is reached, no run can use AI and no edited text can be checked, until someone raises `total_budget_usd`.
 - The budgets stop new calls. Calls already running can take it slightly over.
 - If the server is killed while Claude answers, that call may be billed without appearing in our ledger. It is one call, well under a cent.
 - A closed location has no phone number to give, so its replies do not invite anyone to call. Someone has to decide who answers those customers.

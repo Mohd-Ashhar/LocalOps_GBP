@@ -44,9 +44,9 @@ The Batch API would halve the price of tokens, but answers can take up to 24 hou
 | Limit | Default | What it covers |
 |---|---:|---|
 | `run_budget_usd` | $0.50 | One run for one client |
-| `total_budget_usd` | $1.00 | Every run and evaluation, ever |
+| `total_budget_usd` | $1.50 | Every run and evaluation, ever |
 
-No new call starts once a limit is reached, and the remaining items go to a person. The total is a testing limit, so **raise it before regular use.** Building, testing and trying out the system had used all of it by 27 December 2026, in 1,671 calls: $0.67 for posts, $0.18 for evaluation and $0.16 for replies. **Until the limit is raised, no run can use AI and no edited text can be checked.** Less than one cent for earlier live checks on a copy of the database is not in this ledger.
+No new call starts once a limit is reached, and the remaining items go to a person. The total is a testing limit, so **raise it before regular use.** It was $1.00 until 27 December 2026, when building, testing and trying out the system had used all of it. It is $1.50 now, and $1.00 of that is spent, in 1,697 calls: $0.67 for posts, $0.18 for evaluation and $0.16 for replies. The rest is enough for about two full runs. **Once the limit is reached, no run can use AI and no edited text can be checked.** Less than one cent for earlier live checks on a copy of the database is not in this ledger.
 
 **The checks after an edit cost almost nothing.** The 23 most recent checks for meaning cost $0.0021 together. A person who edits 50 texts a week adds about one cent.
 

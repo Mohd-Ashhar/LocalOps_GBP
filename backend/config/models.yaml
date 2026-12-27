@@ -10,7 +10,7 @@ prices:
 run_budget_usd: 0.50
 # Most the whole system may ever spend, counting every run and evaluation. No call is made past it.
 # This is a testing limit. Raise it before regular use.
-total_budget_usd: 1.00
+total_budget_usd: 1.50
 timeout_seconds: 60
 # Someone is waiting while an edit is checked, so it gives up sooner. The text is then marked "not checked".
 edit_check: {timeout_seconds: 20, max_retries: 1}
