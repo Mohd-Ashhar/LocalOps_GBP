@@ -5,7 +5,7 @@
 - **Who wrote it:** Claude, which also wrote most of the rules. It knew the rules, so the texts can share their blind spots. Nobody at Passionfruit has checked the labels.
 - **When:** the texts and labels were committed before the system had read any of them.
 - **Labels** follow the same guide as the [challenge set](../challenge/LABELLING.md).
-- **The first run did not finish.** It read 115 reviews and then reached the spending limit. `first_115.json` keeps those answers: 114 are right. B-116 to B-120 are still unread.
-- **The first complete score** will be kept in `first_contact.json` and never replaced. Later runs only show whether a change broke something.
+- **The first score is 119 of 120.** `first_contact.json` keeps it with every answer and is never replaced. Later runs only show whether a change broke something.
+- **It was read in two parts.** The first run reached the spending limit after 115 reviews, and `first_115.json` keeps those answers. B-116 to B-120 were read later the same day, by the same code (commit `cfe7e33`) and the same prompt.
 
 Run it with `uv run localops evaluate --suite blind`.

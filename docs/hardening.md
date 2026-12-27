@@ -145,7 +145,7 @@ Tried and dropped: a separate prompt for checking replies. On 126 good and 26 ba
 
 ## Fourth round: any case, not only the examples
 
-A fourth audit, on 27 December 2026, asked what happens with data that does not look like the examples. The reviews held up: [114 of 115 new ones](evaluation.md#the-blind-set) were decided correctly before anything was changed. Listings, offers and imports did not.
+A fourth audit, on 27 December 2026, asked what happens with data that does not look like the examples. The reviews held up: [119 of 120 new ones](evaluation.md#the-blind-set) were decided correctly before anything was changed. Listings, offers and imports did not.
 
 | # | Issue | Where | Sev | Why it matters | Fix | Accepted when | Status |
 |---|---|---|---|---|---|---|---|
@@ -156,7 +156,7 @@ A fourth audit, on 27 December 2026, asked what happens with data that does not 
 | 52 | "Closed on 26 January", "Mon-Thu", "20 percent off" and many other wordings were read wrongly or not at all | `content/offers.py` | H | A post on the wrong day, or for a closed shop | Many more wordings. One with two meanings becomes a question | Every wording in the tests is read or asked about | Done |
 | 53 | An offer of no known kind had no check on its conditions | `content/facts.py` | H | A post could leave out "Saturday and Sunday only" | Such a post has to give the client's exact words and the dates | Leaving them out is caught | Done |
 | 54 | Any status other than exactly "open" or "closed" stopped the import, and the audit would have read it as closed for good | `domain/hours.py`, `approvals/publisher.py` | M | "Open" with a capital, or "temporarily closed", would have led to the advice to close the place on Google | "Temporarily closed" is a status of its own, and an unknown word is asked about | Each status leads to its own advice | Done |
-| 55 | Praise with an alarming word was always escalated | `reviews/classify.py` | M | "The flavours exploded" went to the escalation contact | Two sure readings that both quote the word can set the rule aside. See [AI workflows](ai_workflows.md#reading-a-review) | Any doubt, or any word to the system, keeps the rule | Done, with a scripted model |
+| 55 | Praise with an alarming word was always escalated | `reviews/classify.py` | M | "Fixed a botched filling from another clinic" went to the escalation contact | Two sure readings that both quote the word can set the rule aside. See [AI workflows](ai_workflows.md#reading-a-review) | Any doubt, or any word to the system, keeps the rule | Done, but narrow: with the real model, [2 of 7 harmless reviews](evaluation.md#praise-with-alarming-words) were let through |
 
 Found while testing these, and fixed:
 

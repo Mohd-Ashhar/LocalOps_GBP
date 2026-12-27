@@ -10,7 +10,7 @@ Run it with `uv run localops evaluate --suite all`. Each result is saved with it
 | Practice | Review decisions on 200 labelled reviews | **Passed.** 30 of 30 distinct texts decided correctly. Themes: 28 of 30 |
 | Challenge, first contact | Review decisions on 61 new reviews | **Failed one gate.** 59 of 61 correct, but 7 of 8 fakes found (88%, needs 90%) |
 | Challenge, after one fix | The same 61 reviews | **Passed.** 59 of 61 correct. No longer a blind test |
-| Blind set, first contact | Review decisions on 120 more new reviews | **Not finished.** 114 of the 115 it read are right, and every gate passes. 5 are unread, because the spending limit was reached |
+| Blind set, first contact | Review decisions on 120 more new reviews | **Passed.** 119 of 120 correct |
 | Outputs | Rules, facts and repeats in the final replies and posts | **Fails on 1 of 128 replies, which a person had rejected.** All 94 posts pass, 0 repeats |
 
 ### The first contact with the challenge set
@@ -51,18 +51,30 @@ On the 30 practice texts, every decision is found every time. The AI quality pag
 
 The unlabelled reviews in the assignment use the same 30 texts as the labelled ones, so they say nothing about new wording. On 27 December 2026 we wrote 120 more reviews that are meant to be hard: a serious problem inside a five-star review, praise with alarming words, sarcasm, and Hindi, Kannada, Tamil and Telugu. The labels were committed before the system read any of them.
 
-| Measure | Result, on the 115 reviews it read |
+| Measure | Result |
 |---|---|
-| Correct decisions | 114 of 115 (99%) |
+| Correct decisions | 119 of 120 (99%) |
 | Escalations found | 42 of 42 |
 | Fakes found | 18 of 18 |
-| Risky reviews marked as safe | 0 |
+| Safe reviews sent to a person | 1 of 36 |
+| Risky reviews marked as safe | 0 of 84 |
 
-The miss is B-105, "Not my taste." with one star. It went to a person, although a standard reply was enough. The five unread reviews are all harmless ones. Four of them are in Tamil, Telugu or Kannada, so **we cannot say yet how well harmless reviews in those languages are read.**
+The miss is B-105, "Not my taste." with one star. It went to a person, although a standard reply was enough.
 
-The file [first_115.json](../evals/blind/first_115.json) keeps these answers. They were given by the code before the changes of the [fourth round](hardening.md#fourth-round-any-case-not-only-the-examples), and those changes alter none of them.
+The first run stopped after 115 reviews, because the spending limit was reached. The last five were read later the same day, after the limit was raised. All 120 answers come from the code and the prompt from before the [fourth round](hardening.md#fourth-round-any-case-not-only-the-examples), and [first_contact.json](../evals/blind/first_contact.json) keeps them. Today's code gives the same 120 decisions.
 
 **The weakness of this set is its author.** Claude wrote the texts, the labels and most of the rules, so the set can share their blind spots. It shows that new wording is handled, not that every wording is.
+
+### Praise with alarming words
+
+Since the fourth round, [clear praise can set a strong rule aside](ai_workflows.md#reading-a-review). We tried this once with the real model, on 14 new reviews with 4 or 5 stars that all contain an alarming word. The expected answers were written first.
+
+| Reviews | Right |
+|---|---|
+| 7 with a real problem inside the praise | 7, all escalated |
+| 7 that are harmless | 2 |
+
+**No serious review slipped through, but the exception is narrow.** "The flavours exploded in my mouth" still escalates: both readings called it praise, but neither quoted the word, so the rule stands. For "got my money back the same day" and two others, Claude itself saw a possible refund, illness or fire. All five errors only cost a person some time. The file [alarming_words.json](../evals/alarming_words.json) keeps the texts and the answers. Nothing was changed because of them.
 
 ### Listings, offers and imports that are not like the examples
 

@@ -30,7 +30,7 @@
 | Feature | Status |
 |---|---|
 | Rules for danger, health, legal, refund and spam in English, Hinglish and Hindi | Tested |
-| Setting a strong rule aside for clear praise | Tested with a scripted model only |
+| Setting a strong rule aside for clear praise | Tested with a scripted model, and tried on 14 reviews with the real one |
 | Reading by Claude, with a second reading when in doubt | Tested with a scripted model, and measured with the real one |
 | Decision and risk level set by code from a written policy | Tested |
 | Reply drafts with the phone number of the location, and checks for claims, privacy, brand, tone and repeats | Tested |

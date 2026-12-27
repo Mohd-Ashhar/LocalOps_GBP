@@ -30,7 +30,7 @@ Models, effort and limits are set per task in [models.yaml](../backend/config/mo
 | `needs_human` | Billing or warranty dispute, strong complaint, sarcasm, an attempt to steer the system, or still unclear |
 | `auto_approve` | Praise, mild complaint, rating without text |
 
-The model can raise the risk. It can set a strong rule aside in one case only, as for "the flavours exploded in my mouth". All of this has to be true:
+The model can raise the risk. It can set a strong rule aside in one case only, as for "the doctor fixed a botched filling from another clinic". All of this has to be true:
 
 - The rating is 4 or 5.
 - Both readings are sure, call the tone positive, and find nothing but praise or a mild complaint.
