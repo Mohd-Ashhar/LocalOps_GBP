@@ -23,7 +23,7 @@ After you add or change `ANTHROPIC_API_KEY`, `RESEND_API_KEY`, or an `ALERT_` or
 
 ## On a server, with HTTPS
 
-[deploy/server.yml](../deploy/server.yml) adds Caddy, which gets a certificate by itself. It keeps the database and the API private and leaves the MCP server off. The server needs Docker, open ports 80 and 443, and a name that points to it.
+[deploy/server.yml](../deploy/server.yml) adds Caddy, which gets a certificate by itself. It keeps the database and the API private. [AI assistants](mcp.md#when-localops-runs-on-a-server) connect at `/mcp` and need an access token for every call. The server needs Docker, open ports 80 and 443, and a name that points to it.
 
 1. Put `SITE_ADDRESS`, `DB_PASSWORD` (a long random one, letters and digits only) and `ANTHROPIC_API_KEY` in `.env` on the server. Leave `SOURCE_DATABASE_URL` out, because only `localops ingest` needs it. Without `ALERT_TO`, no emails are sent.
 2. Start it:

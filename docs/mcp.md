@@ -34,7 +34,11 @@ claude mcp add --transport http localops http://127.0.0.1:8100/mcp --header "Aut
 
 **4. Try it.** Ask "Which LocalOps clients can you see, and what is waiting for approval?"
 
-Claude on the web cannot connect yet, because that needs LocalOps on a public HTTPS address.
+### When LocalOps runs on a server
+
+With [the server setup](deployment.md#on-a-server-with-https), the MCP server is at `https://YOUR_ADDRESS/mcp`. The command that LocalOps shows with a new token then has this address, and step 3a works from any computer.
+
+The Claude app can connect as well, on the web, desktop or phone. In Claude, open Connectors, choose "Add custom connector" and enter the address. As the sign-in, choose "API key", enter the token, and choose "Authorization: Bearer" under "Send as". Anthropic explains [this dialog](https://claude.com/docs/connectors/custom/add-unlisted#authenticate-with-request-headers). On a Team or Enterprise plan, everyone in the organization would share that one token, so use Claude Code there.
 
 ## Tools
 

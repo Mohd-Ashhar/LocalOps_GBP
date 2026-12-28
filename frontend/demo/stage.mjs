@@ -10,7 +10,7 @@ page.setDefaultTimeout(10_000);
 
 export const pause = (seconds) => page.waitForTimeout(seconds * (FAST ? 60 : 1000));
 
-/** Shows a caption at the bottom, long enough to read. */
+/** Shows a caption at the top, long enough to read. The buttons and the text are further down. */
 export async function say(text) {
   await page.evaluate((words) => {
     let box = document.querySelector("#demo-caption");
@@ -18,7 +18,7 @@ export async function say(text) {
       box = document.createElement("div");
       box.id = "demo-caption";
       box.style.cssText =
-        "position:fixed;inset:auto 0 24px 0;margin:auto;width:fit-content;max-width:860px;padding:12px 22px;" +
+        "position:fixed;inset:14px 0 auto 0;margin:auto;width:fit-content;max-width:860px;padding:12px 22px;" +
         "background:#251a2c;color:#fff;font:500 19px/1.4 system-ui;border-radius:8px;z-index:99;text-align:center;pointer-events:none";
       document.body.append(box);
     }
@@ -40,6 +40,9 @@ export async function press(target) {
   await target.click();
   await pause(0.9);
 }
+
+/** Brings something to the middle of the screen, away from the bar with the buttons. */
+export const show = (target) => target.evaluate((node) => node.scrollIntoView({ block: "center" }));
 
 export const button = (name) => page.getByRole("button", { name, exact: true });
 export const link = (name) => page.getByRole("link", { name, exact: true });

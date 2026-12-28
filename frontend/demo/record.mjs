@@ -1,5 +1,5 @@
 // Records the approval demo. Start it with: sh scripts/record_demo.sh
-import { button, end, inQueue, link, page, press, say, top } from "./stage.mjs";
+import { button, end, inQueue, link, page, press, say, show, top } from "./stage.mjs";
 
 const { BASE, CSM_PASSWORD } = process.env;
 const tab = (name) => page.getByRole("group", { name: "Type" }).getByRole("button", { name });
@@ -21,8 +21,10 @@ await say("The draft is a holding reply. A CSM cannot approve it. Only an admin 
 
 await page.getByLabel("Priority").selectOption({ label: "Standard reply" });
 await press(inQueue(/review.*Standard reply/s));
-await say("Most reviews are simple: evidence on the left, the proposed reply on the right.");
+await show(page.getByRole("article").getByRole("textbox").first());
+await say("Most reviews are simple: the evidence first, then the proposed reply.");
 await press(button("Approve"));
+await show(page.getByText(/^Publishing is simulated for this item/));
 await say("Approved. Nothing has been sent. This is the exact request Google would receive.");
 await press(button("Publish (simulated)"));
 await say("Publishing is a separate step, and here it is simulated.");
@@ -34,15 +36,16 @@ await say("Code picks the dates and fills in the offer terms. The AI only writes
 const text = page.getByLabel("Post text");
 const original = await text.inputValue();
 await text.fill(`${original} Get 90% off everything!`);
-await page.getByRole("article").getByRole("listitem").filter({ hasText: "90" }).first().waitFor();
+await show(page.getByRole("article").getByRole("listitem").filter({ hasText: "90" }).first());
 await say("An invented discount is caught as you type.");
 await text.fill(`${original} See you there.`);
 await press(button("Save edit"));
 await page.getByText("Passes every check").waitFor({ timeout: 30_000 }); // Claude reads the edited text
+await show(page.getByText("Passes every check"));
 await say("Saving asks the AI to read the new words too. Only a text that passed can be approved.");
 await press(button("Approve"));
 await press(page.getByText(/^History/));
-await page.getByText(/^Passed every check, read by/).last().scrollIntoViewIfNeeded();
+await page.getByText(/passed every check, read by/).last().scrollIntoViewIfNeeded();
 await say("The history keeps the AI's first version, and says which model checked the new one.");
 
 await top();

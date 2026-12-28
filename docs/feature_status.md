@@ -83,8 +83,9 @@
 | Access tokens with chosen clients, permissions and an end date | Tested |
 | Approve, reject and publish only after the person confirms in LocalOps | Tested |
 | Connecting Claude Code | Implemented |
+| Reaching the MCP server over HTTPS on a server | Tested with the official MCP client |
 | Connecting Claude Desktop | Tested with the official MCP client over the same channel, not with the app itself |
-| Connecting Claude on the web | Not built. Needs a public HTTPS address |
+| Connecting the Claude app on the web, with a token | Follows Anthropic's instructions, not tried with the app itself |
 
 ## Running it
 

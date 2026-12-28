@@ -2,6 +2,12 @@
 {$SITE_ADDRESS} {
 	encode zstd gzip
 	header Strict-Transport-Security "max-age=31536000"
+	# For AI assistants, which send an access token with every call.
+	handle /mcp {
+		reverse_proxy mcp:8100
+	}
 	# Caddy puts the visitor's real address in X-Forwarded-For and ignores one that the visitor sent.
-	reverse_proxy web:3000
+	handle {
+		reverse_proxy web:3000
+	}
 }

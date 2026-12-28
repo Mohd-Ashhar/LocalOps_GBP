@@ -19,16 +19,17 @@ services:
       <<: *database
       ALLOWED_ORIGINS: '["https://${SITE_ADDRESS}"]'
       COOKIE_SECURE: "true"
+      MCP_URL: "https://${SITE_ADDRESS}/mcp"
       # The web app and Caddy, whose word about the visitor's address is trusted.
       FORWARDED_ALLOW_IPS: 172.30.77.10,172.30.77.11
 
   worker:
     environment: { <<: *database }
 
-  # Not reachable from outside, so it is off unless you ask for it with --profile mcp.
+  # Reached through Caddy at https://SITE_ADDRESS/mcp. Every call needs an access token.
   mcp:
-    environment: { <<: *database }
-    profiles: ["mcp"]
+    environment: { <<: *database, MCP_HOSTS: '["${SITE_ADDRESS}"]' }
+    ports: !reset []
 
   web:
     ports: !reset []

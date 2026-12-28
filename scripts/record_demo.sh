@@ -21,6 +21,7 @@ trap stop EXIT
 sql "DROP DATABASE IF EXISTS localops_demo WITH (FORCE)"
 sql "CREATE DATABASE localops_demo"
 docker compose exec -T db sh -c "pg_dump -U localops $FROM | psql -q -U localops -d localops_demo" >/dev/null
+docker compose exec -T db psql -q -U localops -d localops_demo -c "UPDATE users SET name = 'Passionfruit CSM' WHERE role = 'csm'"
 
 DATABASE_URL="$SERVER/localops_demo" ALLOWED_ORIGINS='["http://localhost:3200"]' \
   uv run uvicorn localops.api.app:app --port 8200 --log-level warning & API=$!

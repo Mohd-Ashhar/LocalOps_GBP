@@ -40,7 +40,7 @@ A full run costs about $0.20. No call is made once total spending reaches `total
 | `post_plan.csv` | C | Four weeks of posts |
 | `accepted_differences.csv`, `audit_advisories.csv`, `post_exclusions.csv`, `review_decisions_all.csv` | | What we accepted, asked, left out and decided, with reasons |
 
-Part D is the web app, shown in [this two-minute video](docs/demo.mp4). The video still shows the design from before December 2026. The steps are the same. To record it again, run `sh scripts/record_demo.sh`. [Architecture](docs/architecture.md#after-approval) explains what happens after approval.
+Part D is the web app, shown in [this two-minute video](docs/demo.mp4). To record it again, run `sh scripts/record_demo.sh`. [Architecture](docs/architecture.md#after-approval) explains what happens after approval.
 
 To run one part only, add `--parts listings`, `reviews` or `content`.
 
@@ -51,7 +51,7 @@ To run one part only, add `--parts listings`, `reviews` or `content`.
 sh scripts/demo_google.sh   # a mock Google, an invented client and a database of its own
 ```
 
-[This video](docs/demo_google.mp4) shows the whole path: connect, audit, draft, approve and publish, first by a person and then with an assistant that has to ask. The demo costs about 1.5 cents of AI.
+[This video](docs/demo_google.mp4), recorded with the older design, shows the whole path: connect, audit, draft, approve and publish, first by a person and then with an assistant that has to ask. The demo costs about 1.5 cents of AI.
 
 - [Google Business Profile](docs/google_business_profile.md) explains how to connect the real one.
 - [AI assistants](docs/mcp.md) explains how to connect Claude Code or Claude Desktop.

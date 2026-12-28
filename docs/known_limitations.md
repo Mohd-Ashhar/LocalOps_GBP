@@ -8,7 +8,7 @@ LocalOps must not go live for a real client before these are done.
 
 | Blocker | Who has to act |
 |---|---|
-| Hosting with HTTPS and automatic backups. Today it runs on one machine and backups are made by hand | Passionfruit |
+| Hosting that Passionfruit owns, with automatic backups in a second place. [A setup for one server with HTTPS](deployment.md#on-a-server-with-https) is ready, but backups are made by hand | Passionfruit |
 | Google's approval of the API access, then [the live check](google_business_profile.md#the-live-check). The connection is built, but only tested against a mock | Google and each client |
 | Consent to send review text to Anthropic, with a data processing agreement | Each client |
 | Single sign-on, or at least password reset by email and a second factor | Passionfruit's IT |
@@ -52,7 +52,8 @@ LocalOps must not go live for a real client before these are done.
 
 ## Limits of AI assistants
 
-- Only on the machine that runs LocalOps, for Passionfruit staff. Claude on the web needs a public HTTPS address and a sign-in with OAuth, which are not built.
+- For Passionfruit staff only. There is no sign-in with OAuth, so each person creates an access token and gives it to the assistant.
+- On a Team or Enterprise plan, the Claude app would share one token between everyone. Use Claude Code there.
 - We control what an assistant can do, but not how well it reports. The figures in LocalOps are the ones to trust.
 - The part of the MCP library that counts and records calls may still change, so its version is limited to 2.x.
 
@@ -94,7 +95,7 @@ The API does not return these, so the screens say what they show instead. Nothin
 | The exact time a post is sent | The day in the calendar, the time after opening the post |
 | All locations or connections in one request | The same data, with one request per client. That is fine for dozens of clients and slow for hundreds |
 
-Both demo videos still show the design from before December 2026.
+The [Google demo video](demo_google.mp4) still shows the design from before December 2026.
 
 ## Technical limits
 
