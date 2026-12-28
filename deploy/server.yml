@@ -1,0 +1,52 @@
+# For a server that people reach over the internet. Use it together with docker-compose.yml:
+#   docker compose -f docker-compose.yml -f deploy/server.yml up -d
+# Needs in .env: SITE_ADDRESS (such as localops.example.com) and DB_PASSWORD. See docs/deployment.md.
+x-database: &database
+  DATABASE_URL: "postgresql+psycopg://localops:${DB_PASSWORD:?Set DB_PASSWORD in .env}@db:5432/localops"
+  WEB_URL: "https://${SITE_ADDRESS:?Set SITE_ADDRESS in .env}"
+
+services:
+  db:
+    environment: { POSTGRES_PASSWORD: "${DB_PASSWORD}" }
+    ports: !reset []
+
+  migrate:
+    environment: { <<: *database }
+
+  api:
+    environment:
+      <<: *database
+      ALLOWED_ORIGINS: '["https://${SITE_ADDRESS}"]'
+      COOKIE_SECURE: "true"
+      # The web app and Caddy, whose word about the visitor's address is trusted.
+      FORWARDED_ALLOW_IPS: 172.30.77.10,172.30.77.11
+
+  worker:
+    environment: { <<: *database }
+
+  # Not reachable from outside, so it is off unless you ask for it with --profile mcp.
+  mcp:
+    environment: { <<: *database }
+    profiles: ["mcp"]
+
+  web:
+    ports: !reset []
+    networks: { default: { ipv4_address: 172.30.77.10 } }
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment: { SITE_ADDRESS: "${SITE_ADDRESS}" }
+    ports: ["80:80", "443:443"]
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+    networks: { default: { ipv4_address: 172.30.77.11 } }
+    depends_on: [web]
+
+networks:
+  default:
+    ipam: { config: [{ subnet: 172.30.77.0/24 }] }
+
+volumes:
+  caddy-data:

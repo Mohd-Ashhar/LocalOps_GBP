@@ -1,0 +1,7 @@
+# HTTPS in front of the web app. Caddy gets the certificate by itself and renews it.
+{$SITE_ADDRESS} {
+	encode zstd gzip
+	header Strict-Transport-Security "max-age=31536000"
+	# Caddy puts the visitor's real address in X-Forwarded-For and ignores one that the visitor sent.
+	reverse_proxy web:3000
+}

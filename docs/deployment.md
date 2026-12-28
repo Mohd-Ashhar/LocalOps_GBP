@@ -21,6 +21,22 @@ Ingest runs on your own machine with `uv run localops ingest`, because the sourc
 
 After you add or change `ANTHROPIC_API_KEY`, `RESEND_API_KEY`, or an `ALERT_` or `GOOGLE_` setting, run `docker compose up -d` again so the containers receive it.
 
+## On a server, with HTTPS
+
+[deploy/server.yml](../deploy/server.yml) adds Caddy, which gets a certificate by itself. It keeps the database and the API private and leaves the MCP server off. The server needs Docker, open ports 80 and 443, and a name that points to it.
+
+1. Put `SITE_ADDRESS`, `DB_PASSWORD` (a long random one, letters and digits only) and `ANTHROPIC_API_KEY` in `.env` on the server. Leave `SOURCE_DATABASE_URL` out, because only `localops ingest` needs it. Without `ALERT_TO`, no emails are sent.
+2. Start it:
+
+   ```bash
+   docker compose -f docker-compose.yml -f deploy/server.yml up -d --build
+   ```
+
+3. To bring your data along, stop `api`, `worker` and `web`, restore a [backup](#when-something-goes-wrong) and start them again.
+4. Set new demo passwords. The data you copied still has the old ones.
+
+`DB_PASSWORD` only counts when the database is first created. Changing it later needs `ALTER USER` as well.
+
 ## Somewhere else
 
 The two images need a PostgreSQL 17 database and these settings:
